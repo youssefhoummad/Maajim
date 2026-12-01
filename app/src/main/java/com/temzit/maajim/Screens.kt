@@ -82,6 +82,21 @@ fun ScreenTitle(text: String, topInset: Boolean = true, trailing: @Composable ((
     }
 }
 
+/** Shared top bar: back arrow, centered title, optional subtitle. */
+@Composable
+fun ScreenHeader(title: String, subtitle: String? = null, onBack: () -> Unit) {
+    Surface(color = headerBg()) {
+        Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack, modifier = Modifier.testTag("back")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع", tint = Ivory) }
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(title, style = MaterialTheme.typography.titleLarge, color = Ivory)
+                if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Ivory.copy(alpha = 0.85f))
+            }
+            Spacer(Modifier.width(48.dp))
+        }
+    }
+}
+
 @Composable
 fun Centered(content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center, content = content)
