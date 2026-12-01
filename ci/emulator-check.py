@@ -50,7 +50,7 @@ wait(lambda: any('معاجم، كلها على جهازك' in t or ' معاجم'
 shot('01-home')
 no_indic_digits()
 go(tab='search'); time.sleep(1); shot('01b-search-empty')
-go(tab='home')
+go(tab='home'); time.sleep(2); sh('input', 'swipe', '540', '1700', '540', '700', '300'); time.sleep(1.5); shot('01c-home-scrolled'); go(tab='home')
 assert any('مادة في 6 معاجم' in t for t in texts()), 'expected 6 packs'
 # word search, orthographic level
 go(tab='search', q='كتب', level='ortho'); wait(lambda: by_id('result_count'), 30, 'results كتب'); time.sleep(2)

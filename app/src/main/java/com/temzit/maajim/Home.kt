@@ -192,7 +192,7 @@ fun AvailablePacks(vm: MainViewModel) {
             words.forEachIndexed { i, p ->
                 Row(Modifier.fillMaxWidth().clickable { vm.togglePack(p.id) }.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(width = 34.dp, height = 44.dp).clip(RoundedCornerShape(6.dp)).background(listOf(Petrol, Brown, DeepGold, Teal)[i % 4]), contentAlignment = Alignment.Center) {
-                        Text(p.title.take(1), fontFamily = AmiriFamily, fontWeight = FontWeight.Bold, color = Ivory, fontSize = 18.sp)
+                        Text(p.title.removePrefix("ال").take(1), fontFamily = AmiriFamily, fontWeight = FontWeight.Bold, color = Ivory, fontSize = 18.sp)
                     }
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
