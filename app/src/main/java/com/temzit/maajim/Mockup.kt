@@ -107,7 +107,7 @@ fun SearchTab(vm: MainViewModel, onInstall: () -> Unit) {
     LaunchedEffect(Unit) { if (vm.query.isBlank()) focusReq.requestFocus() }
     Column(Modifier.fillMaxSize()) {
         Surface(color = headerBg()) {
-            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { vm.tab = Tab.HOME }, modifier = Modifier.testTag("back")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع", tint = Ivory) }
                 Text(if (vm.query.isBlank()) "البحث" else "نتائج البحث", style = MaterialTheme.typography.titleLarge, color = Ivory, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
                 Spacer(Modifier.width(48.dp))
@@ -220,7 +220,7 @@ fun HitCard(h: Hit, vm: MainViewModel) {
 fun SubScreen(title: String, back: Tab, vm: MainViewModel, trailing: @Composable (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxSize()) {
         Surface(color = headerBg()) {
-            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { vm.tab = back }, modifier = Modifier.testTag("back")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع", tint = Ivory) }
                 Text(title, style = MaterialTheme.typography.titleLarge, color = Ivory, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
                 if (trailing != null) trailing() else Spacer(Modifier.width(48.dp))
@@ -296,7 +296,7 @@ fun BrowseScreen(vm: MainViewModel) {
     val p = vm.browsePack?.let { vm.pack(it) }
     Column(Modifier.fillMaxSize()) {
         Surface(color = headerBg()) {
-            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { vm.tab = Tab.HOME }, modifier = Modifier.testTag("back")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع", tint = Ivory) }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(p?.title ?: "تصفح", style = MaterialTheme.typography.titleLarge, color = Ivory, maxLines = 1)
@@ -355,7 +355,7 @@ fun PrivacyScreen(vm: MainViewModel) {
 fun PacksScreen(vm: MainViewModel, onInstall: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         Surface(color = headerBg()) {
-            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { vm.tab = Tab.MORE }, modifier = Modifier.testTag("back")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع", tint = Ivory) }
                 Text("إدارة المعاجم", style = MaterialTheme.typography.titleLarge, color = Ivory, textAlign = TextAlign.Center, modifier = Modifier.weight(1f)); Spacer(Modifier.width(48.dp))
             }
