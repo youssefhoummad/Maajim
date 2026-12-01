@@ -8,11 +8,11 @@ SRC = os.environ.get('M3_SRC', os.path.expanduser('~'))
 OUT = os.environ.get('M3_OUT', os.path.expanduser('~/maajim/packs'))
 LICENSE = {'name': 'CC BY-NC 4.0', 'url': 'https://creativecommons.org/licenses/by-nc/4.0/',
   'source': 'mysamai/m3ajim (Hugging Face)', 'source_url': 'https://huggingface.co/datasets/mysamai/m3ajim',
-  'note': 'Non-commercial use only. Attribution required.'}
+  'note': 'للاستعمال غير التجاري فقط، مع ذكر المصدر.'}
 OI = os.environ.get('M3_OI', os.path.expanduser('~/src'))
 OI_LICENSE = {'name': 'CC BY-NC-SA 4.0', 'url': 'https://creativecommons.org/licenses/by-nc-sa/4.0/',
   'source': 'OpenITI corpus release 2025.1.9', 'source_url': 'https://github.com/OpenITI',
-  'note': 'Non-commercial, attribution, share-alike. Text from Shamela via OpenITI.'}
+  'note': 'غير تجاري، مع ذكر المصدر والمشاركة بالمثل. النص من المكتبة الشاملة عبر OpenITI.'}
 THEMATIC = {
  'mukhassas': dict(file='mukh.txt', mode='mukhassas', title='المخصص', author='ابن سيده (ت 458 هـ)', order=6,
    cite='ترقيم الأجزاء والصفحات مأخوذ من علامات OpenITI للنسخة الرقمية (طبعة خليل إبراهم جفال، دار إحياء التراث العربي 1996) وقد يختلف عن المطبوع بصفحة.'),

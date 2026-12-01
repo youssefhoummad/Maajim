@@ -82,8 +82,8 @@ fun ScreenTitle(text: String, trailing: @Composable (() -> Unit)? = null) {
 fun SearchTab(vm: MainViewModel, onInstall: () -> Unit) {
     val focus = LocalFocusManager.current
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.primary).statusBarsPadding().padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("معاجم", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.weight(1f))
+        Row(Modifier.fillMaxWidth().background(headerBg()).statusBarsPadding().padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("معاجم", style = MaterialTheme.typography.headlineMedium, color = Ivory, modifier = Modifier.weight(1f))
             Text("لسان العرب وأخواته، دون إنترنت", style = MaterialTheme.typography.bodySmall, color = Gold)
         }
         OutlinedTextField(
@@ -272,13 +272,13 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            Surface(color = MaterialTheme.colorScheme.primary) {
+            Surface(color = headerBg()) {
                 Row(Modifier.statusBarsPadding().padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = vm::closeEntry, modifier = Modifier.testTag("entry_back")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع", tint = MaterialTheme.colorScheme.onPrimary) }
-                    Text(e.headword, fontFamily = AmiriFamily, fontWeight = FontWeight.Bold, fontSize = 24.sp, color = MaterialTheme.colorScheme.onPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).testTag("entry_title"))
+                    IconButton(onClick = vm::closeEntry, modifier = Modifier.testTag("entry_back")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع", tint = Ivory) }
+                    Text(e.headword, fontFamily = AmiriFamily, fontWeight = FontWeight.Bold, fontSize = 24.sp, color = Ivory, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).testTag("entry_title"))
                     IconButton(onClick = vm::toggleFavorite, modifier = Modifier.testTag("fav_toggle")) { Icon(if (vm.entryFav) Icons.Default.Favorite else Icons.Default.FavoriteBorder, "مفضلة", tint = Gold) }
-                    IconButton(onClick = { clip.setText(AnnotatedString(cite(e) + "\n\n" + e.body)) }) { Icon(Icons.Default.Create, "نسخ", tint = MaterialTheme.colorScheme.onPrimary) }
-                    IconButton(onClick = { onShare(cite(e) + "\n\n" + e.body) }) { Icon(Icons.Default.Share, "مشاركة", tint = MaterialTheme.colorScheme.onPrimary) }
+                    IconButton(onClick = { clip.setText(AnnotatedString(cite(e) + "\n\n" + e.body)) }) { Icon(Icons.Default.Create, "نسخ", tint = Ivory) }
+                    IconButton(onClick = { onShare(cite(e) + "\n\n" + e.body) }) { Icon(Icons.Default.Share, "مشاركة", tint = Ivory) }
                 }
             }
         },
@@ -344,8 +344,8 @@ fun MeaningsTab(vm: MainViewModel, onInstall: () -> Unit) {
     val packs = vm.thematicPacks
     LaunchedEffect(packs.map { it.id }) { if (packs.isNotEmpty() && (vm.mPack == null || packs.none { it.id == vm.mPack })) vm.pickMeaningPack(packs.first().id) }
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.primary).statusBarsPadding().padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("المعاني", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.weight(1f))
+        Row(Modifier.fillMaxWidth().background(headerBg()).statusBarsPadding().padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("المعاني", style = MaterialTheme.typography.headlineMedium, color = Ivory, modifier = Modifier.weight(1f))
             Text("المعاجم الموضوعية: من المعنى إلى اللفظ", style = MaterialTheme.typography.bodySmall, color = Gold)
         }
         if (packs.isEmpty()) {

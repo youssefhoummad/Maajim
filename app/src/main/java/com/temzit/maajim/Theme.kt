@@ -4,6 +4,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -48,3 +49,7 @@ fun MaajimTheme(mode: String, content: @Composable () -> Unit) {
     val isDark = when (mode) { "dark" -> true; "light" -> false; else -> isSystemInDarkTheme() }
     MaterialTheme(colorScheme = if (isDark) dark else light, typography = typo, content = content)
 }
+
+/** Header bar color: petrol in light mode, a deeper petrol in dark mode so ivory text and gold subtitle stay readable. */
+@Composable
+fun headerBg(): Color = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color(0xFF0B4D48) else Petrol
