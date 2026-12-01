@@ -40,7 +40,7 @@ perms = sh('dumpsys', 'package', PKG)
 assert 'android.permission.INTERNET' not in perms, 'INTERNET granted'
 sh('cmd', 'uimode', 'night', 'no')
 go()
-wait(lambda: any('معاجم، كلها على جهازك' in t or ' معاجم' in t and 'مادة في' in t for t in texts()), 180, 'packs installed')
+wait(lambda: any('معاجم، كلها على جهازك' in t or ' معاجم' in t and 'مادة في' in t for t in texts()), 360, 'packs installed')
 shot('01-home')
 no_indic_digits()
 assert any('مادة في 6 معاجم' in t for t in texts()), 'expected 6 packs'

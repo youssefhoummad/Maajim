@@ -32,7 +32,7 @@ android {
             signingConfig = if (System.getenv("MAAJIM_KEYSTORE") != null) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
         }
     }
-    sourceSets["main"].assets.srcDir(rootProject.findProperty("packsAssets") ?: "build-packs")
+    sourceSets["main"].assets.srcDir(rootProject.file("build-packs"))
     androidResources { noCompress += "maj" }
     buildFeatures { compose = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }

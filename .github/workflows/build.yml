@@ -65,6 +65,7 @@ jobs:
           VN=$(grep -m1 versionName app/build.gradle.kts | sed 's/.*"\(.*\)".*/\1/')
           cp "$APK" "Maajim-$VN.apk"; echo "VN=$VN" >> "$GITHUB_ENV"
           ls -la Maajim-*.apk
+          test $(stat -c %s Maajim-*.apk) -gt 30000000 || { echo 'packs not bundled'; exit 1; }
       - run: rm -f "$RUNNER_TEMP/maajim.keystore"
         if: always()
       - uses: actions/upload-artifact@v4
