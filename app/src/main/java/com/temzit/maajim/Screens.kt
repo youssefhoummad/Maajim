@@ -46,7 +46,7 @@ fun HomeScreen(vm: MainViewModel, onInstall: () -> Unit) {
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snack) },
         bottomBar = {
-            Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (vm.tab != Tab.SEARCH) Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Surface(shape = RoundedCornerShape(30.dp), color = Petrol.copy(alpha = 0.95f), shadowElevation = 4.dp, modifier = Modifier.weight(1f).height(60.dp)) {
                     Row(Modifier.fillMaxSize().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         NavTab("الرئيسية", Icons.Default.Home, vm.tab == Tab.HOME, Modifier.weight(1f).testTag("nav_home")) { vm.tab = Tab.HOME }

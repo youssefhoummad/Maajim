@@ -174,7 +174,7 @@ fun SearchTab(vm: MainViewModel, onInstall: () -> Unit) {
         SuggestionsCard(vm)
         OutlinedTextField(
             value = vm.query, onValueChange = vm::onQuery, singleLine = true,
-            modifier = Modifier.fillMaxWidth().imePadding().padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 4.dp).focusRequester(focusReq).testTag("search_field"),
+            modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 4.dp).focusRequester(focusReq).testTag("search_field"),
             placeholder = { Text(if (vm.textMode) "ابحث في نصوص المعاجم" else "ابحث عن كلمة أو جذر") },
             leadingIcon = { Icon(Icons.Default.Search, null) },
             trailingIcon = { if (vm.query.isNotEmpty()) IconButton(onClick = { vm.onQuery("") }) { Icon(Icons.Default.Clear, "مسح") } },
