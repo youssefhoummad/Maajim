@@ -117,7 +117,7 @@ fun HomeTab(vm: MainViewModel) {
                 Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Star, null, tint = Gold, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("أهم المعاجم بين يديك", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                    Text("أشهر المعاجم", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                 }
                 Spacer(Modifier.height(10.dp))
                 if (vm.packs.isEmpty()) Text(if (vm.installing) "جارٍ تجهيز المعاجم…" else "لا توجد معاجم مثبّتة. افتح «المزيد» لتثبيت حزمة.", Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -209,7 +209,7 @@ fun AvailablePacks(vm: MainViewModel) {
 
 @Composable
 fun ActionItem(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, tag: String, onClick: () -> Unit) {
-    Column(Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 6.dp).testTag(tag), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(horizontal = 9.dp, vertical = 6.dp).testTag(tag), horizontalAlignment = Alignment.CenterHorizontally) {
         Icon(icon, null, tint = MaterialTheme.colorScheme.onSurface)
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
     }

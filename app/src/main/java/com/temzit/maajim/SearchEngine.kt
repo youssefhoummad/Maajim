@@ -128,6 +128,13 @@ object SearchEngine {
         }
     }
 
+    /** Next (delta > 0) or previous entry in the same pack, in pack order. */
+    fun neighbor(store: PackStore, packId: String, id: Long, delta: Int): Long? {
+        val db = store.db(packId) ?: return null
+        val sql = if (delta > 0) "SELECT id FROM entry WHERE id > ? ORDER BY id LIMIT 1" else "SELECT id FROM entry WHERE id < ? ORDER BY id DESC LIMIT 1"
+        return db.rawQuery(sql, arrayOf(id.toString())).use { c -> if (c.moveToFirst()) c.getLong(0) else null }
+    }
+
     /** Entries from every installed pack that share the root of this entry. */
     fun compare(store: PackStore, packs: List<PackInfo>, root: String): List<Hit> {
         if (root.isEmpty()) return emptyList()

@@ -13,7 +13,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class Tab { HOME, SEARCH, MEANINGS, FAVORITES, HISTORY, MORE }
+enum class Tab { HOME, SEARCH, MEANINGS, FAVORITES, HISTORY, MORE, PACKS, ABOUT, PRIVACY }
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     val store = PackStore(app)
@@ -56,6 +56,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var naskh by mutableStateOf(prefs.getBoolean("naskh", false))
     var showTashkeel by mutableStateOf(prefs.getBoolean("tashkeel", true))
 
+    var showSuggest by mutableStateOf(prefs.getBoolean("suggest", true))
+    var resultTab by mutableStateOf(0)
+    var meaningHits by mutableStateOf<List<Hit>>(emptyList()); private set
+
+    fun pack(id: String) = packs.firstOrNull { it.id == id }
+    fun packIndex(id: String) = packs.indexOfFirst { it.id == id }.coerceAtLeast(0)
+
+    fun step(delta: Int) {
+        val e = entry ?: return
+        viewModelScope.launch {
+            val nid = withContext(Dispatchers.IO) { SearchEngine.neighbor(store, e.packId, e.entryId, delta) }
+            if (nid != null) open(e.packId, nid) else message = if (delta > 0) "هذه آخر مادة" else "هذه أول مادة"
+        }
+    }
+
     private var job: Job? = null
 
     init {
@@ -72,7 +87,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.Main) { favorites = f; history = h; recentQueries = q }
     }
 
-    fun setPref(theme: String? = null, size: Int? = null, naskhFont: Boolean? = null, tashkeel: Boolean? = null) {
+    fun setPref(theme: String? = null, size: Int? = null, naskhFont: Boolean? = null, tashkeel: Boolean? = null, suggest: Boolean? = null) {
+        suggest?.let { showSuggest = it; prefs.edit().putBoolean("suggest", it).apply(); if (!it) suggestions = emptyList() }
         theme?.let { themeMode = it; prefs.edit().putString("theme", it).apply() }
         size?.let { entrySize = it.coerceIn(14, 40); prefs.edit().putInt("entry_size", entrySize).apply() }
         naskhFont?.let { naskh = it; prefs.edit().putBoolean("naskh", it).apply() }
@@ -86,14 +102,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun scheduleSearch(wait: Long) {
         job?.cancel()
-        if (query.isBlank()) { results = emptyList(); searched = false; searching = false; suggestions = emptyList(); return }
+        if (query.isBlank()) { results = emptyList(); meaningHits = emptyList(); searched = false; searching = false; suggestions = emptyList(); return }
         job = viewModelScope.launch {
             delay(wait); searching = true
             val q = query; val lv = level; val tm = textMode
             val sel = packs.filter { packFilter.isEmpty() || it.id in packFilter }
             val r = withContext(Dispatchers.IO) { SearchEngine.search(store, sel, q, lv, tm) }
             results = r; searched = true; searching = false
-            suggestions = if (tm) emptyList() else withContext(Dispatchers.IO) { SearchEngine.suggest(store, sel, q) }
+            val tp = packs.filter { it.kind == "thematic" && (packFilter.isEmpty() || it.id in packFilter) }
+            meaningHits = if (tm || tp.isEmpty()) emptyList() else withContext(Dispatchers.IO) { SearchEngine.meaning(store, tp, q) }
+            suggestions = if (tm || !showSuggest) emptyList() else withContext(Dispatchers.IO) { SearchEngine.suggest(store, sel, q) }
         }
     }
 
