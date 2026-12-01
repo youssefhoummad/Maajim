@@ -3,6 +3,12 @@ PKG = 'com.temzit.maajim'
 def adb(*a): return subprocess.check_output(['adb', *a], text=True).strip()
 def sh(*a): return adb('shell', *a)
 def ui():
+    for i in range(8):
+        try:
+            sh('uiautomator', 'dump', '/sdcard/w.xml')
+            return ET.fromstring(adb('exec-out', 'cat', '/sdcard/w.xml'))
+        except Exception:
+            time.sleep(2)
     sh('uiautomator', 'dump', '/sdcard/w.xml')
     return ET.fromstring(adb('exec-out', 'cat', '/sdcard/w.xml'))
 def nodes(): return list(ui().iter('node'))
