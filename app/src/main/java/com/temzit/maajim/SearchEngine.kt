@@ -119,6 +119,20 @@ object SearchEngine {
         }
     }
 
+    /** Browse entries alphabetically by normalized headword. Keyset pagination on hw_norm. */
+    fun browse(store: PackStore, packId: String, from: String?, inclusive: Boolean, limit: Int = 120): List<Triple<Long, String, String>> {
+        val db = store.db(packId) ?: return emptyList()
+        val out = ArrayList<Triple<Long, String, String>>()
+        val sql = when {
+            from == null -> "SELECT id, headword, hw_norm FROM entry ORDER BY hw_norm, id LIMIT ?"
+            inclusive -> "SELECT id, headword, hw_norm FROM entry WHERE hw_norm >= ? ORDER BY hw_norm, id LIMIT ?"
+            else -> "SELECT id, headword, hw_norm FROM entry WHERE hw_norm > ? ORDER BY hw_norm, id LIMIT ?"
+        }
+        val args = if (from == null) arrayOf(limit.toString()) else arrayOf(from, limit.toString())
+        db.rawQuery(sql, args).use { c -> while (c.moveToNext()) out.add(Triple(c.getLong(0), c.getString(1) ?: "", c.getString(2) ?: "")) }
+        return out
+    }
+
     fun entry(store: PackStore, packs: List<PackInfo>, packId: String, id: Long): EntryDetail? {
         val p = packs.firstOrNull { it.id == packId } ?: return null; val db = store.db(packId) ?: return null
         db.rawQuery("SELECT headword, body, root_norm, path1, path2, vol, page FROM entry WHERE id = ?", arrayOf(id.toString())).use { c ->

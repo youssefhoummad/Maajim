@@ -60,7 +60,7 @@ fun HomeTab(vm: MainViewModel) {
             Spacer(Modifier.height(12.dp))
             if (vm.packs.isEmpty()) Text(if (vm.installing) "جارٍ تجهيز المعاجم…" else "لا توجد معاجم مثبّتة. افتح «المزيد» لتثبيت حزمة.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             else Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                vm.packs.forEachIndexed { i, p -> DictCard(p, i) { vm.tab = if (p.kind == "thematic") Tab.MEANINGS else Tab.SEARCH } }
+                vm.packs.forEachIndexed { i, p -> DictCard(p, i) { if (p.kind == "thematic") vm.tab = Tab.MEANINGS else vm.browse(p.id) } }
             }
         }
         Spacer(Modifier.height(24.dp))

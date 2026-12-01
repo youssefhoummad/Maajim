@@ -13,7 +13,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class Tab { HOME, SEARCH, MEANINGS, FAVORITES, HISTORY, MORE, PACKS, ABOUT, PRIVACY }
+enum class Tab { HOME, SEARCH, MEANINGS, FAVORITES, HISTORY, MORE, PACKS, ABOUT, PRIVACY, BROWSE }
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     val store = PackStore(app)
@@ -139,6 +139,34 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val p = mPack ?: return
         if (g == null) { mSections = emptyList(); return }
         viewModelScope.launch { mSections = withContext(Dispatchers.IO) { SearchEngine.sections(store, p, g) } }
+    }
+
+    var browsePack by mutableStateOf<String?>(null); private set
+    var browseItems by mutableStateOf<List<Pair<Long, String>>>(emptyList()); private set
+    var browseLetter by mutableStateOf<String?>(null); private set
+    var browseEnd by mutableStateOf(false); private set
+    private var browseKey: String? = null
+    private var browseJob: Job? = null
+
+    fun browse(id: String) {
+        browsePack = id; browseLetter = null; browseKey = null; browseItems = emptyList(); browseEnd = false; tab = Tab.BROWSE
+        loadBrowse(null, true)
+    }
+
+    fun browseJump(letter: String) { browseLetter = letter; loadBrowse(letter, true) }
+    fun browseMore() { val k = browseKey ?: return; loadBrowse(k, false) }
+
+    private fun loadBrowse(from: String?, replace: Boolean) {
+        val p = browsePack ?: return
+        browseJob?.cancel()
+        browseJob = viewModelScope.launch {
+            val rows = withContext(Dispatchers.IO) { SearchEngine.browse(store, p, from, replace) }
+            if (rows.isEmpty()) { browseEnd = true; if (replace) browseItems = emptyList(); return@launch }
+            browseKey = rows.last().third
+            browseEnd = rows.size < 120
+            val mapped = rows.map { it.first to it.second }
+            browseItems = if (replace) mapped else browseItems + mapped
+        }
     }
 
     fun commitQuery() { if (query.isNotBlank()) viewModelScope.launch(Dispatchers.IO) { userDb.addQuery(query.trim()); refreshUser() } }

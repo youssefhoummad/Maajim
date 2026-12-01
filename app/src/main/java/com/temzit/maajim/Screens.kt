@@ -74,6 +74,7 @@ fun HomeScreen(vm: MainViewModel, onInstall: () -> Unit) {
                 Tab.PACKS -> PacksScreen(vm, onInstall)
                 Tab.ABOUT -> AboutScreen(vm)
                 Tab.PRIVACY -> PrivacyScreen(vm)
+                Tab.BROWSE -> BrowseScreen(vm)
             }
         }
     }

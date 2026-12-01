@@ -289,6 +289,48 @@ fun HistoryScreen(vm: MainViewModel) {
     }
 }
 
+/** Browse one dictionary cover to cover; the alphabet bar at the bottom jumps to a letter's section. */
+@Composable
+fun BrowseScreen(vm: MainViewModel) {
+    val p = vm.browsePack?.let { vm.pack(it) }
+    Column(Modifier.fillMaxSize()) {
+        Surface(color = headerBg()) {
+            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { vm.tab = Tab.HOME }, modifier = Modifier.testTag("back")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع", tint = Ivory) }
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(p?.title ?: "تصفح", style = MaterialTheme.typography.titleLarge, color = Ivory, maxLines = 1)
+                    if (p != null) Text(p.author.substringBefore(" ("), style = MaterialTheme.typography.bodySmall, color = Ivory.copy(alpha = 0.85f), maxLines = 1)
+                }
+                Spacer(Modifier.width(48.dp))
+            }
+        }
+        LazyColumn(Modifier.weight(1f).testTag("browse_list"), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)) {
+            items(vm.browseItems, key = { it.first }) { (id, hw) ->
+                Text(hw, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.fillMaxWidth().clickable { vm.open(vm.browsePack!!, id) }.padding(vertical = 10.dp).testTag("browse_item"))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
+            }
+            if (!vm.browseEnd && vm.browseItems.isNotEmpty()) item {
+                TextButton(onClick = { vm.browseMore() }, modifier = Modifier.fillMaxWidth().testTag("browse_more")) { Text("عرض المزيد") }
+            }
+            if (vm.browseItems.isEmpty() && vm.browseEnd) item {
+                Text("لا مواد في هذا القسم.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(24.dp))
+            }
+        }
+        Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+            Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp).testTag("letters")) {
+                for (l in listOf("ا", "ب", "ت", "ث", "ج", "ح", "خ", "د", "ذ", "ر", "ز", "س", "ش", "ص", "ض", "ط", "ظ", "ع", "غ", "ف", "ق", "ك", "ل", "م", "ن", "ه", "و", "ي")) {
+                    val sel = vm.browseLetter == l
+                    Text(l, fontFamily = NaskhFamily, fontSize = 20.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
+                        color = if (sel) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(if (sel) MaterialTheme.colorScheme.primary else Color.Transparent)
+                            .clickable { vm.browseJump(l) }.padding(horizontal = 9.dp, vertical = 4.dp).testTag("letter_$l"))
+                }
+            }
+        }
+    }
+}
+
 @Composable
 fun AboutScreen(vm: MainViewModel) {
     SubScreen("حول التطبيق", Tab.MORE, vm) {
