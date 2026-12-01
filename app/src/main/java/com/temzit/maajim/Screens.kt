@@ -50,7 +50,7 @@ fun HomeScreen(vm: MainViewModel, onInstall: () -> Unit) {
                     Triple(Tab.FAVORITES, "المفضلة", Icons.Default.Favorite), Triple(Tab.MORE, "المزيد", Icons.Default.Settings),
                 )
                 for ((t, label, icon) in items) NavigationBarItem(
-                    selected = vm.tab == t || (t == Tab.SEARCH && vm.tab == Tab.MEANINGS) || (t == Tab.MORE && vm.tab in listOf(Tab.HISTORY, Tab.PACKS, Tab.ABOUT, Tab.PRIVACY)), onClick = { vm.tab = t }, modifier = Modifier.testTag("nav_" + t.name.lowercase()),
+                    selected = vm.tab == t || (t == Tab.SEARCH && (vm.tab == Tab.MEANINGS || vm.tab == Tab.HISTORY)) || (t == Tab.MORE && vm.tab in listOf(Tab.PACKS, Tab.ABOUT, Tab.PRIVACY)), onClick = { vm.tab = t }, modifier = Modifier.testTag("nav_" + t.name.lowercase()),
                     icon = { Icon(icon, null) }, label = { Text(label, fontSize = 11.sp, maxLines = 1) },
                     colors = NavigationBarItemDefaults.colors(selectedIconColor = MaterialTheme.colorScheme.onPrimary, indicatorColor = MaterialTheme.colorScheme.primary,
                         selectedTextColor = MaterialTheme.colorScheme.primary),
@@ -177,7 +177,8 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
             Surface(color = headerBg()) {
                 Row(Modifier.statusBarsPadding().padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = vm::closeEntry, modifier = Modifier.testTag("entry_back")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع", tint = Ivory) }
-                    Text("نتائج البحث", style = MaterialTheme.typography.titleLarge, color = Ivory, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+                    Text(e.packTitle, style = MaterialTheme.typography.titleLarge, color = Ivory, textAlign = TextAlign.Center, modifier = Modifier.weight(1f), maxLines = 1)
+                    IconButton(onClick = { val sz = listOf(18, 22, 26, 30, 34); vm.setPref(size = sz.firstOrNull { it > vm.entrySize } ?: 18) }, modifier = Modifier.testTag("aa")) { Text("Aa", color = Gold, fontWeight = FontWeight.Bold) }
                     IconButton(onClick = vm::toggleFavorite, modifier = Modifier.testTag("fav_toggle")) { Icon(if (vm.entryFav) Icons.Default.Favorite else Icons.Default.FavoriteBorder, "مفضلة", tint = Gold) }
                 }
             }
@@ -185,32 +186,31 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
         bottomBar = {
             Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)) {
                 Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    ActionItem(Icons.Default.Create, "نسخ النص", "act_copy") { clip.setText(AnnotatedString(full)) }
-                    ActionItem(if (vm.entryFav) Icons.Default.Favorite else Icons.Default.FavoriteBorder, if (vm.entryFav) "في المفضلة" else "إضافة للمفضلة", "act_fav") { vm.toggleFavorite() }
+                    ActionItem(Icons.Default.Menu, "المزيد", "act_more") { vm.closeEntry(); vm.tab = Tab.MORE }
                     ActionItem(Icons.Default.Share, "مشاركة", "act_share") { onShare(full) }
-                    ActionItem(Icons.AutoMirrored.Filled.KeyboardArrowRight, "السابقة", "act_prev") { vm.step(-1) }
-                    ActionItem(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "التالية", "act_next") { vm.step(1) }
+                    ActionItem(Icons.Default.Create, "نسخ", "act_copy") { clip.setText(AnnotatedString(full)) }
+                    ActionItem(if (vm.entryFav) Icons.Default.Favorite else Icons.Default.FavoriteBorder, if (vm.entryFav) "محفوظة" else "حفظ", "act_fav") { vm.toggleFavorite() }
                 }
             }
         },
     ) { pad ->
         LazyColumn(Modifier.padding(pad).fillMaxSize().testTag("entry_body"), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(14.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Search, null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
-                            Spacer(Modifier.width(8.dp))
-                            Text("كلمة: ", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                            Text(e.headword, fontFamily = AmiriFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = MaterialTheme.colorScheme.onSecondaryContainer, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("entry_title"))
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(e.packTitle, fontFamily = AmiriFamily, fontWeight = FontWeight.Bold, fontSize = 26.sp, color = MaterialTheme.colorScheme.primary)
+                            Text(e.author, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (e.path.isNotEmpty()) Text(e.path, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary, modifier = Modifier.padding(top = 2.dp).testTag("entry_path"))
                         }
-                        Spacer(Modifier.height(4.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.List, null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
-                            Spacer(Modifier.width(8.dp))
-                            Text("في: " + e.packTitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                        BookBadge(e.packTitle, vm.packIndex(e.packId), 56.dp, 76.dp)
+                    }
+                    Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
+                        Row(Modifier.padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = { vm.step(-1) }, modifier = Modifier.testTag("act_prev")) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "السابقة", tint = MaterialTheme.colorScheme.onSecondaryContainer) }
+                            Text(e.headword, fontFamily = AmiriFamily, fontWeight = FontWeight.Bold, fontSize = 30.sp, color = MaterialTheme.colorScheme.onSecondaryContainer, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).testTag("entry_title"))
+                            IconButton(onClick = { vm.step(1) }, modifier = Modifier.testTag("act_next")) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "التالية", tint = MaterialTheme.colorScheme.onSecondaryContainer) }
                         }
-                        if (e.path.isNotEmpty()) Text(e.path, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f), modifier = Modifier.padding(top = 4.dp).testTag("entry_path"))
                     }
                 }
             }
@@ -224,18 +224,25 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
                 item {
                     Text(if (e.rootNorm.isNotEmpty()) "مواد من معاجم أخرى بالجذر نفسه: ${e.rootNorm}" else "مواد من معاجم أخرى بالجذر نفسه", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                items(vm.compareHits) { h -> HitCard(h, vm) }
+                item {
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        for (h in vm.compareHits) Card(onClick = { vm.open(h.packId, h.entryId) }, shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)), modifier = Modifier.width(220.dp).testTag("hit")) {
+                            Column(Modifier.padding(14.dp)) {
+                                Text(h.packTitle, fontFamily = AmiriFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = MaterialTheme.colorScheme.primary)
+                                Text(vm.pack(h.packId)?.author?.substringBefore(" (") ?: "", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
+                                Spacer(Modifier.height(6.dp))
+                                Text(h.snippet, fontFamily = AmiriFamily, fontSize = 16.sp, lineHeight = 26.sp, maxLines = 6, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+                item { Text("يمكنك التمرير لعرض المزيد", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
             } else {
                 item {
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), shape = RoundedCornerShape(16.dp),
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)), modifier = Modifier.fillMaxWidth()) {
                         Column {
-                            Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f)).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(e.packTitle, fontFamily = AmiriFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
-                                Text(e.author, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
-                            }
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text(e.headword, fontFamily = AmiriFamily, fontWeight = FontWeight.Bold, fontSize = 34.sp, color = MaterialTheme.colorScheme.primary)
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                     OutlinedButton(onClick = { vm.setPref(size = vm.entrySize - 2) }, contentPadding = PaddingValues(horizontal = 14.dp)) { Text("أ-") }
                                     OutlinedButton(onClick = { vm.setPref(size = vm.entrySize + 2) }, contentPadding = PaddingValues(horizontal = 14.dp)) { Text("أ+") }

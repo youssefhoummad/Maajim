@@ -57,7 +57,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var showTashkeel by mutableStateOf(prefs.getBoolean("tashkeel", true))
 
     var showSuggest by mutableStateOf(prefs.getBoolean("suggest", true))
-    var resultTab by mutableStateOf(0)
+    var scope by mutableStateOf(0)   // 0 all, 1 word dictionaries, 2 thematic
+    var resultFilter by mutableStateOf<String?>(null)
+    var showLevels by mutableStateOf(false)
     var meaningHits by mutableStateOf<List<Hit>>(emptyList()); private set
 
     fun pack(id: String) = packs.firstOrNull { it.id == id }

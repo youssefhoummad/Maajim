@@ -43,37 +43,39 @@ fun ScreenHeader(title: String, subtitle: String? = null, onBack: () -> Unit) {
     }
 }
 
-/** Soft arch and eight-point stars drawn as vectors. No bitmap, no outside art. */
+/** Light header: shelf of books, a quill and an inkwell, all drawn as vectors in the palette. */
 @Composable
 fun HeroArt(modifier: Modifier) {
     val bg = MaterialTheme.colorScheme.background
     val dark = bg.luminance() < 0.5f
-    val top = if (dark) Color(0xFF0B4D48) else Color(0xFFEFDDB5)
-    val line = if (dark) Gold.copy(alpha = 0.55f) else Gold.copy(alpha = 0.6f)
+    val top = if (dark) Color(0xFF0B4D48) else Color(0xFFEFE3C8)
     Canvas(modifier) {
         val w = size.width; val h = size.height
         drawRect(Brush.verticalGradient(listOf(top, bg)))
-        fun arch(scale: Float, alpha: Float) {
-            val cx = w / 2; val l = cx - w * 0.40f * scale; val r = cx + w * 0.40f * scale
-            val p = Path().apply {
-                moveTo(l, h); lineTo(l, h * 0.52f)
-                cubicTo(l, h * 0.26f, cx - w * 0.05f, h * 0.30f, cx, h * 0.04f * (2f - scale))
-                cubicTo(cx + w * 0.05f, h * 0.30f, r, h * 0.26f, r, h * 0.52f)
-                lineTo(r, h)
-            }
-            drawPath(p, line.copy(alpha = line.alpha * alpha), style = Stroke(width = 2.5.dp.toPx()))
+        val base = h * 0.80f
+        val cols = listOf(Brown, Petrol, Color(0xFF9A6A22), Color(0xFF2F6F68), Brown, Petrol)
+        var x = w * 0.04f
+        val hs = listOf(0.50f, 0.62f, 0.44f, 0.58f, 0.48f, 0.56f)
+        for (i in 0 until 6) {
+            val bw = w * 0.055f; val bh = h * hs[i]
+            drawRoundRect(cols[i], Offset(x, base - bh), androidx.compose.ui.geometry.Size(bw, bh), androidx.compose.ui.geometry.CornerRadius(5f))
+            drawLine(Gold.copy(alpha = 0.9f), Offset(x + 3f, base - bh * 0.8f), Offset(x + bw - 3f, base - bh * 0.8f), strokeWidth = 3f)
+            drawLine(Gold.copy(alpha = 0.9f), Offset(x + 3f, base - bh * 0.2f), Offset(x + bw - 3f, base - bh * 0.2f), strokeWidth = 3f)
+            x += bw + w * 0.008f
         }
-        arch(1f, 1f); arch(0.93f, 0.5f)
-        fun star(c: Offset, rad: Float) {
-            val p = Path()
-            for (i in 0 until 16) {
-                val a = Math.PI * i / 8 - Math.PI / 2; val rr = if (i % 2 == 0) rad else rad * 0.55f
-                val x = c.x + (rr * Math.cos(a)).toFloat(); val y = c.y + (rr * Math.sin(a)).toFloat()
-                if (i == 0) p.moveTo(x, y) else p.lineTo(x, y)
-            }
-            p.close(); drawPath(p, line.copy(alpha = 0.35f), style = Stroke(width = 1.5.dp.toPx()))
+        drawLine(Brown.copy(alpha = 0.5f), Offset(w * 0.02f, base), Offset(w * 0.46f, base), strokeWidth = 4f)
+        // inkwell
+        val ix = w * 0.80f
+        drawRoundRect(Brown, Offset(ix, base - h * 0.14f), androidx.compose.ui.geometry.Size(w * 0.08f, h * 0.14f), androidx.compose.ui.geometry.CornerRadius(10f))
+        drawRoundRect(Gold, Offset(ix + w * 0.02f, base - h * 0.17f), androidx.compose.ui.geometry.Size(w * 0.04f, h * 0.035f), androidx.compose.ui.geometry.CornerRadius(4f))
+        // quill
+        val q = Path().apply {
+            moveTo(ix + w * 0.04f, base - h * 0.17f)
+            cubicTo(ix + w * 0.06f, base - h * 0.45f, ix + w * 0.14f, base - h * 0.55f, ix + w * 0.17f, base - h * 0.62f)
+            cubicTo(ix + w * 0.17f, base - h * 0.40f, ix + w * 0.10f, base - h * 0.28f, ix + w * 0.04f, base - h * 0.17f)
         }
-        star(Offset(w * 0.14f, h * 0.30f), 16.dp.toPx()); star(Offset(w * 0.86f, h * 0.30f), 16.dp.toPx()); star(Offset(w * 0.5f, h * 0.62f), 10.dp.toPx())
+        drawPath(q, Gold.copy(alpha = 0.85f)); drawPath(q, Brown, style = Stroke(width = 2f))
+        drawLine(Brown.copy(alpha = 0.5f), Offset(w * 0.70f, base), Offset(w * 0.98f, base), strokeWidth = 4f)
     }
 }
 
@@ -85,7 +87,7 @@ fun HomeTab(vm: MainViewModel) {
             Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { vm.tab = Tab.FAVORITES }, modifier = Modifier.testTag("home_favorites")) { Icon(Icons.Default.Favorite, "المفضلة", tint = MaterialTheme.colorScheme.primary) }
                 Spacer(Modifier.weight(1f))
-                IconButton(onClick = { vm.tab = Tab.MORE }, modifier = Modifier.testTag("home_settings")) { Icon(Icons.Default.Settings, "الإعدادات", tint = MaterialTheme.colorScheme.primary) }
+                IconButton(onClick = { vm.tab = Tab.MORE }, modifier = Modifier.testTag("home_settings")) { Icon(Icons.Default.Menu, "القائمة", tint = MaterialTheme.colorScheme.primary) }
             }
             Column(Modifier.align(Alignment.Center).padding(top = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("معاجم", fontFamily = AmiriFamily, fontWeight = FontWeight.Bold, fontSize = 68.sp, color = MaterialTheme.colorScheme.primary)
@@ -105,8 +107,8 @@ fun HomeTab(vm: MainViewModel) {
             }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            BigCard("معاجم الألفاظ", "ابحث عن الكلمة في المعاجم الأصلية", Petrol, Icons.Default.Search, Modifier.weight(1f).testTag("card_words")) { vm.tab = Tab.SEARCH }
-            BigCard("معاجم المعاني", "تصفّح الألفاظ بحسب المعنى والموضوع", DeepGold, Icons.Default.List, Modifier.weight(1f).testTag("card_meanings")) { vm.tab = Tab.MEANINGS }
+            BigCard("معاجم الألفاظ", "ابحث عن الكلمة في المعاجم الأصلية", Color(0xFFEFE3C8), Icons.Default.Search, Modifier.weight(1f).testTag("card_words")) { vm.tab = Tab.SEARCH }
+            BigCard("معاجم المعاني", "تصفّح الألفاظ بحسب المعنى والموضوع", Petrol, Icons.Default.List, Modifier.weight(1f).testTag("card_meanings")) { vm.tab = Tab.MEANINGS }
         }
         Spacer(Modifier.height(18.dp))
         Card(
@@ -132,16 +134,17 @@ fun HomeTab(vm: MainViewModel) {
 
 @Composable
 private fun BigCard(title: String, sub: String, color: Color, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier, onClick: () -> Unit) {
+    val fg = if (color.luminance() > 0.5f) Petrol else Ivory
     Card(onClick = onClick, shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = color), modifier = modifier) {
         Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(icon, null, tint = Ivory, modifier = Modifier.size(38.dp))
+            Icon(icon, null, tint = fg, modifier = Modifier.size(38.dp))
             Spacer(Modifier.height(8.dp))
-            Text(title, fontFamily = AmiriFamily, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = Ivory, textAlign = TextAlign.Center)
+            Text(title, fontFamily = AmiriFamily, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = fg, textAlign = TextAlign.Center)
             Spacer(Modifier.height(4.dp))
-            Text(sub, style = MaterialTheme.typography.bodySmall, color = Ivory.copy(alpha = 0.9f), textAlign = TextAlign.Center, minLines = 3)
+            Text(sub, style = MaterialTheme.typography.bodySmall, color = fg.copy(alpha = 0.9f), textAlign = TextAlign.Center, minLines = 3)
             Spacer(Modifier.height(8.dp))
-            Box(Modifier.size(26.dp).clip(CircleShape).background(Ivory.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Ivory, modifier = Modifier.size(16.dp))
+            Box(Modifier.size(26.dp).clip(CircleShape).background(fg.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = fg, modifier = Modifier.size(16.dp))
             }
         }
     }

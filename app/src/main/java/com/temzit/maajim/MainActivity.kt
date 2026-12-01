@@ -51,7 +51,7 @@ class MainActivity : ComponentActivity() {
                     LaunchedEffect(Unit) { kotlinx.coroutines.delay(1400); splash = false }
                     BackHandler(enabled = vm.entry != null || vm.tab != Tab.HOME) {
                         if (vm.entry != null) vm.closeEntry() else if (vm.tab == Tab.MEANINGS && vm.mGroup != null) vm.pickGroup(null)
-                        else if (vm.tab in listOf(Tab.HISTORY, Tab.PACKS, Tab.ABOUT, Tab.PRIVACY)) vm.tab = Tab.MORE else vm.tab = Tab.HOME
+                        else if (vm.tab == Tab.HISTORY) vm.tab = Tab.SEARCH else if (vm.tab in listOf(Tab.PACKS, Tab.ABOUT, Tab.PRIVACY)) vm.tab = Tab.MORE else vm.tab = Tab.HOME
                     }
                     Surface(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }, color = MaterialTheme.colorScheme.background) {
                         if (splash || (vm.installing && vm.packs.isEmpty())) SplashScreen() else if (vm.entry != null) EntryScreen(vm, onShare) else HomeScreen(vm, onInstall)

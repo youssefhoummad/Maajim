@@ -72,6 +72,16 @@ fun BookGlyph(modifier: Modifier, color: Color = Gold) {
 @Composable
 fun SplashScreen() {
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0B4D48), Petrol, Color(0xFF053F3A)))), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val w = size.width; val h = size.height
+            var x = 0f; var i = 0
+            while (x < w * 0.22f) { val bh = h * (0.14f + 0.05f * ((i * 7) % 4)); drawRoundRect(Gold.copy(alpha = 0.10f), Offset(x, h - bh), androidx.compose.ui.geometry.Size(w * 0.035f, bh), androidx.compose.ui.geometry.CornerRadius(4f)); x += w * 0.045f; i++ }
+            x = w; i = 0
+            while (x > w * 0.78f) { val bh = h * (0.12f + 0.05f * ((i * 5) % 4)); x -= w * 0.045f; drawRoundRect(Gold.copy(alpha = 0.10f), Offset(x, h - bh), androidx.compose.ui.geometry.Size(w * 0.035f, bh), androidx.compose.ui.geometry.CornerRadius(4f)); i++ }
+            val cx = w / 2
+            val p = Path().apply { moveTo(cx - w * 0.30f, h); lineTo(cx - w * 0.30f, h * 0.90f); cubicTo(cx - w * 0.30f, h * 0.80f, cx - w * 0.06f, h * 0.82f, cx, h * 0.76f); cubicTo(cx + w * 0.06f, h * 0.82f, cx + w * 0.30f, h * 0.80f, cx + w * 0.30f, h * 0.90f); lineTo(cx + w * 0.30f, h) }
+            drawPath(p, Gold.copy(alpha = 0.25f), style = Stroke(width = 2.dp.toPx()))
+        }
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(32.dp)) {
             BookGlyph(Modifier.size(150.dp, 110.dp))
             Spacer(Modifier.height(10.dp))
@@ -89,7 +99,13 @@ fun SplashScreen() {
 fun SearchTab(vm: MainViewModel, onInstall: () -> Unit) {
     val focus = LocalFocusManager.current
     Column(Modifier.fillMaxSize()) {
-        ScreenHeader("البحث") { vm.tab = Tab.HOME }
+        Surface(color = headerBg()) {
+            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { vm.tab = Tab.HOME }, modifier = Modifier.testTag("back")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع", tint = Ivory) }
+                Text(if (vm.query.isBlank()) "البحث" else "نتائج البحث", style = MaterialTheme.typography.titleLarge, color = Ivory, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+                IconButton(onClick = { vm.tab = Tab.HISTORY }, modifier = Modifier.testTag("search_history")) { Icon(Icons.Default.DateRange, "سجل البحث", tint = Gold) }
+            }
+        }
         OutlinedTextField(
             value = vm.query, onValueChange = vm::onQuery, singleLine = true,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).testTag("search_field"),
@@ -101,23 +117,15 @@ fun SearchTab(vm: MainViewModel, onInstall: () -> Unit) {
             keyboardActions = KeyboardActions(onSearch = { vm.commitQuery(); vm.scheduleSearch(0); focus.clearFocus() }),
             shape = RoundedCornerShape(28.dp),
         )
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            FilterChip(selected = vm.resultTab == 0, onClick = { vm.resultTab = 0 }, label = { Text("في جميع المعاجم", Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }, modifier = Modifier.weight(1f).testTag("seg_words"), shape = RoundedCornerShape(22.dp))
-            FilterChip(selected = vm.resultTab == 1, onClick = { vm.resultTab = 1 }, label = { Text("في معاجم المعاني", Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }, modifier = Modifier.weight(1f).testTag("seg_meanings"), shape = RoundedCornerShape(22.dp))
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val labels = listOf("جميع المعاجم" to "seg_all", "معاجم الألفاظ" to "seg_words", "معاجم المعاني" to "seg_meanings")
+            labels.forEachIndexed { i, (l, tag) ->
+                FilterChip(selected = vm.scope == i, onClick = { vm.scope = i; vm.resultFilter = null }, label = { Text(l, Modifier.fillMaxWidth(), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelMedium, maxLines = 1) }, modifier = Modifier.weight(1f).testTag(tag), shape = RoundedCornerShape(22.dp))
+            }
         }
-        Spacer(Modifier.height(6.dp))
-        SectionLabel("خيارات البحث")
-        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val sec = MaterialTheme.colorScheme.secondaryContainer
-            FilterChip(selected = !vm.textMode && vm.level == Level.ROOT, onClick = { vm.onMode(false); vm.onLevel(Level.ROOT) }, label = { Text("الجذر") }, modifier = Modifier.testTag("level_root"), colors = FilterChipDefaults.filterChipColors(selectedContainerColor = sec))
-            FilterChip(selected = !vm.textMode && vm.level != Level.ROOT, onClick = { vm.onMode(false); vm.onLevel(Level.ORTHO) }, label = { Text("المادة") }, modifier = Modifier.testTag("mode_word"), colors = FilterChipDefaults.filterChipColors(selectedContainerColor = sec))
-            FilterChip(selected = vm.textMode, onClick = { vm.onMode(true) }, label = { Text("المعنى (نص المادة)") }, modifier = Modifier.testTag("mode_text"), colors = FilterChipDefaults.filterChipColors(selectedContainerColor = sec))
-            if (!vm.textMode && vm.level != Level.ROOT) for (l in listOf(Level.EXACT, Level.ORTHO, Level.MORPH)) FilterChip(
-                selected = vm.level == l, onClick = { vm.onLevel(l) }, label = { Text(l.label, style = MaterialTheme.typography.labelMedium) }, modifier = Modifier.testTag("level_" + l.name.lowercase()),
-            )
-        }
-        if (vm.packs.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (p in vm.packs) FilterChip(selected = p.id in vm.packFilter, onClick = { vm.togglePack(p.id) }, label = { Text(p.title, style = MaterialTheme.typography.labelMedium) })
+        if (vm.showLevels) Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = vm.textMode, onClick = { vm.onMode(!vm.textMode) }, label = { Text("بحث في نص المادة") }, modifier = Modifier.testTag("mode_text"))
+            if (!vm.textMode) for (l in Level.values()) FilterChip(selected = vm.level == l, onClick = { vm.onLevel(l) }, label = { Text(l.label) }, modifier = Modifier.testTag("level_" + l.name.lowercase()), colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer))
         }
         SuggestionsCard(vm)
         Box(Modifier.fillMaxSize()) {
@@ -132,35 +140,38 @@ fun SearchTab(vm: MainViewModel, onInstall: () -> Unit) {
                 vm.query.isBlank() -> RecentQueries(vm)
                 else -> {
                     val words = vm.results.filter { vm.pack(it.packId)?.kind != "thematic" }
-                    val mean = if (vm.textMode) vm.results.filter { vm.pack(it.packId)?.kind == "thematic" } else vm.meaningHits
-                    val shown = if (vm.resultTab == 0) words else mean
+                    val mean = (if (vm.textMode) vm.results.filter { vm.pack(it.packId)?.kind == "thematic" } else vm.meaningHits)
+                    val base = when (vm.scope) { 1 -> words; 2 -> mean; else -> words + mean }
+                    val titles = base.map { it.packId }.distinct()
+                    val shown = base.filter { vm.resultFilter == null || it.packId == vm.resultFilter }
                     LazyColumn(Modifier.fillMaxSize().testTag("results"), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         item {
                             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
                                 Column(Modifier.padding(14.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(Icons.Default.Search, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer); Spacer(Modifier.width(8.dp))
-                                        Text("عن: ", color = MaterialTheme.colorScheme.onSecondaryContainer); Text(vm.query.trim(), fontFamily = AmiriFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                                        Text("كلمة: ", color = MaterialTheme.colorScheme.onSecondaryContainer); Text(vm.query.trim(), fontFamily = AmiriFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = MaterialTheme.colorScheme.onSecondaryContainer)
                                     }
                                     Spacer(Modifier.height(4.dp))
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Icon(Icons.Default.List, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer); Spacer(Modifier.width(8.dp))
-                                        Text(if (vm.packFilter.isEmpty()) "في: جميع المعاجم" else "في: " + vm.packFilter.mapNotNull { vm.pack(it)?.title }.joinToString("، "), color = MaterialTheme.colorScheme.onSecondaryContainer)
+                                        Text(when (vm.scope) { 1 -> "في: معاجم الألفاظ"; 2 -> "في: معاجم المعاني"; else -> "في: جميع المعاجم" }, color = MaterialTheme.colorScheme.onSecondaryContainer)
                                     }
                                 }
                             }
                         }
                         item {
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                                FilterChip(selected = vm.resultTab == 0, onClick = { vm.resultTab = 0 }, label = { Text("معاجم الألفاظ ${words.size}", Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }, modifier = Modifier.weight(1f).testTag("tab_words"), shape = RoundedCornerShape(22.dp))
-                                FilterChip(selected = vm.resultTab == 1, onClick = { vm.resultTab = 1 }, label = { Text("معاجم المعاني ${mean.size}", Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }, modifier = Modifier.weight(1f).testTag("tab_meanings"), shape = RoundedCornerShape(22.dp))
+                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(onClick = { vm.showLevels = !vm.showLevels }, modifier = Modifier.testTag("filter_toggle")) { Icon(Icons.Default.Settings, "خيارات البحث", tint = MaterialTheme.colorScheme.primary) }
+                                FilterChip(selected = vm.resultFilter == null, onClick = { vm.resultFilter = null }, label = { Text("الكل") }, shape = RoundedCornerShape(20.dp), modifier = Modifier.testTag("chip_all"))
+                                for (id in titles) FilterChip(selected = vm.resultFilter == id, onClick = { vm.resultFilter = id }, label = { Text(vm.pack(id)?.title ?: id) }, shape = RoundedCornerShape(20.dp))
                             }
                         }
                         item { Text("${shown.size} نتيجة", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("result_count")) }
                         if (vm.searched && shown.isEmpty() && !vm.searching) item {
                             Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text("لا نتائج لـ «${vm.query.trim()}» هنا", style = MaterialTheme.typography.titleMedium)
-                                Text(if (vm.textMode) "جرّب كلمة أخرى." else "جرّب «المادة» أو «الجذر» أو «المعنى».", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("جرّب مستوى «صرفي» أو «جذر»، أو ابحث في نص المادة من أيقونة الخيارات.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                             }
                         }
                         items(shown, key = { it.packId + ":" + it.entryId }) { h -> HitCard(h, vm) }
@@ -194,13 +205,10 @@ fun HitCard(h: Hit, vm: MainViewModel) {
                 if (h.sub.isNotEmpty()) Text(h.sub, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(6.dp))
                 Text(h.snippet, fontFamily = AmiriFamily, fontSize = 17.sp, lineHeight = 28.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
-                Spacer(Modifier.height(8.dp))
-                Surface(shape = RoundedCornerShape(18.dp), color = Gold) {
-                    Text("عرض المادة", Modifier.padding(horizontal = 16.dp, vertical = 6.dp), style = MaterialTheme.typography.labelMedium, color = Brown)
-                }
             }
             Spacer(Modifier.width(12.dp))
             BookBadge(h.packTitle, vm.packIndex(h.packId))
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -223,7 +231,7 @@ fun SubScreen(title: String, back: Tab, vm: MainViewModel, trailing: @Composable
 
 @Composable
 fun SettingsTab(vm: MainViewModel) {
-    SubScreen("الإعدادات", Tab.HOME, vm) {
+    SubScreen("الإعدادات", Tab.HOME, vm, trailing = { Icon(Icons.Default.Settings, null, tint = Ivory, modifier = Modifier.padding(12.dp)) }) {
         Text("المظهر", style = MaterialTheme.typography.titleMedium)
         for ((k, l, ic) in listOf(Triple("light", "الوضع الفاتح", Icons.Default.Star), Triple("dark", "الوضع الداكن", Icons.Default.Settings), Triple("system", "حسب الجهاز", Icons.Default.Phone)))
             Row(Modifier.fillMaxWidth().clickable { vm.setPref(theme = k) }.testTag("theme_$k"), verticalAlignment = Alignment.CenterVertically) {
@@ -243,6 +251,7 @@ fun SettingsTab(vm: MainViewModel) {
         SwitchRow("إظهار التشكيل", vm.showTashkeel) { vm.setPref(tashkeel = it) }
         HorizontalDivider()
         LinkRow("إدارة المعاجم", Icons.Default.Settings, "link_packs") { vm.tab = Tab.PACKS }
+        LinkRow("إدارة المفضلة", Icons.Default.Favorite, "link_favorites") { vm.tab = Tab.FAVORITES }
         LinkRow("سجل البحث", Icons.Default.DateRange, "link_history") { vm.tab = Tab.HISTORY }
         LinkRow("حول التطبيق", Icons.Default.Info, "link_about") { vm.tab = Tab.ABOUT }
         LinkRow("سياسة الخصوصية", Icons.Default.Lock, "link_privacy") { vm.tab = Tab.PRIVACY }
@@ -264,7 +273,7 @@ fun LinkRow(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector
 
 @Composable
 fun HistoryScreen(vm: MainViewModel) {
-    SubScreen("سجل البحث", Tab.MORE, vm) {
+    SubScreen("سجل البحث", Tab.SEARCH, vm) {
         if (vm.recentQueries.isEmpty() && vm.history.isEmpty()) Text("لا يوجد سجل بعد.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         for (q in vm.recentQueries) Row(Modifier.fillMaxWidth().clickable { vm.onQuery(q); vm.tab = Tab.SEARCH }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(q, fontFamily = AmiriFamily, fontSize = 22.sp, modifier = Modifier.weight(1f)); Icon(Icons.Default.DateRange, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -317,17 +326,30 @@ fun PacksScreen(vm: MainViewModel, onInstall: () -> Unit) {
 fun MeaningTermCard(vm: MainViewModel) {
     val hits = vm.mResults
     val first = hits.firstOrNull()
-    Card(colors = CardDefaults.cardColors(containerColor = Petrol), shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(vm.mQuery.trim(), fontFamily = AmiriFamily, fontWeight = FontWeight.Bold, fontSize = 34.sp, color = Ivory, modifier = Modifier.weight(1f))
-            Box(Modifier.size(44.dp).clip(CircleShape).background(Ivory.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) { Icon(Icons.Default.List, null, tint = Gold) }
+    var all by remember(vm.mQuery) { mutableStateOf(false) }
+    Box(Modifier.fillMaxWidth().height(110.dp).clip(RoundedCornerShape(18.dp))) {
+        Canvas(Modifier.matchParentSize()) {
+            val w = size.width; val h = size.height
+            drawRect(Brush.horizontalGradient(listOf(Color(0xFF0B4D48), Color(0xFF2F6F68), Color(0xFF5E9C93))))
+            for (i in 0 until 14) {
+                val x = w * (0.04f + 0.07f * i); val y = h * (0.1f + 0.13f * ((i * 3) % 5))
+                drawLine(Ivory.copy(alpha = 0.25f), Offset(x, y), Offset(x - 6f, y + h * 0.22f), strokeWidth = 3f)
+            }
+            fun leaf(cx: Float, cy: Float, r: Float) {
+                val p = Path().apply { moveTo(cx, cy - r); cubicTo(cx + r, cy - r * 0.4f, cx + r, cy + r * 0.4f, cx, cy + r); cubicTo(cx - r, cy + r * 0.4f, cx - r, cy - r * 0.4f, cx, cy - r) }
+                drawPath(p, Gold.copy(alpha = 0.35f))
+            }
+            leaf(w * 0.12f, h * 0.35f, h * 0.28f); leaf(w * 0.22f, h * 0.72f, h * 0.2f)
         }
+        Text(vm.mQuery.trim(), Modifier.align(Alignment.CenterEnd).padding(horizontal = 22.dp), fontFamily = AmiriFamily, fontWeight = FontWeight.Bold, fontSize = 36.sp, color = Ivory)
     }
     if (hits.isNotEmpty()) {
-        Text("ألفاظ ومواد مرتبطة بالمعنى:", style = MaterialTheme.typography.titleMedium)
+        Text("ألفاظ مرتبطة بالمعنى", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 4.dp))
+        val words = hits.distinctBy { it.headword }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (h in hits.distinctBy { it.headword }.take(12)) AssistChip(onClick = { vm.open(h.packId, h.entryId) }, label = { Text(h.headword, fontFamily = AmiriFamily, fontSize = 18.sp, maxLines = 1) }, shape = RoundedCornerShape(20.dp))
+            for (h in words.take(if (all) 40 else 9)) AssistChip(onClick = { vm.open(h.packId, h.entryId) }, label = { Text(h.headword, fontFamily = AmiriFamily, fontSize = 18.sp, maxLines = 1) }, shape = RoundedCornerShape(20.dp))
         }
+        if (words.size > 9) TextButton(onClick = { all = !all }, modifier = Modifier.fillMaxWidth().testTag("more_words")) { Text(if (all) "عرض أقل" else "عرض المزيد") }
     }
     if (first != null) {
         val p = vm.pack(first.packId)
