@@ -29,8 +29,11 @@ private val MutedGold = Color(0xFF7A6440)
 @Composable
 fun HomeTab(vm: MainViewModel) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Text("معاجم", fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 28.sp, color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.statusBarsPadding().padding(horizontal = 24.dp).padding(top = 10.dp))
+        Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 24.dp).padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("معاجم", fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 28.sp, color = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.weight(1f))
+            Text("${vm.packs.sumOf { it.entries }} مادة في ${vm.packs.size} معاجم، كلها على جهازك.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+        }
         Surface(
             onClick = { vm.tab = Tab.SEARCH }, shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
