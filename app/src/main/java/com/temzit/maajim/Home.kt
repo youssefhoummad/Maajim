@@ -55,27 +55,27 @@ fun HeroArt(modifier: Modifier) {
         val base = h * 0.80f
         val cols = listOf(Brown, Petrol, Color(0xFF9A6A22), Color(0xFF2F6F68), Brown, Petrol)
         var x = w * 0.04f
-        val hs = listOf(0.50f, 0.62f, 0.44f, 0.58f, 0.48f, 0.56f)
-        for (i in 0 until 6) {
-            val bw = w * 0.055f; val bh = h * hs[i]
+        val hs = listOf(0.34f, 0.42f, 0.30f, 0.38f, 0.32f)
+        for (i in 0 until 5) {
+            val bw = w * 0.04f; val bh = h * hs[i]
             drawRoundRect(cols[i], Offset(x, base - bh), androidx.compose.ui.geometry.Size(bw, bh), androidx.compose.ui.geometry.CornerRadius(5f))
             drawLine(Gold.copy(alpha = 0.9f), Offset(x + 3f, base - bh * 0.8f), Offset(x + bw - 3f, base - bh * 0.8f), strokeWidth = 3f)
             drawLine(Gold.copy(alpha = 0.9f), Offset(x + 3f, base - bh * 0.2f), Offset(x + bw - 3f, base - bh * 0.2f), strokeWidth = 3f)
             x += bw + w * 0.008f
         }
-        drawLine(Brown.copy(alpha = 0.5f), Offset(w * 0.02f, base), Offset(w * 0.46f, base), strokeWidth = 4f)
+        drawLine(Brown.copy(alpha = 0.5f), Offset(w * 0.02f, base), Offset(w * 0.28f, base), strokeWidth = 4f)
         // inkwell
-        val ix = w * 0.80f
+        val ix = w * 0.84f
         drawRoundRect(Brown, Offset(ix, base - h * 0.14f), androidx.compose.ui.geometry.Size(w * 0.08f, h * 0.14f), androidx.compose.ui.geometry.CornerRadius(10f))
         drawRoundRect(Gold, Offset(ix + w * 0.02f, base - h * 0.17f), androidx.compose.ui.geometry.Size(w * 0.04f, h * 0.035f), androidx.compose.ui.geometry.CornerRadius(4f))
         // quill
         val q = Path().apply {
             moveTo(ix + w * 0.04f, base - h * 0.17f)
-            cubicTo(ix + w * 0.06f, base - h * 0.45f, ix + w * 0.14f, base - h * 0.55f, ix + w * 0.17f, base - h * 0.62f)
-            cubicTo(ix + w * 0.17f, base - h * 0.40f, ix + w * 0.10f, base - h * 0.28f, ix + w * 0.04f, base - h * 0.17f)
+            cubicTo(ix + w * 0.05f, base - h * 0.40f, ix + w * 0.09f, base - h * 0.50f, ix + w * 0.11f, base - h * 0.56f)
+            cubicTo(ix + w * 0.11f, base - h * 0.38f, ix + w * 0.08f, base - h * 0.28f, ix + w * 0.04f, base - h * 0.17f)
         }
         drawPath(q, Gold.copy(alpha = 0.85f)); drawPath(q, Brown, style = Stroke(width = 2f))
-        drawLine(Brown.copy(alpha = 0.5f), Offset(w * 0.70f, base), Offset(w * 0.98f, base), strokeWidth = 4f)
+        drawLine(Brown.copy(alpha = 0.5f), Offset(w * 0.74f, base), Offset(w * 0.98f, base), strokeWidth = 4f)
     }
 }
 

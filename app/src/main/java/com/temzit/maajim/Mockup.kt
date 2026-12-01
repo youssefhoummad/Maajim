@@ -339,13 +339,13 @@ fun MeaningTermCard(vm: MainViewModel) {
                 val p = Path().apply { moveTo(cx, cy - r); cubicTo(cx + r, cy - r * 0.4f, cx + r, cy + r * 0.4f, cx, cy + r); cubicTo(cx - r, cy + r * 0.4f, cx - r, cy - r * 0.4f, cx, cy - r) }
                 drawPath(p, Gold.copy(alpha = 0.35f))
             }
-            leaf(w * 0.12f, h * 0.35f, h * 0.28f); leaf(w * 0.22f, h * 0.72f, h * 0.2f)
+            leaf(w * 0.88f, h * 0.35f, h * 0.28f); leaf(w * 0.78f, h * 0.72f, h * 0.2f)
         }
-        Text(vm.mQuery.trim(), Modifier.align(Alignment.CenterEnd).padding(horizontal = 22.dp), fontFamily = AmiriFamily, fontWeight = FontWeight.Bold, fontSize = 36.sp, color = Ivory)
+        Text(vm.mQuery.trim(), Modifier.align(Alignment.CenterStart).padding(horizontal = 22.dp), fontFamily = AmiriFamily, fontWeight = FontWeight.Bold, fontSize = 36.sp, color = Ivory)
     }
     if (hits.isNotEmpty()) {
         Text("ألفاظ مرتبطة بالمعنى", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 4.dp))
-        val words = hits.distinctBy { it.headword }
+        val words = hits.distinctBy { it.headword }.let { l -> val short = l.filter { it.headword.length <= 26 }; if (short.size >= 3) short else l }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for (h in words.take(if (all) 40 else 9)) AssistChip(onClick = { vm.open(h.packId, h.entryId) }, label = { Text(h.headword, fontFamily = AmiriFamily, fontSize = 18.sp, maxLines = 1) }, shape = RoundedCornerShape(20.dp))
         }
