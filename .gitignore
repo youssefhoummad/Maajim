@@ -1,0 +1,11 @@
+build/
+.gradle/
+local.properties
+*.keystore
+*.jks
+build-packs/
+packs/
+fonts/
+*.maj
+__pycache__/
+.kotlin/

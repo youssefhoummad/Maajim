@@ -1,0 +1,173 @@
+package com.temzit.maajim
+
+import android.app.Application
+import android.net.Uri
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+enum class Tab { SEARCH, MEANINGS, FAVORITES, HISTORY, MORE }
+
+class MainViewModel(app: Application) : AndroidViewModel(app) {
+    val store = PackStore(app)
+    val userDb = UserDb(app)
+    private val prefs = app.getSharedPreferences("maajim", 0)
+
+    var packs by mutableStateOf<List<PackInfo>>(emptyList()); private set
+    var installing by mutableStateOf(true); private set
+    var message by mutableStateOf<String?>(null)
+
+    var tab by mutableStateOf(Tab.SEARCH)
+    var query by mutableStateOf("")
+    var level by mutableStateOf(Level.ORTHO)
+    var textMode by mutableStateOf(false)
+    var packFilter by mutableStateOf<Set<String>>(emptySet())
+    var results by mutableStateOf<List<Hit>>(emptyList()); private set
+    var searched by mutableStateOf(false); private set
+    var searching by mutableStateOf(false); private set
+
+    var mQuery by mutableStateOf("")
+    var mResults by mutableStateOf<List<Hit>>(emptyList()); private set
+    var mSearched by mutableStateOf(false); private set
+    var mPack by mutableStateOf<String?>(null)
+    var mGroups by mutableStateOf<List<TopicGroup>>(emptyList()); private set
+    var mGroup by mutableStateOf<String?>(null)
+    var mSections by mutableStateOf<List<Section>>(emptyList()); private set
+    private var mJob: Job? = null
+
+    var entry by mutableStateOf<EntryDetail?>(null); private set
+    var entryFav by mutableStateOf(false); private set
+    var compareHits by mutableStateOf<List<Hit>>(emptyList()); private set
+
+    var favorites by mutableStateOf<List<Saved>>(emptyList()); private set
+    var history by mutableStateOf<List<Saved>>(emptyList()); private set
+    var recentQueries by mutableStateOf<List<String>>(emptyList()); private set
+
+    var themeMode by mutableStateOf(prefs.getString("theme", "system")!!)
+    var entrySize by mutableStateOf(prefs.getInt("entry_size", 22))
+    var naskh by mutableStateOf(prefs.getBoolean("naskh", false))
+    var showTashkeel by mutableStateOf(prefs.getBoolean("tashkeel", true))
+
+    private var job: Job? = null
+
+    init {
+        viewModelScope.launch(Dispatchers.IO) {
+            val done = store.importAvailable(prefs)
+            val p = store.list()
+            withContext(Dispatchers.Main) { packs = p; installing = false; if (done.isNotEmpty()) message = "تم تثبيت ${done.size} من المعاجم" }
+            refreshUser()
+        }
+    }
+
+    private fun refreshUser() {
+        val f = userDb.favorites(); val h = userDb.history(); val q = userDb.queries()
+        viewModelScope.launch(Dispatchers.Main) { favorites = f; history = h; recentQueries = q }
+    }
+
+    fun setPref(theme: String? = null, size: Int? = null, naskhFont: Boolean? = null, tashkeel: Boolean? = null) {
+        theme?.let { themeMode = it; prefs.edit().putString("theme", it).apply() }
+        size?.let { entrySize = it.coerceIn(14, 40); prefs.edit().putInt("entry_size", entrySize).apply() }
+        naskhFont?.let { naskh = it; prefs.edit().putBoolean("naskh", it).apply() }
+        tashkeel?.let { showTashkeel = it; prefs.edit().putBoolean("tashkeel", it).apply() }
+    }
+
+    fun onQuery(q: String) { query = q; scheduleSearch(250) }
+    fun onLevel(l: Level) { level = l; scheduleSearch(0) }
+    fun onMode(text: Boolean) { textMode = text; scheduleSearch(0) }
+    fun togglePack(id: String) { packFilter = if (id in packFilter) packFilter - id else packFilter + id; scheduleSearch(0) }
+
+    fun scheduleSearch(wait: Long) {
+        job?.cancel()
+        if (query.isBlank()) { results = emptyList(); searched = false; searching = false; return }
+        job = viewModelScope.launch {
+            delay(wait); searching = true
+            val q = query; val lv = level; val tm = textMode
+            val sel = packs.filter { packFilter.isEmpty() || it.id in packFilter }
+            val r = withContext(Dispatchers.IO) { SearchEngine.search(store, sel, q, lv, tm) }
+            results = r; searched = true; searching = false
+        }
+    }
+
+    val thematicPacks get() = packs.filter { it.kind == "thematic" }
+
+    fun onMeaningQuery(q: String) {
+        mQuery = q; mJob?.cancel()
+        if (q.isBlank()) { mResults = emptyList(); mSearched = false; return }
+        mJob = viewModelScope.launch {
+            delay(250)
+            val r = withContext(Dispatchers.IO) { SearchEngine.meaning(store, thematicPacks, q) }
+            mResults = r; mSearched = true
+        }
+    }
+
+    fun pickMeaningPack(id: String) {
+        mPack = id; mGroup = null; mSections = emptyList()
+        viewModelScope.launch { mGroups = withContext(Dispatchers.IO) { SearchEngine.topics(store, id) } }
+    }
+
+    fun pickGroup(g: String?) {
+        mGroup = g
+        val p = mPack ?: return
+        if (g == null) { mSections = emptyList(); return }
+        viewModelScope.launch { mSections = withContext(Dispatchers.IO) { SearchEngine.sections(store, p, g) } }
+    }
+
+    fun commitQuery() { if (query.isNotBlank()) viewModelScope.launch(Dispatchers.IO) { userDb.addQuery(query.trim()); refreshUser() } }
+
+    fun open(packId: String, id: Long) {
+        viewModelScope.launch {
+            val d = withContext(Dispatchers.IO) { SearchEngine.entry(store, packs, packId, id) } ?: return@launch
+            entry = d; compareHits = emptyList()
+            withContext(Dispatchers.IO) {
+                userDb.addHistory(Saved(packId, id, d.headword, d.packTitle, System.currentTimeMillis()))
+                val fav = userDb.isFavorite(packId, id)
+                val cmp = SearchEngine.compare(store, packs, d.rootNorm).filter { !(it.packId == packId && it.entryId == id) }
+                withContext(Dispatchers.Main) { entryFav = fav; compareHits = cmp }
+                refreshUser()
+            }
+        }
+    }
+
+    fun closeEntry() { entry = null }
+
+    fun toggleFavorite() {
+        val e = entry ?: return; val on = !entryFav; entryFav = on
+        viewModelScope.launch(Dispatchers.IO) { userDb.setFavorite(Saved(e.packId, e.entryId, e.headword, e.packTitle, System.currentTimeMillis()), on); refreshUser() }
+    }
+
+    fun removeFavorite(s: Saved) { viewModelScope.launch(Dispatchers.IO) { userDb.setFavorite(s, false); refreshUser(); if (entry?.entryId == s.entryId) entryFav = false } }
+    fun clearHistory() { viewModelScope.launch(Dispatchers.IO) { userDb.clearHistory(); refreshUser() } }
+
+    fun install(uris: List<Uri>) {
+        installing = true
+        viewModelScope.launch(Dispatchers.IO) {
+            var ok = 0; var bad = 0
+            for (u in uris) runCatching { getApplication<Application>().contentResolver.openInputStream(u)!!.use { store.install(it) } }.onSuccess { ok++ }.onFailure { bad++ }
+            val removed = (prefs.getStringSet("removed_packs", emptySet()) ?: emptySet()).toMutableSet()
+            val p = store.list(); removed.removeAll(p.map { it.id }.toSet()); prefs.edit().putStringSet("removed_packs", removed).apply()
+            withContext(Dispatchers.Main) {
+                packs = p; installing = false
+                message = if (bad == 0) "تم تثبيت $ok من الحزم" else "تم تثبيت $ok وتعذّر تثبيت $bad (ملف غير صالح)"
+            }
+            scheduleSearch(0)
+        }
+    }
+
+    fun deletePack(id: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            store.delete(id)
+            val removed = (prefs.getStringSet("removed_packs", emptySet()) ?: emptySet()) + id
+            prefs.edit().putStringSet("removed_packs", removed).apply()
+            val p = store.list()
+            withContext(Dispatchers.Main) { packs = p; packFilter = packFilter - id; message = "تم حذف الحزمة" }
+            scheduleSearch(0)
+        }
+    }
+}

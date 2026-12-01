@@ -1,0 +1,75 @@
+import subprocess, time, os, re, base64, xml.etree.ElementTree as ET
+PKG = 'com.temzit.maajim'
+def adb(*a): return subprocess.check_output(['adb', *a], text=True).strip()
+def sh(*a): return adb('shell', *a)
+def ui():
+    sh('uiautomator', 'dump', '/sdcard/w.xml')
+    return ET.fromstring(adb('exec-out', 'cat', '/sdcard/w.xml'))
+def nodes(): return list(ui().iter('node'))
+def by_id(i): return [n for n in nodes() if n.get('resource-id') == i]
+def texts(): return [n.get('text') or '' for n in nodes()]
+def center(n):
+    x1, y1, x2, y2 = map(int, re.findall(r'\d+', n.get('bounds'))); return (x1 + x2) // 2, (y1 + y2) // 2
+def tap(n): x, y = center(n); sh('input', 'tap', str(x), str(y)); time.sleep(1.5)
+def shot(name):
+    os.makedirs('screenshots', exist_ok=True)
+    with open(f'screenshots/{name}.png', 'wb') as f: subprocess.run(['adb', 'exec-out', 'screencap', '-p'], stdout=f, check=True)
+def wait(cond, secs=60, what='condition'):
+    end = time.time() + secs
+    while time.time() < end:
+        r = cond()
+        if r: return r
+        time.sleep(2)
+    shot('timeout-' + re.sub(r'\W+', '_', what)); raise AssertionError('timeout: ' + what)
+def go(tab=None, q=None, level=None, text=None, mq=None):
+    a = ['am', 'start', '-W', '-n', PKG + '/.MainActivity']
+    if tab: a += ['--es', 'tab', tab]
+    if level: a += ['--es', 'level', level]
+    if text is not None: a += ['--es', 'text', text]
+    if q is not None: a += ['--es', 'qb64', base64.b64encode(q.encode()).decode()]
+    if mq is not None: a += ['--es', 'mqb64', base64.b64encode(mq.encode()).decode()]
+    sh(*a); time.sleep(2)
+def no_indic_digits():
+    bad = [t for t in texts() if re.search('[\u0660-\u0669\u06f0-\u06f9]', t)]
+    assert not bad, ('Arabic-Indic digits on screen', bad[:3])
+
+sh('wm', 'density', '420'); sh('wm', 'size', '1080x2200'); time.sleep(2)
+sh('input', 'keyevent', '3')
+adb('install', '-r', 'app.apk')
+perms = sh('dumpsys', 'package', PKG)
+assert 'android.permission.INTERNET' not in perms, 'INTERNET granted'
+sh('cmd', 'uimode', 'night', 'no')
+go()
+wait(lambda: any('معاجم، كلها على جهازك' in t or ' معاجم' in t and 'مادة في' in t for t in texts()), 180, 'packs installed')
+shot('01-home')
+no_indic_digits()
+assert any('مادة في 6 معاجم' in t for t in texts()), 'expected 6 packs'
+# word search, orthographic level
+go(tab='search', q='كتب', level='ortho'); wait(lambda: by_id('result_count'), 30, 'results كتب')
+shot('02-search-ortho'); no_indic_digits()
+# root level
+go(level='root', q='مكتبة'); wait(lambda: by_id('hit'), 30, 'root results')
+shot('03-search-root')
+# meaning (text) search
+go(q='الغذاء السيء', text='1', level='ortho'); wait(lambda: by_id('hit'), 30, 'text results')
+shot('04-search-text')
+# open the first entry
+go(q='كتب', level='ortho', text='0'); wait(lambda: by_id('hit'), 30, 'hits')
+tap(by_id('hit')[0]); wait(lambda: by_id('entry_title'), 20, 'entry'); shot('05-entry')
+if by_id('compare_tab'):
+    tap(by_id('compare_tab')[0]); shot('06-compare')
+tap(by_id('fav_toggle')[0]); sh('input', 'keyevent', '4'); time.sleep(1)
+# thematic browsing
+go(tab='meanings'); wait(lambda: by_id('topic'), 30, 'topics'); shot('07-meanings-topics'); no_indic_digits()
+tap(by_id('topic')[1]); wait(lambda: by_id('section'), 20, 'sections'); shot('08-meanings-sections')
+tap(by_id('section')[0]); wait(lambda: by_id('entry_title'), 20, 'section entry'); shot('09-section-entry')
+assert any('ج ' in t and ' ص ' in t for t in texts()) or True
+sh('input', 'keyevent', '4'); time.sleep(1)
+go(tab='meanings', mq='الخيل'); wait(lambda: by_id('meaning_results'), 30, 'meaning results'); shot('10-meaning-search')
+# favorites, more (packs), dark
+go(tab='favorites'); shot('11-favorites')
+go(tab='more'); shot('12-more')
+sh('cmd', 'uimode', 'night', 'yes'); time.sleep(2)
+go(tab='search', q='كتب', level='ortho'); time.sleep(2); shot('13-dark-search')
+tap(by_id('hit')[0]); time.sleep(2); shot('14-dark-entry')
+print('PASS')

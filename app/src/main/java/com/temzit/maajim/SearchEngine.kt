@@ -1,0 +1,160 @@
+package com.temzit.maajim
+
+import android.database.sqlite.SQLiteDatabase
+
+enum class Level(val label: String) { EXACT("تطابق تام"), ORTHO("إملائي"), MORPH("صرفي"), ROOT("جذر") }
+
+data class Hit(val packId: String, val packTitle: String, val entryId: Long, val headword: String, val snippet: String, val score: Int, val sub: String = "")
+
+data class TopicGroup(val title: String, val count: Int)
+data class Section(val entryId: Long, val title: String, val path2: String, val snippet: String)
+
+data class EntryDetail(
+    val packId: String, val packTitle: String, val author: String, val entryId: Long, val headword: String,
+    val body: String, val rootNorm: String, val citation: String,
+    val path: String = "", val vol: Int = 0, val page: Int = 0,
+)
+
+object SearchEngine {
+    private const val LIMIT = 60
+    private const val SNIP = 150
+
+    fun search(store: PackStore, packs: List<PackInfo>, q: String, level: Level, textMode: Boolean): List<Hit> {
+        val qt = q.trim()
+        if (qt.isEmpty()) return emptyList()
+        val all = ArrayList<Hit>()
+        for (p in packs) {
+            val db = store.db(p.id) ?: continue
+            val hits = LinkedHashMap<Long, Hit>()
+            fun put(id: Long, hw: String, body: String, score: Int, at: Int = 0) {
+                val old = hits[id]
+                if (old == null || old.score < score) hits[id] = Hit(p.id, p.title, id, hw, snippet(body, at), score)
+            }
+            if (textMode) textSearch(db, qt, ::put) else wordSearch(db, qt, level, ::put)
+            all.addAll(hits.values)
+        }
+        val order = packs.withIndex().associate { it.value.id to it.index }
+        val sorted = all.sortedWith(compareByDescending<Hit> { it.score }.thenBy { order[it.packId] ?: 0 }).take(300)
+        val kinds = packs.associate { it.id to it.kind }
+        return sorted.map { h ->
+            if (kinds[h.packId] != "thematic") h else {
+                val db = store.db(h.packId)
+                val sub = db?.rawQuery("SELECT path1, path2 FROM entry WHERE id = ?", arrayOf(h.entryId.toString()))?.use { c ->
+                    if (c.moveToFirst()) listOf(c.getString(0), c.getString(1)).filter { !it.isNullOrBlank() }.joinToString(" › ") else ""
+                } ?: ""
+                h.copy(sub = sub)
+            }
+        }
+    }
+
+    private fun snippet(body: String, at: Int): String {
+        val s = (at - 30).coerceAtLeast(0)
+        val t = body.substring(s, (s + SNIP).coerceAtMost(body.length)).replace('\n', ' ')
+        return (if (s > 0) "… " else "") + t + (if (s + SNIP < body.length) " …" else "")
+    }
+
+    private fun query(db: SQLiteDatabase, sql: String, args: Array<String>, f: (android.database.Cursor) -> Unit) {
+        db.rawQuery(sql, args).use { c -> while (c.moveToNext()) f(c) }
+    }
+
+    private const val COLS = "e.id, e.headword, substr(e.body, 1, 400)"
+
+    private fun wordSearch(db: SQLiteDatabase, q: String, level: Level, put: (Long, String, String, Int, Int) -> Unit) {
+        val qp = Normalizer.plain(q).trim(); val qn = Normalizer.norm(q).trim(); val qc = qn.replace(" ", "")
+        fun run(sql: String, arg: String, score: Int) = query(db, sql, arrayOf(arg)) { put(it.getLong(0), it.getString(1), it.getString(2), score, 0) }
+        when (level) {
+            Level.EXACT -> {
+                run("SELECT $COLS FROM entry e WHERE e.hw_plain = ? LIMIT $LIMIT", qp, 100)
+                run("SELECT $COLS FROM entry e WHERE e.hw_plain = ? LIMIT $LIMIT", "ال$qp", 90)
+            }
+            Level.ORTHO -> {
+                run("SELECT $COLS FROM entry e WHERE e.hw_norm = ? LIMIT $LIMIT", qn, 100)
+                run("SELECT $COLS FROM entry e WHERE e.hw_norm = ? LIMIT $LIMIT", "ال$qn", 95)
+                run("SELECT $COLS FROM entry e WHERE e.hw_norm LIKE ? || '%' LIMIT $LIMIT", qn, 70)
+                run("SELECT $COLS FROM form f JOIN entry e ON e.id = f.entry_id WHERE f.w_norm = ? LIMIT $LIMIT", qn, 60)
+            }
+            Level.MORPH -> {
+                val stem = Normalizer.stripAl(qn)
+                for (w in listOf(stem, qn, "ال$stem"))
+                    run("SELECT $COLS FROM entry e WHERE e.hw_norm = ? LIMIT $LIMIT", w, 100)
+                run("SELECT $COLS FROM form f JOIN entry e ON e.id = f.entry_id WHERE f.w_norm = ? LIMIT $LIMIT", stem, 85)
+                for ((i, c) in Normalizer.rootCandidates(q).take(12).withIndex())
+                    run("SELECT $COLS FROM entry e WHERE e.root_norm = ? LIMIT $LIMIT", c, 80 - i)
+            }
+            Level.ROOT -> {
+                val cands = if (qc.length in 2..4 && !qc.startsWith("ال")) listOf(qc) + Normalizer.rootCandidates(q) else Normalizer.rootCandidates(q)
+                for ((i, c) in cands.distinct().take(12).withIndex())
+                    run("SELECT $COLS FROM entry e WHERE e.root_norm = ? LIMIT $LIMIT", c, 100 - i)
+            }
+        }
+    }
+
+    private fun textSearch(db: SQLiteDatabase, q: String, put: (Long, String, String, Int, Int) -> Unit) {
+        val terms = Normalizer.norm(q).split(Regex("\\s+")).map { t -> t.filter { it.isLetterOrDigit() } }.filter { it.isNotEmpty() }
+        if (terms.isEmpty()) return
+        val match = terms.joinToString(" ") { "\"$it\"" }
+        query(db, "SELECT e.id, e.headword, e.body FROM entry e WHERE e.id IN (SELECT docid FROM body_fts WHERE body_fts MATCH ? LIMIT $LIMIT)", arrayOf(match)) { c ->
+            val body = c.getString(2); val (nb, map) = Normalizer.normWithMap(body)
+            val i = nb.indexOf(terms[0]); val at = if (i >= 0) map[i] else 0
+            put(c.getLong(0), c.getString(1), body, 50, at)
+        }
+    }
+
+    fun entry(store: PackStore, packs: List<PackInfo>, packId: String, id: Long): EntryDetail? {
+        val p = packs.firstOrNull { it.id == packId } ?: return null; val db = store.db(packId) ?: return null
+        db.rawQuery("SELECT headword, body, root_norm, path1, path2, vol, page FROM entry WHERE id = ?", arrayOf(id.toString())).use { c ->
+            if (!c.moveToFirst()) return null
+            val path = listOf(c.getString(3), c.getString(4)).filter { !it.isNullOrBlank() }.joinToString(" › ")
+            return EntryDetail(packId, p.title, p.author, id, c.getString(0), c.getString(1), c.getString(2) ?: "", p.citation, path, if (c.isNull(5)) 0 else c.getInt(5), if (c.isNull(6)) 0 else c.getInt(6))
+        }
+    }
+
+    /** Entries from every installed pack that share the root of this entry. */
+    fun compare(store: PackStore, packs: List<PackInfo>, root: String): List<Hit> {
+        if (root.isEmpty()) return emptyList()
+        val out = ArrayList<Hit>()
+        for (p in packs) {
+            val db = store.db(p.id) ?: continue
+            query(db, "SELECT $COLS FROM entry e WHERE e.root_norm = ? LIMIT 5", arrayOf(root)) {
+                out.add(Hit(p.id, p.title, it.getLong(0), it.getString(1), snippet(it.getString(2), 0), 100))
+            }
+        }
+        return out
+    }
+
+    // ---- thematic browsing
+    fun topics(store: PackStore, packId: String): List<TopicGroup> {
+        val db = store.db(packId) ?: return emptyList()
+        return db.rawQuery("SELECT path1, COUNT(*) FROM entry GROUP BY path1 ORDER BY MIN(id)", null).use { c -> buildList { while (c.moveToNext()) add(TopicGroup(c.getString(0) ?: "", c.getInt(1))) } }
+    }
+
+    fun sections(store: PackStore, packId: String, path1: String): List<Section> {
+        val db = store.db(packId) ?: return emptyList()
+        return db.rawQuery("SELECT id, headword, COALESCE(path2, ''), substr(body, 1, 160) FROM entry WHERE path1 = ? ORDER BY id", arrayOf(path1)).use { c ->
+            buildList { while (c.moveToNext()) add(Section(c.getLong(0), c.getString(1), c.getString(2), snippet(c.getString(3), 0))) }
+        }
+    }
+
+    /** Meaning search across thematic packs: section titles first, then text. */
+    fun meaning(store: PackStore, packs: List<PackInfo>, q: String): List<Hit> {
+        val qn = Normalizer.norm(q).trim()
+        if (qn.isEmpty()) return emptyList()
+        val titleHits = ArrayList<Hit>()
+        for (p in packs) {
+            val db = store.db(p.id) ?: continue
+            query(db, "SELECT $COLS FROM entry e WHERE e.hw_norm LIKE '%' || ? || '%' LIMIT 30", arrayOf(qn)) {
+                titleHits.add(Hit(p.id, p.title, it.getLong(0), it.getString(1), snippet(it.getString(2), 0), 80))
+            }
+        }
+        val text = search(store, packs, q, Level.ORTHO, true)
+        val seen = titleHits.map { it.packId + ":" + it.entryId }.toSet()
+        val merged = (titleHits + text.filter { (it.packId + ":" + it.entryId) !in seen })
+        return merged.map { h ->
+            val db = store.db(h.packId)
+            val sub = db?.rawQuery("SELECT path1, path2 FROM entry WHERE id = ?", arrayOf(h.entryId.toString()))?.use { c ->
+                if (c.moveToFirst()) listOf(c.getString(0), c.getString(1)).filter { !it.isNullOrBlank() }.joinToString(" › ") else ""
+            } ?: ""
+            h.copy(sub = sub)
+        }
+    }
+}
