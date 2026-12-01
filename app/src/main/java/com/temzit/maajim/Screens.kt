@@ -94,7 +94,7 @@ fun RecentQueries(vm: MainViewModel) {
         if (vm.recentQueries.isEmpty()) item { Text("اكتب كلمة أو جذراً للبحث. كل المعاجم على جهازك.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) }
         else item { Text("عمليات البحث الأخيرة", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp)) }
         items(vm.recentQueries) { q ->
-            Text(q, fontFamily = AmiriFamily, fontSize = 20.sp, modifier = Modifier.fillMaxWidth().clickable { vm.onQuery(q) }.padding(vertical = 10.dp))
+            Text(q, fontFamily = NaskhFamily, fontSize = 20.sp, modifier = Modifier.fillMaxWidth().clickable { vm.onQuery(q) }.padding(vertical = 10.dp))
             HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
         }
     }
@@ -110,7 +110,7 @@ fun SavedList(title: String, empty: String, items: List<Saved>, vm: MainViewMode
                 Card(onClick = { vm.open(s.packId, s.entryId) }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(s.headword, fontFamily = AmiriFamily, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = MaterialTheme.colorScheme.primary)
+                            Text(s.headword, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = MaterialTheme.colorScheme.primary)
                             Text(s.packTitle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
                         }
                         BookBadge(s.packTitle, vm.packIndex(s.packId), 40.dp, 54.dp)
@@ -134,7 +134,7 @@ fun PacksTab(vm: MainViewModel, onInstall: () -> Unit, header: Boolean = true) {
             for (p in vm.packs) Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)), modifier = Modifier.fillMaxWidth().testTag("pack_" + p.id)) {
                 Column(Modifier.padding(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(p.title, fontFamily = AmiriFamily, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+                        Text(p.title, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
                         IconButton(onClick = { confirm = p }) { Icon(Icons.Default.Delete, "حذف") }
                     }
                     Text(p.author, style = MaterialTheme.typography.bodyMedium)
@@ -178,8 +178,8 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
                 Row(Modifier.statusBarsPadding().padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = vm::closeEntry, modifier = Modifier.testTag("entry_back")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع", tint = Ivory) }
                     Text(e.packTitle, style = MaterialTheme.typography.titleLarge, color = Ivory, textAlign = TextAlign.Center, modifier = Modifier.weight(1f), maxLines = 1)
-                    IconButton(onClick = { val sz = listOf(18, 22, 26, 30, 34); vm.setPref(size = sz.firstOrNull { it > vm.entrySize } ?: 18) }, modifier = Modifier.testTag("aa")) { Text("Aa", color = Gold, fontWeight = FontWeight.Bold) }
-                    IconButton(onClick = vm::toggleFavorite, modifier = Modifier.testTag("fav_toggle")) { Icon(if (vm.entryFav) Icons.Default.Favorite else Icons.Default.FavoriteBorder, "مفضلة", tint = Gold) }
+                    IconButton(onClick = { val sz = listOf(18, 22, 26, 30, 34); vm.setPref(size = sz.firstOrNull { it > vm.entrySize } ?: 18) }, modifier = Modifier.testTag("aa")) { Text("Aa", color = Ivory, fontWeight = FontWeight.Bold) }
+                    IconButton(onClick = vm::toggleFavorite, modifier = Modifier.testTag("fav_toggle")) { Icon(if (vm.entryFav) Icons.Default.Favorite else Icons.Default.FavoriteBorder, "مفضلة", tint = Ivory) }
                 }
             }
         },
@@ -199,7 +199,7 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(e.packTitle, fontFamily = AmiriFamily, fontWeight = FontWeight.Bold, fontSize = 26.sp, color = MaterialTheme.colorScheme.primary)
+                            Text(e.packTitle, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 26.sp, color = MaterialTheme.colorScheme.primary)
                             Text(e.author, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             if (e.path.isNotEmpty()) Text(e.path, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary, modifier = Modifier.padding(top = 2.dp).testTag("entry_path"))
                         }
@@ -208,7 +208,7 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
                     Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
                         Row(Modifier.padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             IconButton(onClick = { vm.step(-1) }, modifier = Modifier.testTag("act_prev")) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "السابقة", tint = MaterialTheme.colorScheme.onSecondaryContainer) }
-                            Text(e.headword, fontFamily = AmiriFamily, fontWeight = FontWeight.Bold, fontSize = 30.sp, color = MaterialTheme.colorScheme.onSecondaryContainer, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).testTag("entry_title"))
+                            Text(e.headword, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 30.sp, color = MaterialTheme.colorScheme.onSecondaryContainer, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).testTag("entry_title"))
                             IconButton(onClick = { vm.step(1) }, modifier = Modifier.testTag("act_next")) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "التالية", tint = MaterialTheme.colorScheme.onSecondaryContainer) }
                         }
                     }
@@ -228,10 +228,10 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         for (h in vm.compareHits) Card(onClick = { vm.open(h.packId, h.entryId) }, shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)), modifier = Modifier.width(220.dp).testTag("hit")) {
                             Column(Modifier.padding(14.dp)) {
-                                Text(h.packTitle, fontFamily = AmiriFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = MaterialTheme.colorScheme.primary)
+                                Text(h.packTitle, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = MaterialTheme.colorScheme.primary)
                                 Text(vm.pack(h.packId)?.author?.substringBefore(" (") ?: "", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
                                 Spacer(Modifier.height(6.dp))
-                                Text(h.snippet, fontFamily = AmiriFamily, fontSize = 16.sp, lineHeight = 26.sp, maxLines = 6, overflow = TextOverflow.Ellipsis)
+                                Text(h.snippet, fontFamily = NaskhFamily, fontSize = 16.sp, lineHeight = 26.sp, maxLines = 6, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
@@ -315,7 +315,7 @@ fun MeaningsTab(vm: MainViewModel, onInstall: () -> Unit) {
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).testTag("meaning_field"),
             placeholder = { Text("ابحث بالمعنى: الخيل، الشيب، المطر…") }, leadingIcon = { Icon(Icons.Default.Search, null) },
             trailingIcon = { if (vm.mQuery.isNotEmpty()) IconButton(onClick = { vm.onMeaningQuery("") }) { Icon(Icons.Default.Clear, "مسح") } },
-            textStyle = TextStyle(fontFamily = AmiriFamily, fontSize = 20.sp), shape = RoundedCornerShape(28.dp),
+            textStyle = TextStyle(fontFamily = NaskhFamily, fontSize = 20.sp), shape = RoundedCornerShape(16.dp),
         )
         if (vm.mQuery.isNotBlank()) {
             if (vm.mSearched && vm.mResults.isEmpty()) Centered { Text("لا نتائج لـ «${vm.mQuery.trim()}»", style = MaterialTheme.typography.titleMedium) }
@@ -337,7 +337,7 @@ fun MeaningsTab(vm: MainViewModel, onInstall: () -> Unit) {
                 items(vm.mGroups, key = { it.title }) { t ->
                     Card(onClick = { vm.pickGroup(t.title) }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)), modifier = Modifier.fillMaxWidth().testTag("topic")) {
                         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(t.title, fontFamily = AmiriFamily, fontWeight = FontWeight.Bold, fontSize = 21.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+                            Text(t.title, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 21.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
                             Text("${t.count}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
                         }
                     }
@@ -346,7 +346,7 @@ fun MeaningsTab(vm: MainViewModel, onInstall: () -> Unit) {
         } else {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { vm.pickGroup(null) }, modifier = Modifier.testTag("topic_back")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع") }
-                Text(g, fontFamily = AmiriFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = MaterialTheme.colorScheme.primary)
+                Text(g, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = MaterialTheme.colorScheme.primary)
             }
             LazyColumn(Modifier.fillMaxSize().testTag("sections"), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 var last = "\u0000"
@@ -355,8 +355,8 @@ fun MeaningsTab(vm: MainViewModel, onInstall: () -> Unit) {
                     item(key = "s:" + s.entryId) {
                         Card(onClick = { vm.open(vm.mPack!!, s.entryId) }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)), modifier = Modifier.fillMaxWidth().testTag("section")) {
                             Column(Modifier.padding(14.dp)) {
-                                Text(s.title, fontFamily = AmiriFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = MaterialTheme.colorScheme.primary)
-                                Text(s.snippet, fontFamily = AmiriFamily, fontSize = 16.sp, lineHeight = 26.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(s.title, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = MaterialTheme.colorScheme.primary)
+                                Text(s.snippet, fontFamily = NaskhFamily, fontSize = 16.sp, lineHeight = 26.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }

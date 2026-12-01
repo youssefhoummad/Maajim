@@ -36,14 +36,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val BadgeColors = listOf(Color(0xFF075B55), Color(0xFF49392D), Color(0xFF9A6A22), Color(0xFF2F6F68))
+private val BadgeColors = listOf(Petrol, PetrolDark, Color(0xFF7A6440), Color(0xFF4E5B58))
 
 /** Vector book badge carrying the dictionary's real title. Not a cover image. */
 @Composable
 fun BookBadge(title: String, index: Int, w: Dp = 52.dp, h: Dp = 70.dp) {
     Box(Modifier.size(w, h).clip(RoundedCornerShape(8.dp)).background(BadgeColors[index % BadgeColors.size]).padding(3.dp)
         .border(1.dp, Gold.copy(alpha = 0.85f), RoundedCornerShape(6.dp)).padding(3.dp), contentAlignment = Alignment.Center) {
-        Text(title, fontFamily = AmiriFamily, fontWeight = FontWeight.Bold, fontSize = 12.sp, lineHeight = 15.sp, color = Ivory, textAlign = TextAlign.Center, maxLines = 4, overflow = TextOverflow.Ellipsis)
+        Text(title, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 12.sp, lineHeight = 15.sp, color = Ivory, textAlign = TextAlign.Center, maxLines = 4, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -74,7 +74,7 @@ fun BookGlyph(modifier: Modifier, color: Color = Gold) {
 
 @Composable
 fun SplashScreen() {
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0B4D48), Petrol, Color(0xFF053F3A)))), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(PetrolDark, Petrol, Color(0xFF0D2E2A)))), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width; val h = size.height
             var x = 0f; var i = 0
@@ -88,7 +88,7 @@ fun SplashScreen() {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(32.dp)) {
             BookGlyph(Modifier.size(150.dp, 110.dp))
             Spacer(Modifier.height(10.dp))
-            Text("معاجم", fontFamily = AmiriFamily, fontWeight = FontWeight.Bold, fontSize = 72.sp, color = Gold)
+            Text("معاجم", fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 72.sp, color = Gold)
             Spacer(Modifier.height(18.dp))
             Text("بوابتك إلى أصول الألفاظ\nوعوالم معانيها", color = Ivory, fontFamily = PlexFamily, fontSize = 18.sp, lineHeight = 28.sp, textAlign = TextAlign.Center)
             Spacer(Modifier.height(36.dp))
@@ -106,7 +106,7 @@ fun SearchTab(vm: MainViewModel, onInstall: () -> Unit) {
             Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { vm.tab = Tab.HOME }, modifier = Modifier.testTag("back")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع", tint = Ivory) }
                 Text(if (vm.query.isBlank()) "البحث" else "نتائج البحث", style = MaterialTheme.typography.titleLarge, color = Ivory, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
-                IconButton(onClick = { vm.tab = Tab.HISTORY }, modifier = Modifier.testTag("search_history")) { Icon(Icons.Default.DateRange, "سجل البحث", tint = Gold) }
+                IconButton(onClick = { vm.tab = Tab.HISTORY }, modifier = Modifier.testTag("search_history")) { Icon(Icons.Default.DateRange, "سجل البحث", tint = Ivory) }
             }
         }
         OutlinedTextField(
@@ -115,10 +115,10 @@ fun SearchTab(vm: MainViewModel, onInstall: () -> Unit) {
             placeholder = { Text(if (vm.textMode) "ابحث في نصوص المعاجم" else "ابحث عن كلمة أو جذر") },
             leadingIcon = { Icon(Icons.Default.Search, null) },
             trailingIcon = { if (vm.query.isNotEmpty()) IconButton(onClick = { vm.onQuery("") }) { Icon(Icons.Default.Clear, "مسح") } },
-            textStyle = TextStyle(fontFamily = AmiriFamily, fontSize = 20.sp),
+            textStyle = TextStyle(fontFamily = NaskhFamily, fontSize = 20.sp),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { vm.commitQuery(); vm.scheduleSearch(0); focus.clearFocus() }),
-            shape = RoundedCornerShape(28.dp),
+            shape = RoundedCornerShape(16.dp),
         )
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val labels = listOf("جميع المعاجم" to "seg_all", "معاجم الألفاظ" to "seg_words", "معاجم المعاني" to "seg_meanings")
@@ -149,17 +149,14 @@ fun SearchTab(vm: MainViewModel, onInstall: () -> Unit) {
                     val shown = base.filter { vm.resultFilter == null || it.packId == vm.resultFilter }
                     LazyColumn(Modifier.fillMaxSize().testTag("results"), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         item {
-                            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), shape = RoundedCornerShape(16.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)), modifier = Modifier.fillMaxWidth()) {
                                 Column(Modifier.padding(14.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Default.Search, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer); Spacer(Modifier.width(8.dp))
-                                        Text("كلمة: ", color = MaterialTheme.colorScheme.onSecondaryContainer); Text(vm.query.trim(), fontFamily = AmiriFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                                        Text("كلمة: ", color = MaterialTheme.colorScheme.onSurfaceVariant); Text(vm.query.trim(), fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = MaterialTheme.colorScheme.primary)
                                     }
                                     Spacer(Modifier.height(4.dp))
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(Icons.Default.List, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer); Spacer(Modifier.width(8.dp))
-                                        Text(when (vm.scope) { 1 -> "في: معاجم الألفاظ"; 2 -> "في: معاجم المعاني"; else -> "في: جميع المعاجم" }, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                                    }
+                                    Text(when (vm.scope) { 1 -> "في: معاجم الألفاظ"; 2 -> "في: معاجم المعاني"; else -> "في: جميع المعاجم" }, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                                 }
                             }
                         }
@@ -187,10 +184,7 @@ fun SearchTab(vm: MainViewModel, onInstall: () -> Unit) {
 
 @Composable
 fun SectionLabel(text: String) {
-    Row(Modifier.padding(horizontal = 16.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Default.Star, null, tint = Gold, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(6.dp))
-        Text(text, style = MaterialTheme.typography.labelLarge)
-    }
+    Text(text, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
 }
 
 @Composable
@@ -203,11 +197,11 @@ fun HitCard(h: Hit, vm: MainViewModel) {
     ) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
-                Text(h.headword, fontFamily = AmiriFamily, fontWeight = FontWeight.Bold, fontSize = 24.sp, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(h.headword, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 24.sp, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(h.packTitle + (p?.author?.substringBefore(" (")?.let { " · $it" } ?: ""), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (h.sub.isNotEmpty()) Text(h.sub, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(6.dp))
-                Text(h.snippet, fontFamily = AmiriFamily, fontSize = 17.sp, lineHeight = 28.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
+                Text(h.snippet, fontFamily = NaskhFamily, fontSize = 17.sp, lineHeight = 28.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
             }
             Spacer(Modifier.width(12.dp))
             BookBadge(h.packTitle, vm.packIndex(h.packId))
@@ -234,7 +228,7 @@ fun SubScreen(title: String, back: Tab, vm: MainViewModel, trailing: @Composable
 
 @Composable
 fun SettingsTab(vm: MainViewModel) {
-    SubScreen("الإعدادات", Tab.HOME, vm, trailing = { Icon(Icons.Default.Settings, null, tint = Ivory, modifier = Modifier.padding(12.dp)) }) {
+    SubScreen("الإعدادات", Tab.HOME, vm) {
         Text("المظهر", style = MaterialTheme.typography.titleMedium)
         for ((k, l) in listOf("light" to "الوضع الفاتح", "dark" to "الوضع الداكن", "system" to "حسب الجهاز"))
             Row(Modifier.fillMaxWidth().clickable { vm.setPref(theme = k) }.testTag("theme_$k"), verticalAlignment = Alignment.CenterVertically) {
@@ -279,15 +273,15 @@ fun HistoryScreen(vm: MainViewModel) {
     SubScreen("سجل البحث", Tab.SEARCH, vm) {
         if (vm.recentQueries.isEmpty() && vm.history.isEmpty()) Text("لا يوجد سجل بعد.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         for (q in vm.recentQueries) Row(Modifier.fillMaxWidth().clickable { vm.onQuery(q); vm.tab = Tab.SEARCH }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(q, fontFamily = AmiriFamily, fontSize = 22.sp, modifier = Modifier.weight(1f)); Icon(Icons.Default.DateRange, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(q, fontFamily = NaskhFamily, fontSize = 22.sp, modifier = Modifier.weight(1f)); Icon(Icons.Default.DateRange, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (vm.history.isNotEmpty()) {
             HorizontalDivider(); Text("مواد فتحتها", style = MaterialTheme.typography.titleMedium)
             for (s in vm.history.take(30)) Row(Modifier.fillMaxWidth().clickable { vm.open(s.packId, s.entryId) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(s.headword, fontFamily = AmiriFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f)); Text(s.packTitle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
+                Text(s.headword, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f)); Text(s.packTitle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
             }
         }
-        if (vm.recentQueries.isNotEmpty() || vm.history.isNotEmpty()) Button(onClick = { vm.clearHistory() }, modifier = Modifier.fillMaxWidth().testTag("clear_history"), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondaryContainer, contentColor = Brown)) { Icon(Icons.Default.Delete, null); Spacer(Modifier.width(8.dp)); Text("مسح السجل") }
+        if (vm.recentQueries.isNotEmpty() || vm.history.isNotEmpty()) Button(onClick = { vm.clearHistory() }, modifier = Modifier.fillMaxWidth().testTag("clear_history"), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer)) { Icon(Icons.Default.Delete, null); Spacer(Modifier.width(8.dp)); Text("مسح السجل") }
     }
 }
 
@@ -330,27 +324,18 @@ fun MeaningTermCard(vm: MainViewModel) {
     val hits = vm.mResults
     val first = hits.firstOrNull()
     var all by remember(vm.mQuery) { mutableStateOf(false) }
-    Box(Modifier.fillMaxWidth().height(110.dp).clip(RoundedCornerShape(18.dp))) {
-        Canvas(Modifier.matchParentSize()) {
-            val w = size.width; val h = size.height
-            drawRect(Brush.horizontalGradient(listOf(Color(0xFF0B4D48), Color(0xFF2F6F68), Color(0xFF5E9C93))))
-            for (i in 0 until 14) {
-                val x = w * (0.04f + 0.07f * i); val y = h * (0.1f + 0.13f * ((i * 3) % 5))
-                drawLine(Ivory.copy(alpha = 0.25f), Offset(x, y), Offset(x - 6f, y + h * 0.22f), strokeWidth = 3f)
-            }
-            fun leaf(cx: Float, cy: Float, r: Float) {
-                val p = Path().apply { moveTo(cx, cy - r); cubicTo(cx + r, cy - r * 0.4f, cx + r, cy + r * 0.4f, cx, cy + r); cubicTo(cx - r, cy + r * 0.4f, cx - r, cy - r * 0.4f, cx, cy - r) }
-                drawPath(p, Gold.copy(alpha = 0.35f))
-            }
-            leaf(w * 0.88f, h * 0.35f, h * 0.28f); leaf(w * 0.78f, h * 0.72f, h * 0.2f)
+    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
+            Text(vm.mQuery.trim(), fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 30.sp, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            Spacer(Modifier.height(6.dp))
+            Box(Modifier.width(56.dp).height(3.dp).background(Gold))
         }
-        Text(vm.mQuery.trim(), Modifier.align(Alignment.CenterStart).padding(horizontal = 22.dp), fontFamily = AmiriFamily, fontWeight = FontWeight.Bold, fontSize = 36.sp, color = Ivory)
     }
     if (hits.isNotEmpty()) {
         Text("ألفاظ مرتبطة بالمعنى", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 4.dp))
         val words = hits.distinctBy { it.headword }.let { l -> val short = l.filter { it.headword.length <= 26 }; if (short.size >= 3) short else l }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (h in words.take(if (all) 40 else 9)) AssistChip(onClick = { vm.open(h.packId, h.entryId) }, label = { Text(h.headword, fontFamily = AmiriFamily, fontSize = 18.sp, maxLines = 1) }, shape = RoundedCornerShape(20.dp))
+            for (h in words.take(if (all) 40 else 9)) AssistChip(onClick = { vm.open(h.packId, h.entryId) }, label = { Text(h.headword, fontFamily = NaskhFamily, fontSize = 18.sp, maxLines = 1) }, shape = RoundedCornerShape(20.dp))
         }
         if (words.size > 9) TextButton(onClick = { all = !all }, modifier = Modifier.fillMaxWidth().testTag("more_words")) { Text(if (all) "عرض أقل" else "عرض المزيد") }
     }

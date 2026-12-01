@@ -11,35 +11,39 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-val Petrol = Color(0xFF075B55)
-val Gold = Color(0xFFC58A35)
-val Ivory = Color(0xFFF7F2E8)
-val Brown = Color(0xFF49392D)
+// Calm-minimal identity: quiet petrol, ivory/white surfaces, restrained gold.
+val Petrol = Color(0xFF12665E)
+val PetrolDark = Color(0xFF164C46)
+val Gold = Color(0xFFB99458)
+val Ivory = Color(0xFFF7F5EF)
+val Paper = Color(0xFFFFFFFF)
+val InkGray = Color(0xFF777872)
+val Brown = Color(0xFF49392D) // kept for legacy references; avoid in new UI
 
 val PlexFamily = FontFamily(Font(R.font.plex_regular, FontWeight.Normal), Font(R.font.plex_medium, FontWeight.Medium), Font(R.font.plex_bold, FontWeight.Bold))
 val AmiriFamily = FontFamily(Font(R.font.amiri_regular, FontWeight.Normal), Font(R.font.amiri_bold, FontWeight.Bold))
 val NaskhFamily = FontFamily(Font(R.font.noto_naskh, FontWeight.Normal), Font(R.font.noto_naskh, FontWeight.Bold))
 
 private val light = lightColorScheme(
-    primary = Petrol, onPrimary = Ivory, secondary = Gold, onSecondary = Color.White,
-    primaryContainer = Color(0xFFD6E6E2), onPrimaryContainer = Color(0xFF03302D),
-    secondaryContainer = Color(0xFFF1DFC2), onSecondaryContainer = Brown,
-    background = Ivory, onBackground = Brown, surface = Ivory, onSurface = Brown,
-    surfaceVariant = Color(0xFFEDE5D4), onSurfaceVariant = Color(0xFF6B5A4B), outline = Color(0xFFB9A98F),
-    surfaceContainer = Color(0xFFEFE8D8), surfaceContainerHigh = Color(0xFFE9E0CE), surfaceContainerLowest = Color(0xFFFBF8F1),
+    primary = Petrol, onPrimary = Color.White, secondary = Gold, onSecondary = Color.White,
+    primaryContainer = Color(0xFFD9E8E4), onPrimaryContainer = Color(0xFF0B3330),
+    secondaryContainer = Color(0xFFEFE4D2), onSecondaryContainer = Color(0xFF4A3B22),
+    background = Ivory, onBackground = Color(0xFF33332F), surface = Paper, onSurface = Color(0xFF33332F),
+    surfaceVariant = Color(0xFFEDEAE2), onSurfaceVariant = InkGray, outline = Color(0xFFCFCBC2),
+    surfaceContainer = Color(0xFFF3F0E9), surfaceContainerHigh = Color(0xFFEDEAE2), surfaceContainerLowest = Paper,
 )
 private val dark = darkColorScheme(
-    primary = Color(0xFF4FB3AA), onPrimary = Color(0xFF00201E), secondary = Gold, onSecondary = Color(0xFF2A1A05),
-    primaryContainer = Color(0xFF0B4D48), onPrimaryContainer = Color(0xFFCDEAE6),
-    secondaryContainer = Color(0xFF4A3516), onSecondaryContainer = Color(0xFFF3DDB8),
-    background = Color(0xFF14110E), onBackground = Ivory, surface = Color(0xFF14110E), onSurface = Ivory,
-    surfaceVariant = Color(0xFF2A241E), onSurfaceVariant = Color(0xFFCFC3B1), outline = Color(0xFF7D6F5E),
-    surfaceContainer = Color(0xFF1D1813), surfaceContainerHigh = Color(0xFF27201A), surfaceContainerLowest = Color(0xFF0F0C0A),
+    primary = Color(0xFF5FB0A7), onPrimary = Color(0xFF0B2A27), secondary = Gold, onSecondary = Color(0xFF2A2214),
+    primaryContainer = Color(0xFF155048), onPrimaryContainer = Color(0xFFCDEAE4),
+    secondaryContainer = Color(0xFF4A3B22), onSecondaryContainer = Color(0xFFEFE4D2),
+    background = Color(0xFF101614), onBackground = Color(0xFFE8E6E0), surface = Color(0xFF18201D), onSurface = Color(0xFFE8E6E0),
+    surfaceVariant = Color(0xFF242E2A), onSurfaceVariant = Color(0xFFA8ACA4), outline = Color(0xFF4A554F),
+    surfaceContainer = Color(0xFF1B2421), surfaceContainerHigh = Color(0xFF222C28), surfaceContainerLowest = Color(0xFF0C110F),
 )
 
 private fun style(size: Int, w: FontWeight = FontWeight.Normal) = TextStyle(fontFamily = PlexFamily, fontWeight = w, fontSize = size.sp, lineHeight = (size * 1.5).sp)
 private val typo = Typography(
-    headlineMedium = style(26, FontWeight.Bold), titleLarge = style(21, FontWeight.Bold), titleMedium = style(17, FontWeight.Medium),
+    headlineMedium = style(26, FontWeight.SemiBold), titleLarge = style(21, FontWeight.SemiBold), titleMedium = style(17, FontWeight.Medium),
     bodyLarge = style(16), bodyMedium = style(14), bodySmall = style(12), labelLarge = style(14, FontWeight.Medium),
     labelMedium = style(12, FontWeight.Medium), labelSmall = style(11),
 )
@@ -50,6 +54,6 @@ fun MaajimTheme(mode: String, content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = if (isDark) dark else light, typography = typo, content = content)
 }
 
-/** Header bar color: petrol in light mode, a deeper petrol in dark mode so ivory text and gold subtitle stay readable. */
+/** Header bar color: deep petrol in light mode, darker still in dark mode so light text stays readable. */
 @Composable
-fun headerBg(): Color = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color(0xFF0B4D48) else Petrol
+fun headerBg(): Color = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color(0xFF0D2420) else PetrolDark
