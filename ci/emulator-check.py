@@ -43,9 +43,11 @@ go()
 wait(lambda: any('معاجم، كلها على جهازك' in t or ' معاجم' in t and 'مادة في' in t for t in texts()), 360, 'packs installed')
 shot('01-home')
 no_indic_digits()
+go(tab='search'); time.sleep(1); shot('01b-search-empty')
+go(tab='home')
 assert any('مادة في 6 معاجم' in t for t in texts()), 'expected 6 packs'
 # word search, orthographic level
-go(tab='search', q='كتب', level='ortho'); wait(lambda: by_id('result_count'), 30, 'results كتب')
+go(tab='search', q='كتب', level='ortho'); wait(lambda: by_id('result_count'), 30, 'results كتب'); time.sleep(2)
 shot('02-search-ortho'); no_indic_digits()
 # root level
 go(level='root', q='مكتبة'); wait(lambda: by_id('hit'), 30, 'root results')

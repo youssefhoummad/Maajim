@@ -53,6 +53,25 @@ object SearchEngine {
         return (if (s > 0) "… " else "") + t + (if (s + SNIP < body.length) " …" else "")
     }
 
+    /** Words from the installed word dictionaries that start like the query or share its root. Real headwords and word forms only. */
+    fun suggest(store: PackStore, packs: List<PackInfo>, q: String): List<String> {
+        val qn = Normalizer.norm(q).trim(); val qp = Normalizer.plain(q).trim()
+        if (qn.length < 2) return emptyList()
+        val out = LinkedHashSet<String>()
+        for (p in packs) {
+            if (p.kind == "thematic") continue
+            val db = store.db(p.id) ?: continue
+            runCatching {
+                query(db, "SELECT DISTINCT e.hw_plain FROM entry e WHERE e.hw_norm >= ? AND e.hw_norm < ? ORDER BY length(e.hw_plain) LIMIT 8", arrayOf(qn, qn + "\uFFFF")) { out.add(it.getString(0)) }
+                for (c in Normalizer.rootCandidates(q).take(3))
+                    query(db, "SELECT DISTINCT e.hw_plain FROM entry e WHERE e.root_norm = ? ORDER BY length(e.hw_plain) LIMIT 8", arrayOf(c)) { out.add(it.getString(0)) }
+            }
+            if (out.size >= 30) break
+        }
+        out.remove(qp)
+        return out.filter { it.length in 2..20 && !it.contains(' ') }.take(10)
+    }
+
     private fun query(db: SQLiteDatabase, sql: String, args: Array<String>, f: (android.database.Cursor) -> Unit) {
         db.rawQuery(sql, args).use { c -> while (c.moveToNext()) f(c) }
     }

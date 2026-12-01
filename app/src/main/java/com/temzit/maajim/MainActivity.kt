@@ -47,8 +47,8 @@ class MainActivity : ComponentActivity() {
                     val onShare = { text: String ->
                         startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
                     }
-                    BackHandler(enabled = vm.entry != null || vm.tab != Tab.SEARCH) {
-                        if (vm.entry != null) vm.closeEntry() else if (vm.tab == Tab.MEANINGS && vm.mGroup != null) vm.pickGroup(null) else vm.tab = Tab.SEARCH
+                    BackHandler(enabled = vm.entry != null || vm.tab != Tab.HOME) {
+                        if (vm.entry != null) vm.closeEntry() else if (vm.tab == Tab.MEANINGS && vm.mGroup != null) vm.pickGroup(null) else vm.tab = Tab.HOME
                     }
                     Surface(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }, color = MaterialTheme.colorScheme.background) {
                         if (vm.entry != null) EntryScreen(vm, onShare) else HomeScreen(vm, onInstall)

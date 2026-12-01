@@ -13,7 +13,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class Tab { SEARCH, MEANINGS, FAVORITES, HISTORY, MORE }
+enum class Tab { HOME, SEARCH, MEANINGS, FAVORITES, HISTORY, MORE }
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     val store = PackStore(app)
@@ -24,7 +24,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var installing by mutableStateOf(true); private set
     var message by mutableStateOf<String?>(null)
 
-    var tab by mutableStateOf(Tab.SEARCH)
+    var tab by mutableStateOf(Tab.HOME)
     var query by mutableStateOf("")
     var level by mutableStateOf(Level.ORTHO)
     var textMode by mutableStateOf(false)
@@ -32,6 +32,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var results by mutableStateOf<List<Hit>>(emptyList()); private set
     var searched by mutableStateOf(false); private set
     var searching by mutableStateOf(false); private set
+    var suggestions by mutableStateOf<List<String>>(emptyList()); private set
 
     var mQuery by mutableStateOf("")
     var mResults by mutableStateOf<List<Hit>>(emptyList()); private set
@@ -85,13 +86,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun scheduleSearch(wait: Long) {
         job?.cancel()
-        if (query.isBlank()) { results = emptyList(); searched = false; searching = false; return }
+        if (query.isBlank()) { results = emptyList(); searched = false; searching = false; suggestions = emptyList(); return }
         job = viewModelScope.launch {
             delay(wait); searching = true
             val q = query; val lv = level; val tm = textMode
             val sel = packs.filter { packFilter.isEmpty() || it.id in packFilter }
             val r = withContext(Dispatchers.IO) { SearchEngine.search(store, sel, q, lv, tm) }
             results = r; searched = true; searching = false
+            suggestions = if (tm) emptyList() else withContext(Dispatchers.IO) { SearchEngine.suggest(store, sel, q) }
         }
     }
 
