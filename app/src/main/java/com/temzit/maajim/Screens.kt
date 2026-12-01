@@ -200,6 +200,7 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
                     IconButton(onClick = vm::closeEntry, modifier = Modifier.testTag("entry_back")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع", tint = Ivory) }
                     Text(e.packTitle, style = MaterialTheme.typography.titleLarge, color = Ivory, textAlign = TextAlign.Center, modifier = Modifier.weight(1f), maxLines = 1)
                     IconButton(onClick = { val sz = listOf(18, 22, 26, 30, 34); vm.setPref(size = sz.firstOrNull { it > vm.entrySize } ?: 18) }, modifier = Modifier.testTag("aa")) { Text("Aa", color = Ivory, fontWeight = FontWeight.Bold) }
+                    IconButton(onClick = { vm.setPref(tashkeel = !vm.showTashkeel) }, modifier = Modifier.testTag("tashkeel_toggle")) { Text("أَ", color = if (vm.showTashkeel) Ivory else Ivory.copy(alpha = 0.45f), fontWeight = FontWeight.Bold, fontSize = 20.sp) }
                     IconButton(onClick = vm::toggleFavorite, modifier = Modifier.testTag("fav_toggle")) { Icon(if (vm.entryFav) Icons.Default.Favorite else Icons.Default.FavoriteBorder, "مفضلة", tint = Ivory) }
                 }
             }
@@ -210,7 +211,6 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
                     ActionItem(Icons.Default.Menu, "المزيد", "act_more") { vm.closeEntry(); vm.tab = Tab.MORE }
                     ActionItem(Icons.Default.Share, "مشاركة", "act_share") { onShare(full) }
                     ActionItem(Icons.Default.Create, "نسخ", "act_copy") { clip.setText(AnnotatedString(full)) }
-                    ActionItem(if (vm.entryFav) Icons.Default.Favorite else Icons.Default.FavoriteBorder, if (vm.entryFav) "محفوظة" else "حفظ", "act_fav") { vm.toggleFavorite() }
                 }
             }
         },
@@ -228,9 +228,9 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
                     }
                     Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
                         Row(Modifier.padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = { vm.step(-1) }, modifier = Modifier.testTag("act_prev")) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "السابقة", tint = MaterialTheme.colorScheme.onSecondaryContainer) }
+                            IconButton(onClick = { vm.step(-1) }, modifier = Modifier.testTag("act_prev")) { Icon(Icons.Default.KeyboardArrowRight, "السابقة", tint = MaterialTheme.colorScheme.onSecondaryContainer) }
                             Text(e.headword, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 30.sp, color = MaterialTheme.colorScheme.onSecondaryContainer, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).testTag("entry_title"))
-                            IconButton(onClick = { vm.step(1) }, modifier = Modifier.testTag("act_next")) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "التالية", tint = MaterialTheme.colorScheme.onSecondaryContainer) }
+                            IconButton(onClick = { vm.step(1) }, modifier = Modifier.testTag("act_next")) { Icon(Icons.Default.KeyboardArrowLeft, "التالية", tint = MaterialTheme.colorScheme.onSecondaryContainer) }
                         }
                     }
                 }
@@ -264,12 +264,6 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)), modifier = Modifier.fillMaxWidth()) {
                         Column {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    OutlinedButton(onClick = { vm.setPref(size = vm.entrySize - 2) }, contentPadding = PaddingValues(horizontal = 14.dp)) { Text("أ-") }
-                                    OutlinedButton(onClick = { vm.setPref(size = vm.entrySize + 2) }, contentPadding = PaddingValues(horizontal = 14.dp)) { Text("أ+") }
-                                    OutlinedButton(onClick = { vm.setPref(tashkeel = !vm.showTashkeel) }, contentPadding = PaddingValues(horizontal = 14.dp)) { Text(if (vm.showTashkeel) "إخفاء التشكيل" else "إظهار التشكيل") }
-                                }
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
                                 for (p in paragraphs) {
                                     val plain = Normalizer.plain(p)
                                     val isQuote = listOf("قال الشاعر", "وقال الشاعر", "قال الراجز", "وقال الراجز", "وأنشد", "وأنشدني").any { plain.startsWith(Normalizer.plain(it)) }
@@ -277,9 +271,9 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
                                         Row(Modifier.padding(12.dp)) {
                                             Box(Modifier.width(4.dp).height(36.dp).background(Gold))
                                             Spacer(Modifier.width(10.dp))
-                                            Text(highlight(p, terms, hl), fontFamily = fam, fontSize = vm.entrySize.sp, lineHeight = (vm.entrySize * 1.75).sp, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                                            Text(highlight(p, terms, hl), fontFamily = fam, fontSize = vm.entrySize.sp, lineHeight = (vm.entrySize * 1.95).sp, color = MaterialTheme.colorScheme.onSecondaryContainer)
                                         }
-                                    } else Text(highlight(p, terms, hl), fontFamily = fam, fontSize = vm.entrySize.sp, lineHeight = (vm.entrySize * 1.75).sp, color = MaterialTheme.colorScheme.onSurface)
+                                    } else Text(highlight(p, terms, hl), fontFamily = fam, fontSize = vm.entrySize.sp, lineHeight = (vm.entrySize * 1.95).sp, color = MaterialTheme.colorScheme.onSurface)
                                 }
                             }
                         }
