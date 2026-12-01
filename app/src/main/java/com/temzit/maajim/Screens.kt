@@ -44,6 +44,7 @@ fun HomeScreen(vm: MainViewModel, onInstall: () -> Unit) {
     LaunchedEffect(vm.message) { vm.message?.let { snack.showSnackbar(it); vm.message = null } }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = { SnackbarHost(snack) },
         bottomBar = {
             if (vm.tab != Tab.SEARCH) Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
