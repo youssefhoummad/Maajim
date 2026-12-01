@@ -24,6 +24,9 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -233,14 +236,14 @@ fun SubScreen(title: String, back: Tab, vm: MainViewModel, trailing: @Composable
 fun SettingsTab(vm: MainViewModel) {
     SubScreen("الإعدادات", Tab.HOME, vm, trailing = { Icon(Icons.Default.Settings, null, tint = Ivory, modifier = Modifier.padding(12.dp)) }) {
         Text("المظهر", style = MaterialTheme.typography.titleMedium)
-        for ((k, l, ic) in listOf(Triple("light", "الوضع الفاتح", Icons.Default.Star), Triple("dark", "الوضع الداكن", Icons.Default.Settings), Triple("system", "حسب الجهاز", Icons.Default.Phone)))
+        for ((k, l) in listOf("light" to "الوضع الفاتح", "dark" to "الوضع الداكن", "system" to "حسب الجهاز"))
             Row(Modifier.fillMaxWidth().clickable { vm.setPref(theme = k) }.testTag("theme_$k"), verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(selected = vm.themeMode == k, onClick = { vm.setPref(theme = k) }); Text(l, Modifier.weight(1f)); Icon(ic, null, tint = Gold)
+                RadioButton(selected = vm.themeMode == k, onClick = { vm.setPref(theme = k) }); Text(l, Modifier.weight(1f))
             }
         HorizontalDivider()
         Text("حجم الخط: ${vm.entrySize}", style = MaterialTheme.typography.titleMedium)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("أ", fontSize = 14.sp); Slider(value = vm.entrySize.toFloat(), onValueChange = { vm.setPref(size = it.toInt()) }, valueRange = 14f..40f, modifier = Modifier.weight(1f).padding(horizontal = 8.dp)); Text("أ", fontSize = 26.sp)
+            Text("أ", fontSize = 14.sp); SimpleSlider(vm.entrySize.toFloat(), 14f, 40f, Modifier.weight(1f).padding(horizontal = 10.dp).testTag("font_slider")) { vm.setPref(size = it.toInt()) }; Text("أ", fontSize = 28.sp)
         }
         Text("خط المواد", style = MaterialTheme.typography.titleMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -358,3 +361,26 @@ fun MeaningTermCard(vm: MainViewModel) {
         }
     }
 }
+
+/** Plain horizontal slider: thin track, filled part, round thumb. Min at the start edge (right in RTL). */
+@Composable
+fun SimpleSlider(value: Float, min: Float, max: Float, modifier: Modifier, onChange: (Float) -> Unit) {
+    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+    val track = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f); val fill = MaterialTheme.colorScheme.primary
+    var width by remember { mutableStateOf(1f) }
+    fun at(x: Float) { val f = (x / width).coerceIn(0f, 1f); onChange(min + (max - min) * (if (rtl) 1f - f else f)) }
+    Canvas(modifier.height(40.dp).fillMaxWidth()
+        .androidx_pointer({ at(it) }, { width = it })) {
+        width = size.width
+        val cy = size.height / 2; val f = (value - min) / (max - min)
+        val tx = if (rtl) size.width * (1f - f) else size.width * f
+        val sx = if (rtl) size.width else 0f
+        drawLine(track, Offset(0f, cy), Offset(size.width, cy), strokeWidth = 4.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        drawLine(fill, Offset(sx, cy), Offset(tx, cy), strokeWidth = 4.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        drawCircle(fill, 10.dp.toPx(), Offset(tx, cy))
+    }
+}
+
+private fun Modifier.androidx_pointer(onX: (Float) -> Unit, onWidth: (Float) -> Unit): Modifier =
+    this.pointerInput(Unit) { detectTapGestures { onX(it.x) } }
+        .pointerInput(Unit) { detectHorizontalDragGestures(onDragStart = { onX(it.x) }) { change, _ -> onWidth(size.width.toFloat()); onX(change.position.x) } }
