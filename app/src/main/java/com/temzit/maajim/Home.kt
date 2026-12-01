@@ -29,16 +29,8 @@ private val MutedGold = Color(0xFF7A6440)
 @Composable
 fun HomeTab(vm: MainViewModel) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { vm.tab = Tab.FAVORITES }, modifier = Modifier.testTag("home_favorites")) { Icon(Icons.Default.Favorite, "المفضلة", tint = MaterialTheme.colorScheme.primary) }
-            Spacer(Modifier.weight(1f))
-            IconButton(onClick = { vm.tab = Tab.MORE }, modifier = Modifier.testTag("home_settings")) { Icon(Icons.Default.Menu, "القائمة", tint = MaterialTheme.colorScheme.primary) }
-        }
-        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp)) {
-            Text("معاجم", fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 44.sp, color = MaterialTheme.colorScheme.primary)
-            Text("بوابتك إلى أصول الألفاظ وعوالم معانيها", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("${vm.packs.sumOf { it.entries }} مادة في ${vm.packs.size} معاجم، كلها على جهازك.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
-        }
+        Text("معاجم", fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 28.sp, color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.statusBarsPadding().padding(horizontal = 24.dp).padding(top = 10.dp))
         Surface(
             onClick = { vm.tab = Tab.SEARCH }, shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
