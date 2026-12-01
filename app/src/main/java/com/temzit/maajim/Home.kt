@@ -115,7 +115,7 @@ fun DictCard(p: PackInfo, index: Int, onClick: () -> Unit) {
 fun SuggestionsCard(vm: MainViewModel) {
     if (vm.suggestions.isEmpty() || vm.query.isBlank() || vm.textMode) return
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp)) {
         Column(Modifier.padding(12.dp)) {
             Text("اقتراحات البحث", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
             Spacer(Modifier.height(8.dp))

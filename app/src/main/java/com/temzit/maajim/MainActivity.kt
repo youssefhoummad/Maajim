@@ -6,9 +6,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -37,7 +39,7 @@ class MainActivity : ComponentActivity() {
     @OptIn(ExperimentalComposeUiApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         applyIntent(intent)
         setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
@@ -53,8 +55,11 @@ class MainActivity : ComponentActivity() {
                         if (vm.entry != null) vm.closeEntry() else if (vm.tab == Tab.MEANINGS && vm.mGroup != null) vm.pickGroup(null)
                         else if (vm.tab == Tab.HISTORY) vm.tab = Tab.SEARCH else if (vm.tab in listOf(Tab.PACKS, Tab.ABOUT, Tab.PRIVACY)) vm.tab = Tab.MORE else vm.tab = Tab.HOME
                     }
-                    Surface(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }, color = MaterialTheme.colorScheme.background) {
-                        if (splash || (vm.installing && vm.packs.isEmpty())) SplashScreen() else if (vm.entry != null) EntryScreen(vm, onShare) else HomeScreen(vm, onInstall)
+                    Column(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }.background(MaterialTheme.colorScheme.background)) {
+                        Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(headerBg()))
+                        Box(Modifier.weight(1f)) {
+                            if (splash || (vm.installing && vm.packs.isEmpty())) SplashScreen() else if (vm.entry != null) EntryScreen(vm, onShare) else HomeScreen(vm, onInstall)
+                        }
                     }
                 }
             }

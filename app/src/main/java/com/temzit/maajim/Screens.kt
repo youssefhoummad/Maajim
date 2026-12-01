@@ -82,7 +82,7 @@ fun HomeScreen(vm: MainViewModel, onInstall: () -> Unit) {
 
 @Composable
 fun ScreenTitle(text: String, topInset: Boolean = true, trailing: @Composable (() -> Unit)? = null) {
-    Row(Modifier.fillMaxWidth().background(headerBg()).then(if (topInset) Modifier.statusBarsPadding() else Modifier).padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().background(headerBg()).then(if (topInset) Modifier.statusBarsPadding() else Modifier).padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(text, style = MaterialTheme.typography.headlineMedium, color = Ivory, modifier = Modifier.weight(1f))
         trailing?.invoke()
     }
@@ -92,7 +92,7 @@ fun ScreenTitle(text: String, topInset: Boolean = true, trailing: @Composable ((
 @Composable
 fun ScreenHeader(title: String, subtitle: String? = null, onBack: () -> Unit) {
     Surface(color = headerBg()) {
-        Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack, modifier = Modifier.testTag("back")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع", tint = Ivory) }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(title, style = MaterialTheme.typography.titleLarge, color = Ivory)
@@ -196,7 +196,7 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             Surface(color = headerBg()) {
-                Row(Modifier.statusBarsPadding().padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.statusBarsPadding().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = vm::closeEntry, modifier = Modifier.testTag("entry_back")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع", tint = Ivory) }
                     Text(e.packTitle, style = MaterialTheme.typography.titleLarge, color = Ivory, textAlign = TextAlign.Center, modifier = Modifier.weight(1f), maxLines = 1)
                     IconButton(onClick = { val sz = listOf(18, 22, 26, 30, 34); vm.setPref(size = sz.firstOrNull { it > vm.entrySize } ?: 18) }, modifier = Modifier.testTag("aa")) { Text("Aa", color = Ivory, fontWeight = FontWeight.Bold) }

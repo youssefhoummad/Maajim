@@ -107,10 +107,10 @@ fun SearchTab(vm: MainViewModel, onInstall: () -> Unit) {
     LaunchedEffect(Unit) { if (vm.query.isBlank()) focusReq.requestFocus() }
     Column(Modifier.fillMaxSize()) {
         Surface(color = headerBg()) {
-            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { vm.tab = Tab.HOME }, modifier = Modifier.testTag("back")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع", tint = Ivory) }
                 Text(if (vm.query.isBlank()) "البحث" else "نتائج البحث", style = MaterialTheme.typography.titleLarge, color = Ivory, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
-                IconButton(onClick = { vm.tab = Tab.HISTORY }, modifier = Modifier.testTag("search_history")) { Icon(Icons.Default.DateRange, "سجل البحث", tint = Ivory) }
+                Spacer(Modifier.width(48.dp))
             }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -174,7 +174,7 @@ fun SearchTab(vm: MainViewModel, onInstall: () -> Unit) {
         SuggestionsCard(vm)
         OutlinedTextField(
             value = vm.query, onValueChange = vm::onQuery, singleLine = true,
-            modifier = Modifier.fillMaxWidth().imePadding().padding(horizontal = 16.dp, vertical = 12.dp).focusRequester(focusReq).testTag("search_field"),
+            modifier = Modifier.fillMaxWidth().imePadding().padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 4.dp).focusRequester(focusReq).testTag("search_field"),
             placeholder = { Text(if (vm.textMode) "ابحث في نصوص المعاجم" else "ابحث عن كلمة أو جذر") },
             leadingIcon = { Icon(Icons.Default.Search, null) },
             trailingIcon = { if (vm.query.isNotEmpty()) IconButton(onClick = { vm.onQuery("") }) { Icon(Icons.Default.Clear, "مسح") } },
@@ -220,7 +220,7 @@ fun HitCard(h: Hit, vm: MainViewModel) {
 fun SubScreen(title: String, back: Tab, vm: MainViewModel, trailing: @Composable (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxSize()) {
         Surface(color = headerBg()) {
-            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { vm.tab = back }, modifier = Modifier.testTag("back")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع", tint = Ivory) }
                 Text(title, style = MaterialTheme.typography.titleLarge, color = Ivory, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
                 if (trailing != null) trailing() else Spacer(Modifier.width(48.dp))
@@ -296,7 +296,7 @@ fun BrowseScreen(vm: MainViewModel) {
     val p = vm.browsePack?.let { vm.pack(it) }
     Column(Modifier.fillMaxSize()) {
         Surface(color = headerBg()) {
-            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { vm.tab = Tab.HOME }, modifier = Modifier.testTag("back")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع", tint = Ivory) }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(p?.title ?: "تصفح", style = MaterialTheme.typography.titleLarge, color = Ivory, maxLines = 1)
@@ -355,7 +355,7 @@ fun PrivacyScreen(vm: MainViewModel) {
 fun PacksScreen(vm: MainViewModel, onInstall: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         Surface(color = headerBg()) {
-            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { vm.tab = Tab.MORE }, modifier = Modifier.testTag("back")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع", tint = Ivory) }
                 Text("إدارة المعاجم", style = MaterialTheme.typography.titleLarge, color = Ivory, textAlign = TextAlign.Center, modifier = Modifier.weight(1f)); Spacer(Modifier.width(48.dp))
             }
