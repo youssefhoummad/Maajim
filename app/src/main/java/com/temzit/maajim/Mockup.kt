@@ -369,7 +369,7 @@ fun PacksScreen(vm: MainViewModel, onInstall: () -> Unit) {
 fun MeaningTermCard(vm: MainViewModel) {
     val hits = vm.mResults
     val first = hits.firstOrNull()
-    var all by remember(vm.mQuery) { mutableStateOf(false) }
+    var shownCount by remember(vm.mQuery) { mutableStateOf(4) }
     Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
             Text(vm.mQuery.trim(), fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 30.sp, color = MaterialTheme.colorScheme.onPrimaryContainer)
@@ -381,9 +381,9 @@ fun MeaningTermCard(vm: MainViewModel) {
         Text("ألفاظ مرتبطة بالمعنى", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 4.dp))
         val words = hits.distinctBy { it.headword }.let { l -> val short = l.filter { it.headword.length <= 26 }; if (short.size >= 3) short else l }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (h in words.take(if (all) 40 else 9)) AssistChip(onClick = { vm.open(h.packId, h.entryId) }, label = { Text(h.headword, fontFamily = NaskhFamily, fontSize = 18.sp, maxLines = 1) }, shape = RoundedCornerShape(20.dp))
+            for (h in words.take(shownCount)) AssistChip(onClick = { vm.open(h.packId, h.entryId) }, label = { Text(h.headword, fontFamily = NaskhFamily, fontSize = 18.sp, maxLines = 1) }, shape = RoundedCornerShape(20.dp))
         }
-        if (words.size > 9) TextButton(onClick = { all = !all }, modifier = Modifier.fillMaxWidth().testTag("more_words")) { Text(if (all) "عرض أقل" else "عرض المزيد") }
+        if (words.size > shownCount) TextButton(onClick = { shownCount += 4 }, modifier = Modifier.fillMaxWidth().testTag("more_words")) { Text("عرض المزيد") }
     }
     if (first != null) {
         val p = vm.pack(first.packId)
