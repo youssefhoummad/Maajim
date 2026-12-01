@@ -10,6 +10,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -46,8 +51,8 @@ fun HomeTab(vm: MainViewModel) {
             }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            BigCard("معاجم الألفاظ", "ابحث عن الكلمة في المعاجم الأصلية", Icons.Default.Search, Modifier.weight(1f).testTag("card_words")) { vm.tab = Tab.SEARCH }
-            BigCard("معاجم المعاني", "تصفّح الألفاظ بحسب المعنى والموضوع", Icons.Default.List, Modifier.weight(1f).testTag("card_meanings")) { vm.tab = Tab.MEANINGS }
+            BigCard("معاجم الألفاظ", "ابحث عن الكلمة في المعاجم الأصلية", Modifier.weight(1f).testTag("card_words"), { BookGlyph(it, MaterialTheme.colorScheme.primary) }) { vm.tab = Tab.SEARCH }
+            BigCard("معاجم المعاني", "تصفّح الألفاظ بحسب المعنى والموضوع", Modifier.weight(1f).testTag("card_meanings"), { QuillIcon(it, MaterialTheme.colorScheme.primary) }) { vm.tab = Tab.MEANINGS }
         }
         Spacer(Modifier.height(28.dp))
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
@@ -62,12 +67,30 @@ fun HomeTab(vm: MainViewModel) {
     }
 }
 
+/** Quill in an inkwell, drawn as simple vector strokes. */
 @Composable
-private fun BigCard(title: String, sub: String, icon: androidx.compose.ui.graphics.vector.ImageVector, modifier: Modifier, onClick: () -> Unit) {
+fun QuillIcon(modifier: Modifier, color: Color) {
+    Canvas(modifier) {
+        val w = size.width; val h = size.height; val sw = 2.dp.toPx()
+        val feather = Path().apply {
+            moveTo(w * 0.32f, h * 0.76f)
+            cubicTo(w * 0.30f, h * 0.40f, w * 0.52f, h * 0.14f, w * 0.84f, h * 0.06f)
+            cubicTo(w * 0.80f, h * 0.38f, w * 0.60f, h * 0.64f, w * 0.40f, h * 0.78f)
+            close()
+        }
+        drawPath(feather, color.copy(alpha = 0.22f))
+        drawPath(feather, color, style = Stroke(width = sw))
+        drawLine(color, Offset(w * 0.35f, h * 0.74f), Offset(w * 0.78f, h * 0.11f), strokeWidth = sw / 1.5f)
+        drawRoundRect(color, Offset(w * 0.14f, h * 0.72f), Size(w * 0.38f, h * 0.24f), CornerRadius(h * 0.08f), style = Stroke(width = sw))
+    }
+}
+
+@Composable
+private fun BigCard(title: String, sub: String, modifier: Modifier, glyph: @Composable (Modifier) -> Unit, onClick: () -> Unit) {
     Card(onClick = onClick, shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)), modifier = modifier) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
-            Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.dp))
+            glyph(Modifier.size(28.dp))
             Spacer(Modifier.height(8.dp))
             Text(title, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurface)
             Spacer(Modifier.height(4.dp))
