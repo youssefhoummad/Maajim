@@ -77,6 +77,11 @@ go(tab='meanings', mq='الخيل'); wait(lambda: by_id('meaning_results'), 30, 
 # favorites, more (packs), dark
 go(tab='favorites'); shot('11-favorites')
 go(tab='more'); shot('12-more')
+# launcher icon: home screen, then the app drawer (best effort)
+try:
+    sh('input', 'keyevent', '3'); time.sleep(2); shot('15-launcher-home')
+    sh('input', 'swipe', '540', '1900', '540', '500', '300'); time.sleep(2); shot('16-launcher-drawer')
+except Exception as ex: print('launcher shot failed', ex)
 sh('cmd', 'uimode', 'night', 'yes'); time.sleep(2)
 go(tab='search', q='كتب', level='ortho'); time.sleep(2); shot('13-dark-search')
 tap(by_id('hit')[0]); time.sleep(2); shot('14-dark-entry')
