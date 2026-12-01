@@ -189,7 +189,7 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
     val terms = remember(vm.query, vm.textMode, e) {
         if (vm.query.isBlank()) emptyList() else Normalizer.norm(vm.query).split(Regex("\\s+")).filter { it.length >= 2 }
     }
-    val fam = if (vm.naskh) NaskhFamily else AmiriFamily
+    val fam = when (vm.entryFont) { "samim" -> SamimFamily; "naskh" -> NaskhFamily; else -> AmiriFamily }
     val hl = MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f)
     val full = cite(e) + "\n\n" + e.body
     Scaffold(

@@ -53,7 +53,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     var themeMode by mutableStateOf(prefs.getString("theme", "system")!!)
     var entrySize by mutableStateOf(prefs.getInt("entry_size", 22))
-    var naskh by mutableStateOf(prefs.getBoolean("naskh", false))
+    var entryFont by mutableStateOf(prefs.getString("entry_font", if (prefs.getBoolean("naskh", false)) "naskh" else "amiri")!!)
     var showTashkeel by mutableStateOf(prefs.getBoolean("tashkeel", true))
 
     var showSuggest by mutableStateOf(prefs.getBoolean("suggest", true))
@@ -89,11 +89,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.Main) { favorites = f; history = h; recentQueries = q }
     }
 
-    fun setPref(theme: String? = null, size: Int? = null, naskhFont: Boolean? = null, tashkeel: Boolean? = null, suggest: Boolean? = null) {
+    fun setPref(theme: String? = null, size: Int? = null, font: String? = null, tashkeel: Boolean? = null, suggest: Boolean? = null) {
         suggest?.let { showSuggest = it; prefs.edit().putBoolean("suggest", it).apply(); if (!it) suggestions = emptyList() }
         theme?.let { themeMode = it; prefs.edit().putString("theme", it).apply() }
         size?.let { entrySize = it.coerceIn(14, 40); prefs.edit().putInt("entry_size", entrySize).apply() }
-        naskhFont?.let { naskh = it; prefs.edit().putBoolean("naskh", it).apply() }
+        font?.let { entryFont = it; prefs.edit().putString("entry_font", it).apply() }
         tashkeel?.let { showTashkeel = it; prefs.edit().putBoolean("tashkeel", it).apply() }
     }
 

@@ -245,8 +245,9 @@ fun SettingsTab(vm: MainViewModel) {
         }
         Text("خط المواد", style = MaterialTheme.typography.titleMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = !vm.naskh, onClick = { vm.setPref(naskhFont = false) }, label = { Text("أميري") })
-            FilterChip(selected = vm.naskh, onClick = { vm.setPref(naskhFont = true) }, label = { Text("نسخ") })
+            FilterChip(selected = vm.entryFont == "samim", onClick = { vm.setPref(font = "samim") }, label = { Text("سميم") }, modifier = Modifier.testTag("font_samim"))
+            FilterChip(selected = vm.entryFont == "naskh", onClick = { vm.setPref(font = "naskh") }, label = { Text("نسخ") }, modifier = Modifier.testTag("font_naskh"))
+            FilterChip(selected = vm.entryFont == "amiri", onClick = { vm.setPref(font = "amiri") }, label = { Text("أميري") }, modifier = Modifier.testTag("font_amiri"))
         }
         SwitchRow("إظهار اقتراحات البحث", vm.showSuggest) { vm.setPref(suggest = it) }
         SwitchRow("إظهار التشكيل", vm.showTashkeel) { vm.setPref(tashkeel = it) }
@@ -338,6 +339,7 @@ fun AboutScreen(vm: MainViewModel) {
         Text("بوابتك إلى أصول الألفاظ وعوالم معانيها. يعمل دون إنترنت ودون تتبّع ولا يطلب أي إذن.", style = MaterialTheme.typography.bodyLarge)
         Text("المصادر والتراخيص", style = MaterialTheme.typography.titleMedium)
         Text("نصوص معاجم الألفاظ من مجموعة mysamai/m3ajim (الترخيص CC BY-NC 4.0). نصّا «المخصص» و«فقه اللغة» من مشروع OpenITI (الترخيص CC BY-NC-SA 4.0). الاستخدام غير تجاري مع نسبة العمل لأصحابه. كل مادة تُنسب إلى المعجم الذي جاءت منه فقط.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("الخطوط: خط سميم (SIL OFL 1.1، صابر راستی‌کردار)، Noto Naskh Arabic وAmiri (SIL OFL)، IBM Plex Sans Arabic (SIL OFL).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

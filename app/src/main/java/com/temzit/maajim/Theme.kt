@@ -23,6 +23,7 @@ val Brown = Color(0xFF49392D) // kept for legacy references; avoid in new UI
 val PlexFamily = FontFamily(Font(R.font.plex_regular, FontWeight.Normal), Font(R.font.plex_medium, FontWeight.Medium), Font(R.font.plex_bold, FontWeight.Bold))
 val AmiriFamily = FontFamily(Font(R.font.amiri_regular, FontWeight.Normal), Font(R.font.amiri_bold, FontWeight.Bold))
 val NaskhFamily = FontFamily(Font(R.font.noto_naskh, FontWeight.Normal), Font(R.font.noto_naskh, FontWeight.Bold))
+val SamimFamily = FontFamily(Font(R.font.samim_regular, FontWeight.Normal), Font(R.font.samim_bold, FontWeight.Bold))
 
 private val light = lightColorScheme(
     primary = Petrol, onPrimary = Color.White, secondary = Gold, onSecondary = Color.White,
