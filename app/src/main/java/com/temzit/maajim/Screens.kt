@@ -292,7 +292,7 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
             }
         },
     ) { pad ->
-        LazyColumn(Modifier.padding(pad).fillMaxSize().testTag("entry_body"), contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        LazyColumn(Modifier.padding(pad).fillMaxSize().testTag("entry_body"), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
                 Column {
                     Text(e.packTitle + " · " + e.author, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
@@ -332,7 +332,7 @@ fun highlight(text: String, terms: List<String>, color: Color): AnnotatedString 
     if (ranges.isEmpty()) return AnnotatedString(text)
     return buildAnnotatedString {
         append(text)
-        for (r in ranges) addStyle(SpanStyle(background = color, fontWeight = FontWeight.Bold), r.first, (r.last + 1).coerceAtMost(text.length))
+        for (r in ranges) addStyle(SpanStyle(background = color), r.first, (r.last + 1).coerceAtMost(text.length))
     }
 }
 
