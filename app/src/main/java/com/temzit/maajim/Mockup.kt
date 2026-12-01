@@ -22,6 +22,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.input.pointer.pointerInput
@@ -101,6 +103,8 @@ fun SplashScreen() {
 @Composable
 fun SearchTab(vm: MainViewModel, onInstall: () -> Unit) {
     val focus = LocalFocusManager.current
+    val focusReq = remember { FocusRequester() }
+    LaunchedEffect(Unit) { if (vm.query.isBlank()) focusReq.requestFocus() }
     Column(Modifier.fillMaxSize()) {
         Surface(color = headerBg()) {
             Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -109,18 +113,7 @@ fun SearchTab(vm: MainViewModel, onInstall: () -> Unit) {
                 IconButton(onClick = { vm.tab = Tab.HISTORY }, modifier = Modifier.testTag("search_history")) { Icon(Icons.Default.DateRange, "سجل البحث", tint = Ivory) }
             }
         }
-        OutlinedTextField(
-            value = vm.query, onValueChange = vm::onQuery, singleLine = true,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).testTag("search_field"),
-            placeholder = { Text(if (vm.textMode) "ابحث في نصوص المعاجم" else "ابحث عن كلمة أو جذر") },
-            leadingIcon = { Icon(Icons.Default.Search, null) },
-            trailingIcon = { if (vm.query.isNotEmpty()) IconButton(onClick = { vm.onQuery("") }) { Icon(Icons.Default.Clear, "مسح") } },
-            textStyle = TextStyle(fontFamily = NaskhFamily, fontSize = 20.sp),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { vm.commitQuery(); vm.scheduleSearch(0); focus.clearFocus() }),
-            shape = RoundedCornerShape(16.dp),
-        )
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val labels = listOf("جميع المعاجم" to "seg_all", "معاجم الألفاظ" to "seg_words", "معاجم المعاني" to "seg_meanings")
             labels.forEachIndexed { i, (l, tag) ->
                 FilterChip(selected = vm.scope == i, onClick = { vm.scope = i; vm.resultFilter = null }, label = { Text(l, Modifier.fillMaxWidth(), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelMedium, maxLines = 1) }, modifier = Modifier.weight(1f).testTag(tag), shape = RoundedCornerShape(22.dp))
@@ -130,8 +123,7 @@ fun SearchTab(vm: MainViewModel, onInstall: () -> Unit) {
             FilterChip(selected = vm.textMode, onClick = { vm.onMode(!vm.textMode) }, label = { Text("بحث في نص المادة") }, modifier = Modifier.testTag("mode_text"))
             if (!vm.textMode) for (l in Level.values()) FilterChip(selected = vm.level == l, onClick = { vm.onLevel(l) }, label = { Text(l.label) }, modifier = Modifier.testTag("level_" + l.name.lowercase()), colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer))
         }
-        SuggestionsCard(vm)
-        Box(Modifier.fillMaxSize()) {
+        Box(Modifier.weight(1f)) {
             when {
                 vm.installing && vm.packs.isEmpty() -> Centered { CircularProgressIndicator(); Spacer(Modifier.height(12.dp)); Text("جارٍ تجهيز المعاجم…", style = MaterialTheme.typography.bodyMedium) }
                 vm.packs.isEmpty() -> Centered {
@@ -179,6 +171,18 @@ fun SearchTab(vm: MainViewModel, onInstall: () -> Unit) {
                 }
             }
         }
+        SuggestionsCard(vm)
+        OutlinedTextField(
+            value = vm.query, onValueChange = vm::onQuery, singleLine = true,
+            modifier = Modifier.fillMaxWidth().imePadding().padding(horizontal = 16.dp, vertical = 12.dp).focusRequester(focusReq).testTag("search_field"),
+            placeholder = { Text(if (vm.textMode) "ابحث في نصوص المعاجم" else "ابحث عن كلمة أو جذر") },
+            leadingIcon = { Icon(Icons.Default.Search, null) },
+            trailingIcon = { if (vm.query.isNotEmpty()) IconButton(onClick = { vm.onQuery("") }) { Icon(Icons.Default.Clear, "مسح") } },
+            textStyle = TextStyle(fontFamily = NaskhFamily, fontSize = 20.sp),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { vm.commitQuery(); vm.scheduleSearch(0); focus.clearFocus() }),
+            shape = RoundedCornerShape(16.dp),
+        )
     }
 }
 

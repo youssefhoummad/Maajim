@@ -4,6 +4,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -16,6 +17,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
@@ -44,17 +46,20 @@ fun HomeScreen(vm: MainViewModel, onInstall: () -> Unit) {
         containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snack) },
         bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-                val items = listOf(
-                    Triple(Tab.HOME, "الرئيسية", Icons.Default.Home), Triple(Tab.SEARCH, "البحث", Icons.Default.Search),
-                    Triple(Tab.FAVORITES, "المفضلة", Icons.Default.Favorite), Triple(Tab.MORE, "المزيد", Icons.Default.Settings),
-                )
-                for ((t, label, icon) in items) NavigationBarItem(
-                    selected = vm.tab == t || (t == Tab.SEARCH && (vm.tab == Tab.MEANINGS || vm.tab == Tab.HISTORY)) || (t == Tab.MORE && vm.tab in listOf(Tab.PACKS, Tab.ABOUT, Tab.PRIVACY)), onClick = { vm.tab = t }, modifier = Modifier.testTag("nav_" + t.name.lowercase()),
-                    icon = { Icon(icon, null) }, label = { Text(label, fontSize = 11.sp, maxLines = 1) },
-                    colors = NavigationBarItemDefaults.colors(selectedIconColor = MaterialTheme.colorScheme.onPrimary, indicatorColor = MaterialTheme.colorScheme.primary,
-                        selectedTextColor = MaterialTheme.colorScheme.primary),
-                )
+            Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Surface(shape = RoundedCornerShape(30.dp), color = Petrol.copy(alpha = 0.95f), shadowElevation = 4.dp, modifier = Modifier.weight(1f).height(60.dp)) {
+                    Row(Modifier.fillMaxSize().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        NavTab("الرئيسية", Icons.Default.Home, vm.tab == Tab.HOME, Modifier.weight(1f).testTag("nav_home")) { vm.tab = Tab.HOME }
+                        NavTab("المفضلة", Icons.Default.Favorite, vm.tab == Tab.FAVORITES, Modifier.weight(1f).testTag("nav_favorites")) { vm.tab = Tab.FAVORITES }
+                        NavTab("المزيد", Icons.Default.Settings, vm.tab in listOf(Tab.MORE, Tab.PACKS, Tab.ABOUT, Tab.PRIVACY), Modifier.weight(1f).testTag("nav_more")) { vm.tab = Tab.MORE }
+                    }
+                }
+                Spacer(Modifier.width(10.dp))
+                Surface(onClick = { vm.tab = Tab.SEARCH }, shape = CircleShape, color = Petrol.copy(alpha = 0.95f), shadowElevation = 4.dp, modifier = Modifier.size(60.dp).testTag("nav_search")) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Search, "البحث", tint = if (vm.tab in listOf(Tab.SEARCH, Tab.MEANINGS, Tab.HISTORY)) Color.White else Color.White.copy(alpha = 0.75f))
+                    }
+                }
             }
         },
     ) { pad ->
@@ -289,6 +294,17 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
                     Spacer(Modifier.height(16.dp))
                 }
             }
+        }
+    }
+}
+
+/** Almaared-style bottom tab: active shows icon + label on a light pill, inactive is label only. */
+@Composable
+private fun NavTab(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    Box(modifier.clip(RoundedCornerShape(20.dp)).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        Row(Modifier.clip(RoundedCornerShape(20.dp)).then(if (selected) Modifier.background(Color(0xFFD9E8E4)) else Modifier).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (selected) { Icon(icon, null, tint = PetrolDark, modifier = Modifier.size(22.dp)); Spacer(Modifier.width(6.dp)) }
+            Text(label, fontSize = 14.sp, color = if (selected) PetrolDark else Color.White.copy(alpha = 0.8f), maxLines = 1)
         }
     }
 }
