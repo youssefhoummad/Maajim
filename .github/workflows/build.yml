@@ -60,7 +60,8 @@ jobs:
           "$BT/apksigner" verify --print-certs "$APK" | tee /tmp/cert.txt
           "$BT/aapt2" dump permissions "$APK" | tee /tmp/perms.txt
           if grep -qi "INTERNET" /tmp/perms.txt; then echo "INTERNET permission found"; exit 1; fi
-          if grep -q "uses-permission" /tmp/perms.txt; then echo "Unexpected permission"; exit 1; fi
+          # AndroidX adds one app-private, signature-level permission (DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION). Anything else fails.
+          if grep "uses-permission" /tmp/perms.txt | grep -v "DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"; then echo "Unexpected permission"; exit 1; fi
           VN=$(grep -m1 versionName app/build.gradle.kts | sed 's/.*"\(.*\)".*/\1/')
           cp "$APK" "Maajim-$VN.apk"; echo "VN=$VN" >> "$GITHUB_ENV"
           ls -la Maajim-*.apk
