@@ -253,7 +253,7 @@ fun SettingsTab(vm: MainViewModel) {
             for ((k, l) in listOf("light" to "الوضع الفاتح", "dark" to "الوضع الداكن", "system" to "حسب الجهاز"))
                 ThemeRow(k, l, vm.themeMode == k) { vm.setPref(theme = k) }
         }
-        SettingsGroup("الخط") {
+        SettingsGroup("الخطوط والفقرات") {
             Text("خط المواد", style = MaterialTheme.typography.titleSmall)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected = vm.entryFont == "samim", onClick = { vm.setPref(font = "samim") }, label = { Text("سميم") }, modifier = Modifier.testTag("font_samim"))
@@ -268,12 +268,11 @@ fun SettingsTab(vm: MainViewModel) {
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val fam = when (vm.entryFont) { "samim" -> SamimFamily; "naskh" -> NaskhFamily; else -> AmiriFamily }
-                Text("خَيْرُ جَلِيسٍ فِي الزَّمَانِ كِتَابُ", fontFamily = fam, fontSize = vm.entrySize.sp, lineHeight = (vm.entrySize * vm.lineSpacing).sp,
+                val sample = "خَيْرُ جَلِيسٍ فِي الزَّمَانِ كِتَابُ".let { if (vm.showTashkeel) it else Normalizer.plain(it) }
+                Text(sample, fontFamily = fam, fontSize = vm.entrySize.sp, lineHeight = (vm.entrySize * vm.lineSpacing).sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, modifier = Modifier.weight(1f).padding(end = 8.dp).testTag("font_preview"))
-                OutlinedButton(onClick = { vm.setPref(size = 22, font = "amiri", spacing = 1.95f) }, modifier = Modifier.testTag("font_reset")) { Text("استعادة الافتراضي", style = MaterialTheme.typography.labelMedium) }
+                IconButton(onClick = { vm.setPref(size = 22, font = "amiri", spacing = 1.95f) }, modifier = Modifier.testTag("font_reset")) { Icon(Icons.Default.Refresh, "استعادة الافتراضي", tint = MaterialTheme.colorScheme.primary) }
             }
-        }
-        SettingsGroup("العرض") {
             Text("تباعد الأسطر: ${(vm.lineSpacing * 100).toInt()}%", style = MaterialTheme.typography.titleSmall)
             SimpleSlider(vm.lineSpacing, 1.3f, 2.6f, Modifier.fillMaxWidth().testTag("spacing_slider")) { vm.setPref(spacing = (it * 20).toInt() / 20f) }
             SwitchRow("إظهار التشكيل", vm.showTashkeel) { vm.setPref(tashkeel = it) }
