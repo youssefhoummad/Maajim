@@ -55,6 +55,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var entrySize by mutableStateOf(prefs.getInt("entry_size", 22))
     var entryFont by mutableStateOf(prefs.getString("entry_font", if (prefs.getBoolean("naskh", false)) "naskh" else "amiri")!!)
     var showTashkeel by mutableStateOf(prefs.getBoolean("tashkeel", true))
+    var lineSpacing by mutableStateOf(prefs.getFloat("line_spacing", 1.95f))
 
     var showSuggest by mutableStateOf(prefs.getBoolean("suggest", true))
     var scope by mutableStateOf(0)   // 0 all, 1 word dictionaries, 2 thematic
@@ -89,10 +90,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.Main) { favorites = f; history = h; recentQueries = q }
     }
 
-    fun setPref(theme: String? = null, size: Int? = null, font: String? = null, tashkeel: Boolean? = null, suggest: Boolean? = null) {
+    fun setPref(theme: String? = null, size: Int? = null, font: String? = null, tashkeel: Boolean? = null, suggest: Boolean? = null, spacing: Float? = null) {
         suggest?.let { showSuggest = it; prefs.edit().putBoolean("suggest", it).apply(); if (!it) suggestions = emptyList() }
         theme?.let { themeMode = it; prefs.edit().putString("theme", it).apply() }
         size?.let { entrySize = it.coerceIn(14, 40); prefs.edit().putInt("entry_size", entrySize).apply() }
+        spacing?.let { lineSpacing = it.coerceIn(1.3f, 2.6f); prefs.edit().putFloat("line_spacing", lineSpacing).apply() }
         font?.let { entryFont = it; prefs.edit().putString("entry_font", it).apply() }
         tashkeel?.let { showTashkeel = it; prefs.edit().putBoolean("tashkeel", it).apply() }
     }

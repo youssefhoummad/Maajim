@@ -272,9 +272,9 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
                                         Row(Modifier.padding(12.dp)) {
                                             Box(Modifier.width(4.dp).height(36.dp).background(Gold))
                                             Spacer(Modifier.width(10.dp))
-                                            Text(highlight(p, terms, hl), fontFamily = fam, fontSize = vm.entrySize.sp, lineHeight = (vm.entrySize * 1.95).sp, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                                            Text(highlight(p, terms, hl), fontFamily = fam, fontSize = vm.entrySize.sp, lineHeight = (vm.entrySize * vm.lineSpacing).sp, color = MaterialTheme.colorScheme.onSecondaryContainer)
                                         }
-                                    } else Text(highlight(p, terms, hl), fontFamily = fam, fontSize = vm.entrySize.sp, lineHeight = (vm.entrySize * 1.95).sp, color = MaterialTheme.colorScheme.onSurface)
+                                    } else Text(highlight(p, terms, hl), fontFamily = fam, fontSize = vm.entrySize.sp, lineHeight = (vm.entrySize * vm.lineSpacing).sp, color = MaterialTheme.colorScheme.onSurface)
                                 }
                             }
                         }

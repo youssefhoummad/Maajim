@@ -18,6 +18,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -233,43 +236,113 @@ fun SubScreen(title: String, back: Tab, vm: MainViewModel, trailing: @Composable
 @Composable
 fun SettingsTab(vm: MainViewModel) {
     SubScreen("الإعدادات", Tab.HOME, vm) {
-        Text("المظهر", style = MaterialTheme.typography.titleMedium)
-        for ((k, l) in listOf("light" to "الوضع الفاتح", "dark" to "الوضع الداكن", "system" to "حسب الجهاز"))
-            Row(Modifier.fillMaxWidth().clickable { vm.setPref(theme = k) }.testTag("theme_$k"), verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(selected = vm.themeMode == k, onClick = { vm.setPref(theme = k) }); Text(l, Modifier.weight(1f))
+        SettingsGroup("المظهر") {
+            for ((k, l) in listOf("light" to "الوضع الفاتح", "dark" to "الوضع الداكن", "system" to "حسب الجهاز"))
+                ThemeRow(k, l, vm.themeMode == k) { vm.setPref(theme = k) }
+        }
+        SettingsGroup("الخط") {
+            Text("خط المواد", style = MaterialTheme.typography.titleSmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = vm.entryFont == "samim", onClick = { vm.setPref(font = "samim") }, label = { Text("سميم") }, modifier = Modifier.testTag("font_samim"))
+                FilterChip(selected = vm.entryFont == "naskh", onClick = { vm.setPref(font = "naskh") }, label = { Text("نسخ") }, modifier = Modifier.testTag("font_naskh"))
+                FilterChip(selected = vm.entryFont == "amiri", onClick = { vm.setPref(font = "amiri") }, label = { Text("أميري") }, modifier = Modifier.testTag("font_amiri"))
             }
-        HorizontalDivider()
-        Text("حجم الخط: ${vm.entrySize}", style = MaterialTheme.typography.titleMedium)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("أ", fontSize = 14.sp); SimpleSlider(vm.entrySize.toFloat(), 14f, 40f, Modifier.weight(1f).padding(horizontal = 10.dp).testTag("font_slider")) { vm.setPref(size = it.toInt()) }; Text("أ", fontSize = 28.sp)
+            Text("حجم الخط: ${vm.entrySize}", style = MaterialTheme.typography.titleSmall)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("أ", fontSize = 13.sp)
+                SimpleSlider(vm.entrySize.toFloat(), 14f, 40f, Modifier.weight(1f).padding(horizontal = 10.dp).testTag("font_slider")) { vm.setPref(size = it.toInt()) }
+                Text("أ", fontSize = 26.sp)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val fam = when (vm.entryFont) { "samim" -> SamimFamily; "naskh" -> NaskhFamily; else -> AmiriFamily }
+                Text("خَيْرُ جَلِيسٍ فِي الزَّمَانِ كِتَابُ", fontFamily = fam, fontSize = vm.entrySize.sp, lineHeight = (vm.entrySize * vm.lineSpacing).sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, modifier = Modifier.weight(1f).padding(end = 8.dp).testTag("font_preview"))
+                OutlinedButton(onClick = { vm.setPref(size = 22, font = "amiri", spacing = 1.95f) }, modifier = Modifier.testTag("font_reset")) { Text("استعادة الافتراضي", style = MaterialTheme.typography.labelMedium) }
+            }
         }
-        Text("خط المواد", style = MaterialTheme.typography.titleMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = vm.entryFont == "samim", onClick = { vm.setPref(font = "samim") }, label = { Text("سميم") }, modifier = Modifier.testTag("font_samim"))
-            FilterChip(selected = vm.entryFont == "naskh", onClick = { vm.setPref(font = "naskh") }, label = { Text("نسخ") }, modifier = Modifier.testTag("font_naskh"))
-            FilterChip(selected = vm.entryFont == "amiri", onClick = { vm.setPref(font = "amiri") }, label = { Text("أميري") }, modifier = Modifier.testTag("font_amiri"))
+        SettingsGroup("العرض") {
+            Text("تباعد الأسطر: ${(vm.lineSpacing * 100).toInt()}%", style = MaterialTheme.typography.titleSmall)
+            SimpleSlider(vm.lineSpacing, 1.3f, 2.6f, Modifier.fillMaxWidth().testTag("spacing_slider")) { vm.setPref(spacing = (it * 20).toInt() / 20f) }
+            SwitchRow("إظهار التشكيل", vm.showTashkeel) { vm.setPref(tashkeel = it) }
         }
-        SwitchRow("إظهار اقتراحات البحث", vm.showSuggest) { vm.setPref(suggest = it) }
-        SwitchRow("إظهار التشكيل", vm.showTashkeel) { vm.setPref(tashkeel = it) }
-        HorizontalDivider()
-        LinkRow("إدارة المعاجم", Icons.Default.Settings, "link_packs") { vm.tab = Tab.PACKS }
-        LinkRow("إدارة المفضلة", Icons.Default.Favorite, "link_favorites") { vm.tab = Tab.FAVORITES }
-        LinkRow("سجل البحث", Icons.Default.DateRange, "link_history") { vm.tab = Tab.HISTORY }
-        LinkRow("حول التطبيق", Icons.Default.Info, "link_about") { vm.tab = Tab.ABOUT }
-        LinkRow("سياسة الخصوصية", Icons.Default.Lock, "link_privacy") { vm.tab = Tab.PRIVACY }
+        SettingsGroup("البحث") {
+            SwitchRow("إظهار اقتراحات البحث", vm.showSuggest) { vm.setPref(suggest = it) }
+        }
+        SettingsGroup("عام") {
+            LinkRow("إدارة المعاجم", Icons.Default.Settings, "link_packs") { vm.tab = Tab.PACKS }
+            LinkRow("إدارة المفضلة", Icons.Default.Favorite, "link_favorites") { vm.tab = Tab.FAVORITES }
+            LinkRow("سجل البحث", Icons.Default.DateRange, "link_history") { vm.tab = Tab.HISTORY }
+            LinkRow("حول التطبيق", Icons.Default.Info, "link_about") { vm.tab = Tab.ABOUT }
+            LinkRow("سياسة الخصوصية", Icons.Default.Lock, "link_privacy") { vm.tab = Tab.PRIVACY }
+        }
+    }
+}
+
+/** A titled card grouping related settings, in the Notes-app style: small title above, card below. */
+@Composable
+fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column {
+        Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.secondary, modifier = Modifier.padding(horizontal = 4.dp, vertical = 0.dp))
+        Spacer(Modifier.height(6.dp))
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)), modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+        }
+    }
+}
+
+/** Theme option row with a modern outlined icon (sun / crescent / half circle) and a check when selected. */
+@Composable
+fun ThemeRow(kind: String, label: String, selected: Boolean, onClick: () -> Unit) {
+    val tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 8.dp).testTag("theme_$kind"), verticalAlignment = Alignment.CenterVertically) {
+        ThemeIcon(kind, tint)
+        Spacer(Modifier.width(12.dp))
+        Text(label, style = MaterialTheme.typography.bodyLarge, color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+        if (selected) Icon(Icons.Default.Check, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+    }
+}
+
+@Composable
+fun ThemeIcon(kind: String, tint: Color) {
+    val bg = MaterialTheme.colorScheme.surfaceContainerLowest
+    Canvas(Modifier.size(22.dp)) {
+        val r = size.minDimension / 2f
+        val c = center
+        val sw = 1.8.dp.toPx()
+        when (kind) {
+            "light" -> {
+                drawCircle(tint, r * 0.5f, c, style = Stroke(sw))
+                for (i in 0 until 8) {
+                    val a = i * 45.0 * PI / 180.0
+                    drawLine(tint,
+                        Offset((c.x + r * 0.68f * cos(a)).toFloat(), (c.y + r * 0.68f * sin(a)).toFloat()),
+                        Offset((c.x + r * 0.95f * cos(a)).toFloat(), (c.y + r * 0.95f * sin(a)).toFloat()),
+                        strokeWidth = sw, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                }
+            }
+            "dark" -> {
+                drawCircle(tint, r * 0.82f, c)
+                drawCircle(bg, r * 0.7f, Offset(c.x + r * 0.4f, c.y - r * 0.32f))
+            }
+            else -> {
+                drawCircle(tint, r * 0.85f, c, style = Stroke(sw))
+                drawArc(tint, -90f, 180f, useCenter = true, topLeft = Offset(c.x - r * 0.62f, c.y - r * 0.62f), size = androidx.compose.ui.geometry.Size(r * 1.24f, r * 1.24f))
+            }
+        }
     }
 }
 
 @Composable
 fun SwitchRow(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) { Text(label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f)); Switch(checked = on, onCheckedChange = onChange) }
+    Row(verticalAlignment = Alignment.CenterVertically) { Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f)); Switch(checked = on, onCheckedChange = onChange) }
 }
 
 @Composable
 fun LinkRow(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, tag: String, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 8.dp).testTag(tag), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, tint = MaterialTheme.colorScheme.primary); Spacer(Modifier.width(12.dp)); Text(label, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, null)
+        Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(12.dp)); Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Icon(Icons.Default.KeyboardArrowLeft, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
