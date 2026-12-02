@@ -52,8 +52,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var recentQueries by mutableStateOf<List<String>>(emptyList()); private set
 
     var themeMode by mutableStateOf(prefs.getString("theme", "system")!!)
-    var entrySize by mutableStateOf(prefs.getInt("entry_size", 22))
-    var entryFont by mutableStateOf(prefs.getString("entry_font", if (prefs.getBoolean("naskh", false)) "naskh" else "amiri")!!)
+    var entrySize by mutableStateOf(prefs.getInt("entry_size", 17))
+    var entryFont by mutableStateOf(prefs.getString("entry_font", if (prefs.getBoolean("naskh", false)) "naskh" else "samim")!!)
     var showTashkeel by mutableStateOf(prefs.getBoolean("tashkeel", true))
     var lineSpacing by mutableStateOf(prefs.getFloat("line_spacing", 1.95f))
 

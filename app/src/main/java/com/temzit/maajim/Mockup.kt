@@ -266,16 +266,16 @@ fun SettingsTab(vm: MainViewModel) {
                 SimpleSlider(vm.entrySize.toFloat(), 14f, 40f, Modifier.weight(1f).padding(horizontal = 10.dp).testTag("font_slider")) { vm.setPref(size = it.toInt()) }
                 Text("أ", fontSize = 26.sp)
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                val fam = when (vm.entryFont) { "samim" -> SamimFamily; "naskh" -> NaskhFamily; else -> AmiriFamily }
-                val sample = "خَيْرُ جَلِيسٍ فِي الزَّمَانِ كِتَابُ".let { if (vm.showTashkeel) it else Normalizer.plain(it) }
-                Text(sample, fontFamily = fam, fontSize = vm.entrySize.sp, lineHeight = (vm.entrySize * vm.lineSpacing).sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, modifier = Modifier.weight(1f).padding(end = 8.dp).testTag("font_preview"))
-                IconButton(onClick = { vm.setPref(size = 22, font = "amiri", spacing = 1.95f) }, modifier = Modifier.testTag("font_reset")) { Icon(Icons.Default.Refresh, "استعادة الافتراضي", tint = MaterialTheme.colorScheme.primary) }
-            }
             Text("تباعد الأسطر: \u2066${(vm.lineSpacing * 100).toInt()}%\u2069", style = MaterialTheme.typography.titleSmall)
             SimpleSlider(vm.lineSpacing, 1.3f, 2.6f, Modifier.fillMaxWidth().testTag("spacing_slider")) { vm.setPref(spacing = (it * 20).toInt() / 20f) }
             SwitchRow("إظهار التشكيل", vm.showTashkeel) { vm.setPref(tashkeel = it) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val fam = when (vm.entryFont) { "samim" -> SamimFamily; "naskh" -> NaskhFamily; else -> AmiriFamily }
+                val sample = "خَيْرُ جَلِيسٍ فِي الزَّمَانِ كِتَابُ\nمَنْ رَاقَبَ النَّاسَ مَاتَ هَمًّا\nالعِلْمُ صَيْدٌ وَالكِتَابَةُ قَيْدٌ".let { if (vm.showTashkeel) it else Normalizer.plain(it) }
+                Text(sample, fontFamily = fam, fontSize = vm.entrySize.sp, lineHeight = (vm.entrySize * vm.lineSpacing).sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, modifier = Modifier.weight(1f).padding(end = 8.dp).testTag("font_preview"))
+                IconButton(onClick = { vm.setPref(size = 17, font = "samim", spacing = 1.95f) }, modifier = Modifier.testTag("font_reset")) { Icon(Icons.Default.Refresh, "استعادة الافتراضي", tint = MaterialTheme.colorScheme.primary) }
+            }
         }
         SettingsGroup("البحث") {
             SwitchRow("إظهار اقتراحات البحث", vm.showSuggest) { vm.setPref(suggest = it) }
@@ -310,7 +310,7 @@ fun ThemeRow(kind: String, label: String, selected: Boolean, onClick: () -> Unit
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 8.dp).testTag("theme_$kind"), verticalAlignment = Alignment.CenterVertically) {
         ThemeIcon(kind, tint)
         Spacer(Modifier.width(12.dp))
-        Text(label, style = MaterialTheme.typography.bodyLarge, color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
         if (selected) Icon(Icons.Default.Check, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
     }
 }
