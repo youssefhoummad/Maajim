@@ -182,8 +182,6 @@ fun PacksTab(vm: MainViewModel, onInstall: () -> Unit, header: Boolean = true) {
 
 // ---------------------------------------------------------------- Entry
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
 /** Overlapping-rectangles copy icon (Material content_copy), drawn as a vector so no stock edit icon reads as "edit". */
 private val CopyIcon: ImageVector = ImageVector.Builder(
     name = "ContentCopy", defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f
@@ -192,6 +190,8 @@ private val CopyIcon: ImageVector = ImageVector.Builder(
     fill = SolidColor(Color.Black)
 ).build()
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
     val e = vm.entry ?: return
     val clip = LocalClipboardManager.current
