@@ -176,27 +176,27 @@ fun SearchTab(vm: MainViewModel, onInstall: () -> Unit) {
             }
         }
         SuggestionsCard(vm)
-        Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest, shadowElevation = 4.dp,
+        Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.primary, shadowElevation = 4.dp,
             modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 4.dp)) {
             Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Surface(onClick = { vm.commitQuery(); vm.scheduleSearch(0); focus.clearFocus() }, shape = CircleShape, color = PetrolDark, modifier = Modifier.size(44.dp).testTag("search_go")) {
-                    Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Search, "بحث", tint = Color.White) }
+                Surface(onClick = { vm.commitQuery(); vm.scheduleSearch(0); focus.clearFocus() }, shape = CircleShape, color = Ivory, modifier = Modifier.size(44.dp).testTag("search_go")) {
+                    Box(contentAlignment = Alignment.Center) { Icon(Icons.Default.Search, "بحث", tint = MaterialTheme.colorScheme.primary) }
                 }
                 Spacer(Modifier.width(8.dp))
                 BasicTextField(
                     value = vm.query, onValueChange = vm::onQuery, singleLine = true,
-                    textStyle = TextStyle(fontFamily = NaskhFamily, fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurface),
+                    textStyle = TextStyle(fontFamily = NaskhFamily, fontSize = 20.sp, color = Ivory),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { vm.commitQuery(); vm.scheduleSearch(0); focus.clearFocus() }),
                     modifier = Modifier.weight(1f).focusRequester(focusReq).testTag("search_field"),
                     decorationBox = { inner ->
                         Box(contentAlignment = Alignment.CenterStart) {
-                            if (vm.query.isEmpty()) Text(if (vm.textMode) "ابحث في نصوص المعاجم" else "ابحث عن كلمة أو جذر", fontFamily = NaskhFamily, fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f), maxLines = 1)
+                            if (vm.query.isEmpty()) Text(if (vm.textMode) "ابحث في نصوص المعاجم" else "ابحث عن كلمة أو جذر", fontFamily = NaskhFamily, fontSize = 20.sp, color = Ivory.copy(alpha = 0.7f), maxLines = 1)
                             inner()
                         }
                     },
                 )
-                if (vm.query.isNotEmpty()) IconButton(onClick = { vm.onQuery("") }, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.Clear, "مسح", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+                if (vm.query.isNotEmpty()) IconButton(onClick = { vm.onQuery("") }, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.Clear, "مسح", tint = Ivory) }
             }
         }
     }
