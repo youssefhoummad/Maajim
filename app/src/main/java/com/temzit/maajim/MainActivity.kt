@@ -34,6 +34,7 @@ class MainActivity : ComponentActivity() {
         if (i.hasExtra("text")) vm.textMode = i.getStringExtra("text") == "1"
         i.getStringExtra("qb64")?.let { vm.onQuery(String(android.util.Base64.decode(it, android.util.Base64.DEFAULT), Charsets.UTF_8)) }
         i.getStringExtra("mqb64")?.let { vm.onMeaningQuery(String(android.util.Base64.decode(it, android.util.Base64.DEFAULT), Charsets.UTF_8)) }
+        i.getStringExtra("browse")?.let { vm.browse(it) }
     }
 
     @OptIn(ExperimentalComposeUiApi::class)

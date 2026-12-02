@@ -7,6 +7,7 @@ enum class Level(val label: String) { EXACT("تطابق تام"), ORTHO("إمل�
 data class Hit(val packId: String, val packTitle: String, val entryId: Long, val headword: String, val snippet: String, val score: Int, val sub: String = "")
 
 data class TopicGroup(val title: String, val count: Int)
+data class BrowseRow(val id: Long, val headword: String, val body: String, val key: String)
 data class Section(val entryId: Long, val title: String, val path2: String, val snippet: String)
 
 data class EntryDetail(
@@ -120,16 +121,16 @@ object SearchEngine {
     }
 
     /** Browse entries alphabetically by normalized headword. Keyset pagination on hw_norm. */
-    fun browse(store: PackStore, packId: String, from: String?, inclusive: Boolean, limit: Int = 120): List<Triple<Long, String, String>> {
+    fun browse(store: PackStore, packId: String, from: String?, inclusive: Boolean, limit: Int = 60): List<BrowseRow> {
         val db = store.db(packId) ?: return emptyList()
-        val out = ArrayList<Triple<Long, String, String>>()
+        val out = ArrayList<BrowseRow>()
         val sql = when {
-            from == null -> "SELECT id, headword, hw_norm FROM entry ORDER BY hw_norm, id LIMIT ?"
-            inclusive -> "SELECT id, headword, hw_norm FROM entry WHERE hw_norm >= ? ORDER BY hw_norm, id LIMIT ?"
-            else -> "SELECT id, headword, hw_norm FROM entry WHERE hw_norm > ? ORDER BY hw_norm, id LIMIT ?"
+            from == null -> "SELECT id, headword, body, hw_norm FROM entry ORDER BY hw_norm, id LIMIT ?"
+            inclusive -> "SELECT id, headword, body, hw_norm FROM entry WHERE hw_norm >= ? ORDER BY hw_norm, id LIMIT ?"
+            else -> "SELECT id, headword, body, hw_norm FROM entry WHERE hw_norm > ? ORDER BY hw_norm, id LIMIT ?"
         }
         val args = if (from == null) arrayOf(limit.toString()) else arrayOf(from, limit.toString())
-        db.rawQuery(sql, args).use { c -> while (c.moveToNext()) out.add(Triple(c.getLong(0), c.getString(1) ?: "", c.getString(2) ?: "")) }
+        db.rawQuery(sql, args).use { c -> while (c.moveToNext()) out.add(BrowseRow(c.getLong(0), c.getString(1) ?: "", c.getString(2) ?: "", c.getString(3) ?: "")) }
         return out
     }
 

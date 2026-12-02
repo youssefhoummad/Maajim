@@ -4,6 +4,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -390,10 +391,15 @@ fun BrowseScreen(vm: MainViewModel) {
                 Spacer(Modifier.width(48.dp))
             }
         }
-        LazyColumn(Modifier.weight(1f).testTag("browse_list"), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)) {
-            items(vm.browseItems, key = { it.first }) { (id, hw) ->
-                Text(hw, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.fillMaxWidth().clickable { vm.open(vm.browsePack!!, id) }.padding(vertical = 10.dp).testTag("browse_item"))
+        val listState = rememberLazyListState()
+        LaunchedEffect(vm.browsePack, vm.browseLetter) { listState.scrollToItem(0) }
+        LazyColumn(Modifier.weight(1f).testTag("browse_list"), state = listState, contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)) {
+            items(vm.browseItems, key = { it.id }) { row ->
+                Text(row.headword, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.fillMaxWidth().clickable { vm.open(vm.browsePack!!, row.id) }.padding(top = 12.dp).testTag("browse_item"))
+                val body = remember(row.body, vm.showTashkeel) { if (vm.showTashkeel) row.body else Normalizer.plain(row.body) }
+                Text(body, fontFamily = NaskhFamily, fontSize = vm.entrySize.sp, lineHeight = (vm.entrySize * vm.lineSpacing).sp, textAlign = TextAlign.Justify,
+                    color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 12.dp).testTag("browse_item_body"))
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
             }
             if (!vm.browseEnd && vm.browseItems.isNotEmpty()) item {
@@ -407,10 +413,11 @@ fun BrowseScreen(vm: MainViewModel) {
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp).testTag("letters")) {
                 for (l in listOf("ا", "ب", "ت", "ث", "ج", "ح", "خ", "د", "ذ", "ر", "ز", "س", "ش", "ص", "ض", "ط", "ظ", "ع", "غ", "ف", "ق", "ك", "ل", "م", "ن", "ه", "و", "ي")) {
                     val sel = vm.browseLetter == l
-                    Text(l, fontFamily = NaskhFamily, fontSize = 20.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
-                        color = if (sel) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(if (sel) MaterialTheme.colorScheme.primary else Color.Transparent)
-                            .clickable { vm.browseJump(l) }.padding(horizontal = 9.dp, vertical = 4.dp).testTag("letter_$l"))
+                    if (sel) Box(Modifier.padding(horizontal = 3.dp).size(34.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary)
+                            .clickable { vm.browseJump(l) }.testTag("letter_$l"), contentAlignment = Alignment.Center) {
+                        Text(l, fontFamily = NaskhFamily, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary)
+                    } else Text(l, fontFamily = NaskhFamily, fontSize = 20.sp, color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.clip(CircleShape).clickable { vm.browseJump(l) }.padding(horizontal = 9.dp, vertical = 4.dp).testTag("letter_$l"))
                 }
             }
         }
@@ -420,7 +427,7 @@ fun BrowseScreen(vm: MainViewModel) {
 @Composable
 fun AboutScreen(vm: MainViewModel) {
     SubScreen("حول التطبيق", Tab.MORE, vm) {
-        Text("معاجم 0.1.3", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
+        Text("معاجم 0.1.4", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
         Text("بوابتك إلى أصول الألفاظ وعوالم معانيها. يعمل دون إنترنت ودون تتبّع ولا يطلب أي إذن.", style = MaterialTheme.typography.bodyLarge)
         Text("المصادر والتراخيص", style = MaterialTheme.typography.titleMedium)
         Text("نصوص معاجم الألفاظ من مجموعة mysamai/m3ajim (الترخيص CC BY-NC 4.0). نصّا «المخصص» و«فقه اللغة» من مشروع OpenITI (الترخيص CC BY-NC-SA 4.0). الاستخدام غير تجاري مع نسبة العمل لأصحابه. كل مادة تُنسب إلى المعجم الذي جاءت منه فقط.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

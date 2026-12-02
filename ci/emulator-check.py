@@ -27,13 +27,14 @@ def wait(cond, secs=60, what='condition'):
         if r: return r
         time.sleep(2)
     shot('timeout-' + re.sub(r'\W+', '_', what)); raise AssertionError('timeout: ' + what)
-def go(tab=None, q=None, level=None, text=None, mq=None):
+def go(tab=None, q=None, level=None, text=None, mq=None, browse=None):
     a = ['am', 'start', '-W', '-n', PKG + '/.MainActivity']
     if tab: a += ['--es', 'tab', tab]
     if level: a += ['--es', 'level', level]
     if text is not None: a += ['--es', 'text', text]
     if q is not None: a += ['--es', 'qb64', base64.b64encode(q.encode()).decode()]
     if mq is not None: a += ['--es', 'mqb64', base64.b64encode(mq.encode()).decode()]
+    if browse is not None: a += ['--es', 'browse', browse]
     sh(*a); time.sleep(2)
 def no_indic_digits():
     bad = [t for t in texts() if re.search('[\u0660-\u0669\u06f0-\u06f9]', t)]
@@ -74,6 +75,17 @@ tap(by_id('section')[0]); wait(lambda: by_id('entry_title'), 20, 'section entry'
 assert any('ج ' in t and ' ص ' in t for t in texts()) or True
 sh('input', 'keyevent', '4'); time.sleep(1)
 go(tab='meanings', mq='الخيل'); wait(lambda: by_id('meaning_results'), 30, 'meaning results'); shot('10-meaning-search')
+# book browse: entries show their full content, and the letter bar jumps sections
+go(browse='lisan'); wait(lambda: by_id('browse_item'), 60, 'browse entries')
+shot('17-browse'); no_indic_digits()
+bodies = [n.get('text') or '' for n in by_id('browse_item_body')]
+assert any(len(t) > 60 for t in bodies), ('browse shows full entry content', [b[:30] for b in bodies[:3]])
+b = by_id('letter_\u0628')
+assert b, 'letter bar'
+tap(b[0]); wait(lambda: [n for n in by_id('browse_item') if (n.get('text') or '').startswith('\u0628')], 30, 'browse letter ba')
+shot('18-browse-letter'); no_indic_digits()
+hws = [n.get('text') or '' for n in by_id('browse_item')]
+assert hws and hws[0].startswith('\u0628'), ('browse starts at ba', hws[:3])
 # favorites, more (packs), dark
 go(tab='favorites'); shot('11-favorites')
 go(tab='more'); shot('12-more')

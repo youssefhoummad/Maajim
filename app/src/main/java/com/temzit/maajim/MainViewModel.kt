@@ -144,14 +144,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     var browsePack by mutableStateOf<String?>(null); private set
-    var browseItems by mutableStateOf<List<Pair<Long, String>>>(emptyList()); private set
+    var browseItems by mutableStateOf<List<BrowseRow>>(emptyList()); private set
     var browseLetter by mutableStateOf<String?>(null); private set
     var browseEnd by mutableStateOf(false); private set
     private var browseKey: String? = null
     private var browseJob: Job? = null
 
     fun browse(id: String) {
-        browsePack = id; browseLetter = null; browseKey = null; browseItems = emptyList(); browseEnd = false; tab = Tab.BROWSE
+        browsePack = id; browseLetter = "ا"; browseKey = null; browseItems = emptyList(); browseEnd = false; tab = Tab.BROWSE
         loadBrowse(null, true)
     }
 
@@ -164,10 +164,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         browseJob = viewModelScope.launch {
             val rows = withContext(Dispatchers.IO) { SearchEngine.browse(store, p, from, replace) }
             if (rows.isEmpty()) { browseEnd = true; if (replace) browseItems = emptyList(); return@launch }
-            browseKey = rows.last().third
-            browseEnd = rows.size < 120
-            val mapped = rows.map { it.first to it.second }
-            browseItems = if (replace) mapped else browseItems + mapped
+            browseKey = rows.last().key
+            browseEnd = rows.size < 60
+            browseItems = if (replace) rows else browseItems + rows
         }
     }
 
