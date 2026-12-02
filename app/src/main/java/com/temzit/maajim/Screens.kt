@@ -31,6 +31,9 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
@@ -181,6 +184,14 @@ fun PacksTab(vm: MainViewModel, onInstall: () -> Unit, header: Boolean = true) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+/** Overlapping-rectangles copy icon (Material content_copy), drawn as a vector so no stock edit icon reads as "edit". */
+private val CopyIcon: ImageVector = ImageVector.Builder(
+    name = "ContentCopy", defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f
+).addPath(
+    pathData = addPathNodes("M16,1H4c-1.1,0 -2,0.9 -2,2v14h2V3h12V1zM19,5H8c-1.1,0 -2,0.9 -2,2v14c0,1.1 0.9,2 2,2h11c1.1,0 2,-0.9 2,-2V7c0,-1.1 -0.9,-2 -2,-2zM19,21H8V7h11v14z"),
+    fill = SolidColor(Color.Black)
+).build()
+
 fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
     val e = vm.entry ?: return
     val clip = LocalClipboardManager.current
@@ -203,15 +214,15 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
                     IconButton(onClick = { val sz = listOf(18, 22, 26, 30, 34); vm.setPref(size = sz.firstOrNull { it > vm.entrySize } ?: 18) }, modifier = Modifier.testTag("aa")) { Text("Aa", color = Ivory, fontWeight = FontWeight.Bold) }
                     IconButton(onClick = { vm.setPref(tashkeel = !vm.showTashkeel) }, modifier = Modifier.testTag("tashkeel_toggle")) { Text("أَ", color = if (vm.showTashkeel) Ivory else Ivory.copy(alpha = 0.45f), fontWeight = FontWeight.Bold, fontSize = 20.sp) }
                     IconButton(onClick = vm::toggleFavorite, modifier = Modifier.testTag("fav_toggle")) { Icon(if (vm.entryFav) Icons.Default.Favorite else Icons.Default.FavoriteBorder, "مفضلة", tint = Ivory) }
-                }
-            }
-        },
-        bottomBar = {
-            Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)) {
-                Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    ActionItem(Icons.Default.Menu, "المزيد", "act_more") { vm.closeEntry(); vm.tab = Tab.MORE }
-                    ActionItem(Icons.Default.Share, "مشاركة", "act_share") { onShare(full) }
-                    ActionItem(Icons.Default.Create, "نسخ", "act_copy") { clip.setText(AnnotatedString(full)) }
+                    Box {
+                        var menu by remember { mutableStateOf(false) }
+                        IconButton(onClick = { menu = true }, modifier = Modifier.testTag("entry_more")) { Icon(Icons.Default.MoreVert, "خيارات", tint = Ivory) }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            DropdownMenuItem(text = { Text("نسخ") }, leadingIcon = { Icon(CopyIcon, null) }, onClick = { menu = false; clip.setText(AnnotatedString(full)) }, modifier = Modifier.testTag("act_copy"))
+                            DropdownMenuItem(text = { Text(if (vm.entryFav) "إزالة من المفضلة" else "مفضلة") }, leadingIcon = { Icon(if (vm.entryFav) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null) }, onClick = { menu = false; vm.toggleFavorite() }, modifier = Modifier.testTag("act_fav_menu"))
+                            DropdownMenuItem(text = { Text("مشاركة") }, leadingIcon = { Icon(Icons.Default.Share, null) }, onClick = { menu = false; onShare(full) }, modifier = Modifier.testTag("act_share"))
+                        }
+                    }
                 }
             }
         },
@@ -219,13 +230,10 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
         LazyColumn(Modifier.padding(pad).fillMaxSize().testTag("entry_body"), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(e.packTitle, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 26.sp, color = MaterialTheme.colorScheme.primary)
-                            Text(e.author, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            if (e.path.isNotEmpty()) Text(e.path, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary, modifier = Modifier.padding(top = 2.dp).testTag("entry_path"))
-                        }
-                        BookBadge(e.packTitle, vm.packIndex(e.packId), 56.dp, 76.dp)
+                    Column(Modifier.fillMaxWidth()) {
+                        Text(e.packTitle, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 26.sp, color = MaterialTheme.colorScheme.primary)
+                        Text(e.author, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        if (e.path.isNotEmpty()) Text(e.path, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary, modifier = Modifier.padding(top = 2.dp).testTag("entry_path"))
                     }
                     Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
                         Row(Modifier.padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -272,9 +280,9 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
                                         Row(Modifier.padding(12.dp)) {
                                             Box(Modifier.width(4.dp).height(36.dp).background(Gold))
                                             Spacer(Modifier.width(10.dp))
-                                            Text(highlight(p, terms, hl), fontFamily = fam, fontSize = vm.entrySize.sp, lineHeight = (vm.entrySize * vm.lineSpacing).sp, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                                            Text(highlight(p, terms, hl), fontFamily = fam, fontSize = vm.entrySize.sp, lineHeight = (vm.entrySize * vm.lineSpacing).sp, textAlign = TextAlign.Justify, color = MaterialTheme.colorScheme.onSecondaryContainer)
                                         }
-                                    } else Text(highlight(p, terms, hl), fontFamily = fam, fontSize = vm.entrySize.sp, lineHeight = (vm.entrySize * vm.lineSpacing).sp, color = MaterialTheme.colorScheme.onSurface)
+                                    } else Text(highlight(p, terms, hl), fontFamily = fam, fontSize = vm.entrySize.sp, lineHeight = (vm.entrySize * vm.lineSpacing).sp, textAlign = TextAlign.Justify, color = MaterialTheme.colorScheme.onSurface)
                                 }
                             }
                         }
