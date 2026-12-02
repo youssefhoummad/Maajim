@@ -70,8 +70,11 @@ assert not by_id('entry_title'), 'big root pill removed'
 if by_id('compare_tab'):
     tap(by_id('compare_tab')[0]); shot('06-compare'); tap(by_id('compare_tab')[0])
 assert not by_id('fav_toggle'), 'favorite icon removed from top bar'
-tap(by_id('entry_more')[0]); wait(lambda: by_id('act_fav_menu'), 15, 'favorite menu item')
-tap(by_id('act_fav_menu')[0]); time.sleep(1)
+m = by_id('entry_more')[0]
+tap(m); time.sleep(2); shot('05b-entry-menu')
+# Compose DropdownMenu popup is invisible to uiautomator dump; tap مفضلة (2nd item) by offset from the ⋮ button
+mx, my = center(m)
+sh('input', 'tap', str(mx + 65), str(my + 205)); time.sleep(1)
 sh('input', 'keyevent', '4'); time.sleep(1)
 # thematic browsing
 go(tab='meanings'); wait(lambda: by_id('topic'), 30, 'topics'); shot('07-meanings-topics'); no_indic_digits()
