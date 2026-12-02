@@ -46,6 +46,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var entry by mutableStateOf<EntryDetail?>(null); private set
     var entryFav by mutableStateOf(false); private set
     var compareHits by mutableStateOf<List<Hit>>(emptyList()); private set
+    var entryPrev by mutableStateOf<Pair<Long, String>?>(null); private set
+    var entryNext by mutableStateOf<Pair<Long, String>?>(null); private set
 
     var favorites by mutableStateOf<List<Saved>>(emptyList()); private set
     var history by mutableStateOf<List<Saved>>(emptyList()); private set
@@ -70,7 +72,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val e = entry ?: return
         viewModelScope.launch {
             val nid = withContext(Dispatchers.IO) { SearchEngine.neighbor(store, e.packId, e.entryId, delta) }
-            if (nid != null) open(e.packId, nid) else message = if (delta > 0) "هذه آخر مادة" else "هذه أول مادة"
+            if (nid != null) open(e.packId, nid.first) else message = if (delta > 0) "هذه آخر مادة" else "هذه أول مادة"
         }
     }
 
@@ -180,7 +182,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 userDb.addHistory(Saved(packId, id, d.headword, d.packTitle, System.currentTimeMillis()))
                 val fav = userDb.isFavorite(packId, id)
                 val cmp = SearchEngine.compare(store, packs, d.rootNorm).filter { !(it.packId == packId && it.entryId == id) }
-                withContext(Dispatchers.Main) { entryFav = fav; compareHits = cmp }
+                val prv = SearchEngine.neighbor(store, packId, id, -1)
+                val nxt = SearchEngine.neighbor(store, packId, id, 1)
+                withContext(Dispatchers.Main) { entryFav = fav; compareHits = cmp; entryPrev = prv; entryNext = nxt }
                 refreshUser()
             }
         }

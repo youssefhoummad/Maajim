@@ -211,6 +211,7 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
                 Row(Modifier.padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = vm::closeEntry, modifier = Modifier.testTag("entry_back")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع", tint = Ivory) }
                     Text(e.packTitle, style = MaterialTheme.typography.titleLarge, color = Ivory, textAlign = TextAlign.Center, modifier = Modifier.weight(1f), maxLines = 1)
+                    if (vm.compareHits.isNotEmpty()) TextButton(onClick = { showCompare = !showCompare }, modifier = Modifier.testTag("compare_tab")) { Text("مقارنة", color = if (showCompare) Gold else Ivory, fontWeight = FontWeight.Bold) }
                     IconButton(onClick = { val sz = listOf(18, 22, 26, 30, 34); vm.setPref(size = sz.firstOrNull { it > vm.entrySize } ?: 18) }, modifier = Modifier.testTag("aa")) { Text("Aa", color = Ivory, fontWeight = FontWeight.Bold) }
                     IconButton(onClick = { vm.setPref(tashkeel = !vm.showTashkeel) }, modifier = Modifier.testTag("tashkeel_toggle")) { Text("أَ", color = if (vm.showTashkeel) Ivory else Ivory.copy(alpha = 0.45f), fontWeight = FontWeight.Bold, fontSize = 20.sp) }
                     IconButton(onClick = vm::toggleFavorite, modifier = Modifier.testTag("fav_toggle")) { Icon(if (vm.entryFav) Icons.Default.Favorite else Icons.Default.FavoriteBorder, "مفضلة", tint = Ivory) }
@@ -235,19 +236,10 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
                         Text(e.author, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (e.path.isNotEmpty()) Text(e.path, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary, modifier = Modifier.padding(top = 2.dp).testTag("entry_path"))
                     }
-                    Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
-                        Row(Modifier.padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = { vm.step(-1) }, modifier = Modifier.testTag("act_prev")) { Icon(Icons.Default.KeyboardArrowRight, "السابقة", tint = MaterialTheme.colorScheme.onSecondaryContainer) }
-                            Text(e.headword, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 30.sp, color = MaterialTheme.colorScheme.onSecondaryContainer, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).testTag("entry_title"))
-                            IconButton(onClick = { vm.step(1) }, modifier = Modifier.testTag("act_next")) { Icon(Icons.Default.KeyboardArrowLeft, "التالية", tint = MaterialTheme.colorScheme.onSecondaryContainer) }
-                        }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        NeighborButton(vm.entryPrev, prev = true, modifier = Modifier.weight(1f)) { vm.open(e.packId, it) }
+                        NeighborButton(vm.entryNext, prev = false, modifier = Modifier.weight(1f)) { vm.open(e.packId, it) }
                     }
-                }
-            }
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = !showCompare, onClick = { showCompare = false }, label = { Text("المعنى وشرحه") }, shape = RoundedCornerShape(20.dp), modifier = Modifier.testTag("tab_meaning"))
-                    if (vm.compareHits.isNotEmpty()) FilterChip(selected = showCompare, onClick = { showCompare = true }, label = { Text("المادة اللغوية (${vm.compareHits.size})") }, shape = RoundedCornerShape(20.dp), modifier = Modifier.testTag("compare_tab"))
                 }
             }
             if (showCompare) {
@@ -273,16 +265,17 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)), modifier = Modifier.fillMaxWidth()) {
                         Column {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                for (p in paragraphs) {
+                                for ((pi, p) in paragraphs.withIndex()) {
                                     val plain = Normalizer.plain(p)
                                     val isQuote = listOf("قال الشاعر", "وقال الشاعر", "قال الراجز", "وقال الراجز", "وأنشد", "وأنشدني").any { plain.startsWith(Normalizer.plain(it)) }
+                                    val annotated = highlight(p, terms, hl).let { if (pi == 0) leadHeadword(p, e.headword, it, MaterialTheme.colorScheme.primary) else it }
                                     if (isQuote) Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth().testTag("quote")) {
                                         Row(Modifier.padding(12.dp)) {
                                             Box(Modifier.width(4.dp).height(36.dp).background(Gold))
                                             Spacer(Modifier.width(10.dp))
-                                            Text(highlight(p, terms, hl), fontFamily = fam, fontSize = vm.entrySize.sp, lineHeight = (vm.entrySize * vm.lineSpacing).sp, textAlign = TextAlign.Justify, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                                            Text(annotated, fontFamily = fam, fontSize = vm.entrySize.sp, lineHeight = (vm.entrySize * vm.lineSpacing).sp, textAlign = TextAlign.Justify, color = MaterialTheme.colorScheme.onSecondaryContainer)
                                         }
-                                    } else Text(highlight(p, terms, hl), fontFamily = fam, fontSize = vm.entrySize.sp, lineHeight = (vm.entrySize * vm.lineSpacing).sp, textAlign = TextAlign.Justify, color = MaterialTheme.colorScheme.onSurface)
+                                    } else Text(annotated, fontFamily = fam, fontSize = vm.entrySize.sp, lineHeight = (vm.entrySize * vm.lineSpacing).sp, textAlign = TextAlign.Justify, color = MaterialTheme.colorScheme.onSurface)
                                 }
                             }
                         }
@@ -314,6 +307,31 @@ private fun NavTab(label: String, icon: androidx.compose.ui.graphics.vector.Imag
 }
 
 fun cite(e: EntryDetail) = "${e.packTitle}، ${e.author}، " + (if (e.path.isNotEmpty()) "«${e.headword}»" else "مادة «${e.headword}»") + (if (e.page > 0) "، ج ${e.vol} ص ${e.page}" else "")
+
+/** Small edge button that opens the previous/next entry, labelled with its headword. */
+@Composable
+private fun NeighborButton(n: Pair<Long, String>?, prev: Boolean, modifier: Modifier, onOpen: (Long) -> Unit) {
+    if (n == null) { Spacer(modifier); return }
+    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.secondaryContainer,
+        modifier = modifier.clip(RoundedCornerShape(14.dp)).clickable { onOpen(n.first) }.testTag(if (prev) "act_prev" else "act_next")) {
+        Row(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (prev) Icon(Icons.Default.KeyboardArrowRight, "السابقة", tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(20.dp))
+            Text(n.second, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = MaterialTheme.colorScheme.onSecondaryContainer,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = if (prev) TextAlign.Right else TextAlign.Left, modifier = Modifier.weight(1f))
+            if (!prev) Icon(Icons.Default.KeyboardArrowLeft, "التالية", tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(20.dp))
+        }
+    }
+}
+
+/** Bold accent on the headword where it opens the entry body. */
+fun leadHeadword(p: String, headword: String, base: AnnotatedString, color: Color): AnnotatedString {
+    val nh = Normalizer.norm(headword)
+    if (nh.isEmpty()) return base
+    val (n, map) = Normalizer.normWithMap(p)
+    if (!n.startsWith(nh)) return base
+    val end = map[nh.length - 1] + 1
+    return buildAnnotatedString { append(base); addStyle(SpanStyle(fontWeight = FontWeight.Bold, color = color), 0, end) }
+}
 
 fun highlight(text: String, terms: List<String>, color: Color): AnnotatedString {
     if (terms.isEmpty()) return AnnotatedString(text)

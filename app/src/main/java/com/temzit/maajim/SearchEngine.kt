@@ -143,11 +143,11 @@ object SearchEngine {
         }
     }
 
-    /** Next (delta > 0) or previous entry in the same pack, in pack order. */
-    fun neighbor(store: PackStore, packId: String, id: Long, delta: Int): Long? {
+    /** Next (delta > 0) or previous entry in the same pack, in pack order: its id and headword. */
+    fun neighbor(store: PackStore, packId: String, id: Long, delta: Int): Pair<Long, String>? {
         val db = store.db(packId) ?: return null
-        val sql = if (delta > 0) "SELECT id FROM entry WHERE id > ? ORDER BY id LIMIT 1" else "SELECT id FROM entry WHERE id < ? ORDER BY id DESC LIMIT 1"
-        return db.rawQuery(sql, arrayOf(id.toString())).use { c -> if (c.moveToFirst()) c.getLong(0) else null }
+        val sql = if (delta > 0) "SELECT id, headword FROM entry WHERE id > ? ORDER BY id LIMIT 1" else "SELECT id, headword FROM entry WHERE id < ? ORDER BY id DESC LIMIT 1"
+        return db.rawQuery(sql, arrayOf(id.toString())).use { c -> if (c.moveToFirst()) c.getLong(0) to (c.getString(1) ?: "") else null }
     }
 
     /** Entries from every installed pack that share the root of this entry. */

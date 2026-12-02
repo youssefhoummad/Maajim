@@ -64,14 +64,16 @@ go(q='الغذاء السيء', text='1', level='ortho'); wait(lambda: by_id('hi
 shot('04-search-text')
 # open the first entry
 go(q='كتب', level='ortho', text='0'); wait(lambda: by_id('hit'), 30, 'hits')
-tap(by_id('hit')[0]); wait(lambda: by_id('entry_title'), 20, 'entry'); shot('05-entry')
+tap(by_id('hit')[0]); wait(lambda: by_id('entry_body'), 20, 'entry'); shot('05-entry')
+assert by_id('act_prev') and by_id('act_next'), 'prev/next root buttons'
+assert not by_id('entry_title'), 'big root pill removed'
 if by_id('compare_tab'):
-    tap(by_id('compare_tab')[0]); shot('06-compare')
+    tap(by_id('compare_tab')[0]); shot('06-compare'); tap(by_id('compare_tab')[0])
 tap(by_id('fav_toggle')[0]); sh('input', 'keyevent', '4'); time.sleep(1)
 # thematic browsing
 go(tab='meanings'); wait(lambda: by_id('topic'), 30, 'topics'); shot('07-meanings-topics'); no_indic_digits()
 tap(by_id('topic')[1]); wait(lambda: by_id('section'), 20, 'sections'); shot('08-meanings-sections')
-tap(by_id('section')[0]); wait(lambda: by_id('entry_title'), 20, 'section entry'); shot('09-section-entry')
+tap(by_id('section')[0]); wait(lambda: by_id('entry_body'), 20, 'section entry'); shot('09-section-entry')
 assert any('ج ' in t and ' ص ' in t for t in texts()) or True
 sh('input', 'keyevent', '4'); time.sleep(1)
 go(tab='meanings', mq='الخيل'); wait(lambda: by_id('meaning_results'), 30, 'meaning results'); shot('10-meaning-search')
