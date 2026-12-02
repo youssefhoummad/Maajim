@@ -71,7 +71,7 @@ fun HomeScreen(vm: MainViewModel, onInstall: () -> Unit) {
             when (vm.tab) {
                 Tab.HOME -> HomeTab(vm)
                 Tab.SEARCH -> SearchTab(vm, onInstall)
-                Tab.FAVORITES -> SavedList("المفضلة", "لا توجد مواد في المفضلة بعد. اضغط رمز القلب داخل أي مادة لحفظها.", vm.favorites, vm, null)
+                Tab.FAVORITES -> SavedList("المفضلة", "لا توجد مواد في المفضلة بعد. احفظ أي مادة من قائمة الخيارات ⋮ داخل صفحتها.", vm.favorites, vm, null)
                 Tab.HISTORY -> HistoryScreen(vm)
                 Tab.MEANINGS -> MeaningsTab(vm, onInstall)
                 Tab.MORE -> SettingsTab(vm)
