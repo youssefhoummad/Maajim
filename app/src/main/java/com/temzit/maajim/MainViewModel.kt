@@ -181,7 +181,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             withContext(Dispatchers.IO) {
                 userDb.addHistory(Saved(packId, id, d.headword, d.packTitle, System.currentTimeMillis()))
                 val fav = userDb.isFavorite(packId, id)
-                val cmp = SearchEngine.compare(store, packs, d.rootNorm).filter { !(it.packId == packId && it.entryId == id) }
+                val cmp = SearchEngine.compare(store, packs, d.rootNorm, d.headword).filter { !(it.packId == packId && it.entryId == id) }
                 val prv = SearchEngine.neighbor(store, packId, id, -1)
                 val nxt = SearchEngine.neighbor(store, packId, id, 1)
                 withContext(Dispatchers.Main) { entryFav = fav; compareHits = cmp; entryPrev = prv; entryNext = nxt }

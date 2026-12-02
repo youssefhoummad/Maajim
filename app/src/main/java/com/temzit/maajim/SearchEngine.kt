@@ -150,15 +150,18 @@ object SearchEngine {
         return db.rawQuery(sql, arrayOf(id.toString())).use { c -> if (c.moveToFirst()) c.getLong(0) to (c.getString(1) ?: "") else null }
     }
 
-    /** Entries from every installed pack that share the root of this entry. */
-    fun compare(store: PackStore, packs: List<PackInfo>, root: String): List<Hit> {
+    /** Entries that share the root of this entry - at most one per pack, preferring the entry whose headword matches the opened one, else the shortest headword. */
+    fun compare(store: PackStore, packs: List<PackInfo>, root: String, headword: String = ""): List<Hit> {
         if (root.isEmpty()) return emptyList()
+        val hw = Normalizer.norm(headword)
         val out = ArrayList<Hit>()
         for (p in packs) {
             val db = store.db(p.id) ?: continue
+            val cands = ArrayList<Hit>()
             query(db, "SELECT $COLS FROM entry e WHERE e.root_norm = ? LIMIT 5", arrayOf(root)) {
-                out.add(Hit(p.id, p.title, it.getLong(0), it.getString(1), snippet(it.getString(2), 0), 100))
+                cands.add(Hit(p.id, p.title, it.getLong(0), it.getString(1), snippet(it.getString(2), 0), 100))
             }
+            cands.minByOrNull { if (hw.isNotEmpty() && Normalizer.norm(it.headword) == hw) 0 else Normalizer.norm(it.headword).length + 1 }?.let { out.add(it) }
         }
         return out
     }

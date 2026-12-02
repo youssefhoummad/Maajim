@@ -69,7 +69,9 @@ assert by_id('act_prev') and by_id('act_next'), 'prev/next root buttons'
 assert not by_id('entry_title'), 'big root pill removed'
 if by_id('compare_tab'):
     tap(by_id('compare_tab')[0]); shot('06-compare'); tap(by_id('compare_tab')[0])
-tap(by_id('fav_toggle')[0]); sh('input', 'keyevent', '4'); time.sleep(1)
+assert not by_id('fav_toggle'), 'favorite icon removed from top bar'
+tap(by_id('entry_more')[0]); time.sleep(1); tap(by_id('act_fav_menu')[0]); time.sleep(1)
+sh('input', 'keyevent', '4'); time.sleep(1)
 # thematic browsing
 go(tab='meanings'); wait(lambda: by_id('topic'), 30, 'topics'); shot('07-meanings-topics'); no_indic_digits()
 tap(by_id('topic')[1]); wait(lambda: by_id('section'), 20, 'sections'); shot('08-meanings-sections')

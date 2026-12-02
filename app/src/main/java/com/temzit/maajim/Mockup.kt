@@ -209,8 +209,10 @@ fun SectionLabel(text: String) {
 }
 
 @Composable
-fun HitCard(h: Hit, vm: MainViewModel) {
+fun HitCard(h: Hit, vm: MainViewModel, showBadge: Boolean = true, respectTashkeel: Boolean = false) {
     val p = vm.pack(h.packId)
+    val hw = if (respectTashkeel && !vm.showTashkeel) Normalizer.plain(h.headword) else h.headword
+    val snip = if (respectTashkeel && !vm.showTashkeel) Normalizer.plain(h.snippet) else h.snippet
     Card(
         onClick = { vm.open(h.packId, h.entryId) }, shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
@@ -218,14 +220,16 @@ fun HitCard(h: Hit, vm: MainViewModel) {
     ) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f)) {
-                Text(h.headword, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 24.sp, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(hw, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 24.sp, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(h.packTitle + (p?.author?.substringBefore(" (")?.let { " · $it" } ?: ""), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (h.sub.isNotEmpty()) Text(h.sub, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(6.dp))
-                Text(h.snippet, fontFamily = NaskhFamily, fontSize = 17.sp, lineHeight = 28.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
+                Text(snip, fontFamily = NaskhFamily, fontSize = 17.sp, lineHeight = 28.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
             }
-            Spacer(Modifier.width(12.dp))
-            BookBadge(h.packTitle, vm.packIndex(h.packId))
+            if (showBadge) {
+                Spacer(Modifier.width(12.dp))
+                BookBadge(h.packTitle, vm.packIndex(h.packId))
+            }
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

@@ -214,7 +214,6 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
                     if (vm.compareHits.isNotEmpty()) TextButton(onClick = { showCompare = !showCompare }, modifier = Modifier.testTag("compare_tab")) { Text("مقارنة", color = if (showCompare) Gold else Ivory, fontWeight = FontWeight.Bold) }
                     IconButton(onClick = { val sz = listOf(18, 22, 26, 30, 34); vm.setPref(size = sz.firstOrNull { it > vm.entrySize } ?: 18) }, modifier = Modifier.testTag("aa")) { Text("Aa", color = Ivory, fontWeight = FontWeight.Bold) }
                     IconButton(onClick = { vm.setPref(tashkeel = !vm.showTashkeel) }, modifier = Modifier.testTag("tashkeel_toggle")) { Text("أَ", color = if (vm.showTashkeel) Ivory else Ivory.copy(alpha = 0.45f), fontWeight = FontWeight.Bold, fontSize = 20.sp) }
-                    IconButton(onClick = vm::toggleFavorite, modifier = Modifier.testTag("fav_toggle")) { Icon(if (vm.entryFav) Icons.Default.Favorite else Icons.Default.FavoriteBorder, "مفضلة", tint = Ivory) }
                     Box {
                         var menu by remember { mutableStateOf(false) }
                         IconButton(onClick = { menu = true }, modifier = Modifier.testTag("entry_more")) { Icon(Icons.Default.MoreVert, "خيارات", tint = Ivory) }
@@ -253,7 +252,7 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
                                 Text(h.packTitle, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = MaterialTheme.colorScheme.primary)
                                 Text(vm.pack(h.packId)?.author?.substringBefore(" (") ?: "", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
                                 Spacer(Modifier.height(6.dp))
-                                Text(h.snippet, fontFamily = NaskhFamily, fontSize = 16.sp, lineHeight = 26.sp, maxLines = 6, overflow = TextOverflow.Ellipsis)
+                                Text(if (vm.showTashkeel) h.snippet else Normalizer.plain(h.snippet), fontFamily = NaskhFamily, fontSize = 16.sp, lineHeight = 26.sp, maxLines = 6, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
@@ -283,7 +282,7 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
                 }
                 if (vm.compareHits.isNotEmpty()) {
                     item { Text("من المعاجم الأخرى", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.testTag("others_title")) }
-                    items(vm.compareHits.take(3)) { h -> HitCard(h, vm) }
+                    items(vm.compareHits.take(3)) { h -> HitCard(h, vm, showBadge = false, respectTashkeel = true) }
                 }
                 item {
                     Text("المصدر: ${cite(e)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -312,13 +311,14 @@ fun cite(e: EntryDetail) = "${e.packTitle}، ${e.author}، " + (if (e.path.isNot
 @Composable
 private fun NeighborButton(n: Pair<Long, String>?, prev: Boolean, modifier: Modifier, onOpen: (Long) -> Unit) {
     if (n == null) { Spacer(modifier); return }
-    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.secondaryContainer,
+    Surface(shape = RoundedCornerShape(14.dp), color = androidx.compose.ui.graphics.Color.Transparent,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
         modifier = modifier.clip(RoundedCornerShape(14.dp)).clickable { onOpen(n.first) }.testTag(if (prev) "act_prev" else "act_next")) {
         Row(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (prev) Icon(Icons.Default.KeyboardArrowRight, "السابقة", tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(20.dp))
-            Text(n.second, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 18.sp, color = MaterialTheme.colorScheme.onSecondaryContainer,
+            if (prev) Icon(Icons.Default.KeyboardArrowRight, "السابقة", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+            Text(n.second, fontFamily = NaskhFamily, fontWeight = FontWeight.Normal, fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = if (prev) TextAlign.Right else TextAlign.Left, modifier = Modifier.weight(1f))
-            if (!prev) Icon(Icons.Default.KeyboardArrowLeft, "التالية", tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(20.dp))
+            if (!prev) Icon(Icons.Default.KeyboardArrowLeft, "التالية", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
         }
     }
 }
