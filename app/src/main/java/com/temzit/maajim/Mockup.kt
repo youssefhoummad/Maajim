@@ -273,7 +273,7 @@ fun SettingsTab(vm: MainViewModel) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, modifier = Modifier.weight(1f).padding(end = 8.dp).testTag("font_preview"))
                 IconButton(onClick = { vm.setPref(size = 22, font = "amiri", spacing = 1.95f) }, modifier = Modifier.testTag("font_reset")) { Icon(Icons.Default.Refresh, "استعادة الافتراضي", tint = MaterialTheme.colorScheme.primary) }
             }
-            Text("تباعد الأسطر: ${(vm.lineSpacing * 100).toInt()}%", style = MaterialTheme.typography.titleSmall)
+            Text("تباعد الأسطر: \u2066${(vm.lineSpacing * 100).toInt()}%\u2069", style = MaterialTheme.typography.titleSmall)
             SimpleSlider(vm.lineSpacing, 1.3f, 2.6f, Modifier.fillMaxWidth().testTag("spacing_slider")) { vm.setPref(spacing = (it * 20).toInt() / 20f) }
             SwitchRow("إظهار التشكيل", vm.showTashkeel) { vm.setPref(tashkeel = it) }
         }
