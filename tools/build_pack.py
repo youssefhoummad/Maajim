@@ -199,6 +199,67 @@ def build_ayn():
         db.execute('INSERT INTO body_fts(docid, body_norm) VALUES(?,?)', (i, norm(x['body'])))
     finish(db, 'ayn', AYN, len(entries), 0, path, OI_LICENSE, AYN['cite'])
 
+# ---- thematic keyword index: chapter (باب) -> its key terms
+# A term is a key term of a chapter when it is distinctive there (TF-IDF across
+# chapters) or simply central to it (high share of the chapter's vocabulary);
+# the chapter's own title words and its section titles always count.
+import math, collections
+KW_STOP = set(norm(x) for x in ('''باب كتاب هذا هذه ذلك الذي التي قال وقال فقال قوله وقوله يقال ويقال قيل وقيل يقول ويقول
+انشد وانشد معناه ومعناه اسم اسماء نعوت ذكر وذكر عامه عبيد حاتم زيد سكيت سيبويه دريد اصمعي قطرب صاحب كذلك وكذلك الجمع جمع
+انه وانه هو وهو هي وهي ما وما من ومن علي وعلي الي والي في وفي عن وعن ان وان لا ولا لم ولن لن ثم او واو به وبها له ولها
+فيه وفيها منه ومنها عليه وعليها اليها واليها اليه واليه ابو ابن بنت كان وكان كانت يكون تكون كل وكل بعض وبعض غير وبغير بين وبين
+عند وعند قبل وقبل بعد وبعد فوق تحت مثل ومثل نحو ونحو حتي وحتي اذا واذا اذ واذ لقد قد وقد سوف الا والا لكن ولكن بل وبل لدي ولدي
+مع ومع اي واي ايها مما ومما عما وعما فيما وفيما ممن وممن لمن ولمن بما وبما بمن وبمن كما وكما لما ولما وذا يعني ويعني منها واحد
+نوع ونوع ضرب اضرب اضداد كثير وكثير قليل وقليل اول واول اخر واخر جعل وجعل كلثم شيء وشيء شئ نفس ونفس دون ودون مثلما لغه ولغه''').split())
+
+def kw_terms(text):
+    out = []
+    for w in re.findall('[\u0621-\u064a]{3,}', norm(text)):
+        w = strip_al(w)
+        if w.startswith('و') and len(w) >= 4: w = w[1:]
+        if len(w) >= 3 and w not in KW_STOP: out.append(w)
+    return out
+
+def build_keywords(db):
+    """Fill the keyword table for a thematic pack: chapter entry -> key terms."""
+    rows = db.execute('SELECT id, headword, path1, path2, body FROM entry').fetchall()
+    members = collections.defaultdict(list); chap_id = {}
+    for i, hw, p1, p2, body in rows:
+        key = p2 if p2 else p1
+        members[key].append((i, hw or '', body or ''))
+        if (hw or '') == key: chap_id[key] = i
+    for key, items in members.items():
+        if key not in chap_id: chap_id[key] = items[0][0]
+    n = len(members)
+    chap_tf = {}; df = collections.Counter()
+    for key, items in members.items():
+        c = collections.Counter()
+        for i, hw, body in items: c.update(kw_terms(hw + ' ' + body))
+        chap_tf[key] = c
+        for t in c: df[t] += 1
+    db.execute('CREATE TABLE keyword(term_norm TEXT NOT NULL, entry_id INTEGER NOT NULL, score REAL)')
+    total = 0
+    for key, items in members.items():
+        c = chap_tf[key]
+        if not c: continue
+        mx = c.most_common(1)[0][1]
+        best_idf = math.log(1 + n)
+        keep = {}
+        for t, tf in c.items():
+            tfidf = (1 + math.log(tf)) * math.log(1 + n / df[t])
+            if tfidf >= 0.22 * ((1 + math.log(mx)) * best_idf) or tf >= 0.3 * mx:
+                keep[t] = tfidf
+        # chapter title and section titles are key terms by definition
+        title_words = set(kw_terms(key))
+        for i, hw, body in items: title_words.update(kw_terms(hw))
+        for t in title_words:
+            if t in c: keep[t] = max(keep.get(t, 0), (1 + math.log(c[t])) * best_idf)
+        top = sorted(keep.items(), key=lambda x: -x[1])[:80]
+        for t, s in top:
+            db.execute('INSERT INTO keyword VALUES(?,?,?)', (t, chap_id[key], round(s, 3))); total += 1
+    db.execute('CREATE INDEX idx_kw ON keyword(term_norm)')
+    return total
+
 def build_thematic(pid):
     p = THEMATIC[pid]; secs = thematic.parse(os.path.join(OI, p['file']), p['mode'])
     path = f'/tmp/{pid}.db'
@@ -213,6 +274,8 @@ def build_thematic(pid):
         hw = x['headword']
         db.execute('INSERT INTO entry VALUES(?,?,?,?,NULL,NULL,?,?,?,?,?)', (i, hw, plain(hw), norm(hw), x['body'], x['path1'], x['path2'], x['vol'], x['page']))
         db.execute('INSERT INTO body_fts(docid, body_norm) VALUES(?,?)', (i, norm(hw + ' ' + x['body'])))
+    nkw = build_keywords(db)
+    print(pid, nkw, 'keywords')
     finish(db, pid, p, len(secs), 0, path, OI_LICENSE, p['cite'], 'thematic')
 
 if __name__ == '__main__' and os.environ.get('M3_THEMATIC', '1') == '1':

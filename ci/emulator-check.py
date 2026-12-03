@@ -81,6 +81,14 @@ tap(by_id('section')[0]); wait(lambda: by_id('entry_body'), 20, 'section entry')
 assert any('ج ' in t and ' ص ' in t for t in texts()) or True
 sh('input', 'keyevent', '4'); time.sleep(1)
 go(tab='meanings', mq='الخيل'); wait(lambda: by_id('meaning_results'), 30, 'meaning results'); shot('10-meaning-search')
+# meaning search must match chapter key terms, not every text occurrence (his ماء test)
+go(tab='meanings', mq='ماء'); time.sleep(4); wait(lambda: by_id('hit'), 30, 'meaning hits ماء'); time.sleep(1)
+shot('10b-meaning-keywords')
+t10 = ' '.join(texts())
+assert 'الماء' in t10 or 'حياض' in t10, 'ماء finds the water chapters'
+assert 'الولادة' not in t10 and 'أسماء ما يخرج' not in t10, 'no substring flood for ماء'
+go(tab='meanings', mq='نخل'); time.sleep(4); wait(lambda: by_id('hit'), 30, 'meaning hits نخل'); time.sleep(1)
+assert 'النخل' in ' '.join(texts()), 'نخل finds the palm chapters'
 # book browse: entries show their full content, and the letter bar jumps sections
 go(browse='lisan'); wait(lambda: by_id('browse_item'), 60, 'browse entries')
 shot('17-browse'); no_indic_digits()

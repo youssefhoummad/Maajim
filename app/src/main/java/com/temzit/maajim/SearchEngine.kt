@@ -180,18 +180,31 @@ object SearchEngine {
     }
 
     /** Meaning search across thematic packs: section titles first, then text. */
+    /** Thematic search: match each chapter's key terms (keyword table) and whole-word section titles.
+     *  Full-text over the bodies runs only as a fallback when key terms find nothing. */
     fun meaning(store: PackStore, packs: List<PackInfo>, q: String): List<Hit> {
         val qn = Normalizer.norm(q).trim()
         if (qn.isEmpty()) return emptyList()
-        val titleHits = ArrayList<Hit>()
+        val words = qn.split(Regex("\\s+")).map { Normalizer.stripAl(it) }.map { if (it.startsWith("و") && it.length >= 4) it.substring(1) else it }
+            .filter { it.length >= 3 }.distinct()
+        val titleHits = ArrayList<Hit>(); val seen = HashSet<String>()
         for (p in packs) {
             val db = store.db(p.id) ?: continue
-            query(db, "SELECT $COLS FROM entry e WHERE e.hw_norm LIKE '%' || ? || '%' LIMIT 30", arrayOf(qn)) {
-                titleHits.add(Hit(p.id, p.title, it.getLong(0), it.getString(1), snippet(it.getString(2), 0), 80))
+            val cond = words.joinToString(" OR ") { "(' ' || e.hw_norm || ' ') LIKE '% ' || ? || ' %' OR (' ' || e.hw_norm || ' ') LIKE '% ال' || ? || ' %'" }
+            if (cond.isNotEmpty()) query(db, "SELECT $COLS FROM entry e WHERE $cond LIMIT 30", words.flatMap { listOf(it, it) }.toTypedArray()) {
+                val h = Hit(p.id, p.title, it.getLong(0), it.getString(1), snippet(it.getString(2), 0), 100)
+                if (seen.add(h.packId + ":" + h.entryId)) titleHits.add(h)
             }
+            if (words.isNotEmpty()) try {
+                val marks = words.joinToString(",") { "?" }
+                query(db, "SELECT DISTINCT $COLS FROM keyword k JOIN entry e ON e.id = k.entry_id WHERE k.term_norm IN ($marks) LIMIT 30", words.toTypedArray()) {
+                    val h = Hit(p.id, p.title, it.getLong(0), it.getString(1), snippet(it.getString(2), 0), 70)
+                    if (seen.add(h.packId + ":" + h.entryId)) titleHits.add(h)
+                }
+            } catch (_: Exception) { }
         }
-        val text = search(store, packs, q, Level.ORTHO, true)
-        val seen = titleHits.map { it.packId + ":" + it.entryId }.toSet()
+        // fallback: full-text only when no key term matched
+        val text = if (titleHits.isEmpty()) search(store, packs, q, Level.ORTHO, true) else emptyList()
         val merged = (titleHits + text.filter { (it.packId + ":" + it.entryId) !in seen })
         return merged.map { h ->
             val db = store.db(h.packId)
