@@ -38,7 +38,15 @@ def dump_diag(name):
         log = adb('logcat', '-d', '-t', '600')
         open(f'screenshots/{name}.logcat.txt', 'w').write(log)
     except Exception as e: print('logcat dump failed', e)
+def hide_ime():
+    # the IME survives activity switches; BACK hides it (BACK with no IME up would navigate, so check first)
+    for _ in range(4):
+        out = sh('dumpsys', 'input_method')
+        if 'mInputShown=true' not in out and 'mIsInputViewShown=true' not in out:
+            return
+        sh('input', 'keyevent', '4'); time.sleep(1.2)
 def go(tab=None, q=None, level=None, text=None, mq=None, browse=None):
+    hide_ime()
     a = ['am', 'start', '-W', '-n', PKG + '/.MainActivity']
     if tab: a += ['--es', 'tab', tab]
     if level: a += ['--es', 'level', level]
@@ -72,8 +80,7 @@ tap(by_id('home_search')[0]); time.sleep(3)
 f = by_id('search_field')
 assert f and f[0].get('focused') == 'true', 'home search box focuses the search field (keyboard opens)'
 shot('01d-home-search-keyboard')
-# the IME survives an activity switch: hide it or the next search renders in a squished viewport
-sh('input', 'keyevent', '111'); time.sleep(1.5)
+hide_ime()
 # word search, orthographic level
 go(tab='search', q='كتب', level='ortho'); wait(lambda: by_id('result_count'), 30, 'results كتب'); time.sleep(2)
 shot('02-search-ortho'); no_indic_digits()
