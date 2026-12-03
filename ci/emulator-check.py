@@ -72,6 +72,8 @@ tap(by_id('home_search')[0]); time.sleep(3)
 f = by_id('search_field')
 assert f and f[0].get('focused') == 'true', 'home search box focuses the search field (keyboard opens)'
 shot('01d-home-search-keyboard')
+# the IME survives an activity switch: hide it or the next search renders in a squished viewport
+sh('input', 'keyevent', '111'); time.sleep(1.5)
 # word search, orthographic level
 go(tab='search', q='كتب', level='ortho'); wait(lambda: by_id('result_count'), 30, 'results كتب'); time.sleep(2)
 shot('02-search-ortho'); no_indic_digits()
