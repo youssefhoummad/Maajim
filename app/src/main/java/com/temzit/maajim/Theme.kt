@@ -25,6 +25,9 @@ val AmiriFamily = FontFamily(Font(R.font.amiri_regular, FontWeight.Normal), Font
 val NaskhFamily = FontFamily(Font(R.font.noto_naskh, FontWeight.Normal), Font(R.font.noto_naskh, FontWeight.Bold))
 val SamimFamily = FontFamily(Font(R.font.samim_regular, FontWeight.Normal), Font(R.font.samim_bold, FontWeight.Bold))
 
+/** The entry font chosen in Settings; every book's content text uses it. */
+fun entryFontOf(key: String): FontFamily = when (key) { "samim" -> SamimFamily; "naskh" -> NaskhFamily; else -> AmiriFamily }
+
 private val light = lightColorScheme(
     primary = Petrol, onPrimary = Color.White, secondary = Gold, onSecondary = Color.White,
     primaryContainer = Color(0xFFD9E8E4), onPrimaryContainer = Color(0xFF0B3330),

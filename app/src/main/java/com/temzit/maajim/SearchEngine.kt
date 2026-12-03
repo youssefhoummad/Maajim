@@ -143,11 +143,18 @@ object SearchEngine {
         }
     }
 
-    /** Next (delta > 0) or previous entry in the same pack, in pack order: its id and headword. */
-    fun neighbor(store: PackStore, packId: String, id: Long, delta: Int): Pair<Long, String>? {
+    /** Next (delta > 0) or previous entry in the same pack. Word dictionaries walk in the dictionary's
+     *  own alphabetical (hw_norm, id) order; thematic packs walk in book (id) order. */
+    fun neighbor(store: PackStore, packId: String, id: Long, delta: Int, alpha: Boolean = false): Pair<Long, String>? {
         val db = store.db(packId) ?: return null
-        val sql = if (delta > 0) "SELECT id, headword FROM entry WHERE id > ? ORDER BY id LIMIT 1" else "SELECT id, headword FROM entry WHERE id < ? ORDER BY id DESC LIMIT 1"
-        return db.rawQuery(sql, arrayOf(id.toString())).use { c -> if (c.moveToFirst()) c.getLong(0) to (c.getString(1) ?: "") else null }
+        if (!alpha) {
+            val sql = if (delta > 0) "SELECT id, headword FROM entry WHERE id > ? ORDER BY id LIMIT 1" else "SELECT id, headword FROM entry WHERE id < ? ORDER BY id DESC LIMIT 1"
+            return db.rawQuery(sql, arrayOf(id.toString())).use { c -> if (c.moveToFirst()) c.getLong(0) to (c.getString(1) ?: "") else null }
+        }
+        val cur = db.rawQuery("SELECT hw_norm FROM entry WHERE id = ?", arrayOf(id.toString())).use { c -> if (c.moveToFirst()) c.getString(0) ?: "" else return null }
+        val sql = if (delta > 0) "SELECT id, headword FROM entry WHERE hw_norm > ? OR (hw_norm = ? AND id > ?) ORDER BY hw_norm, id LIMIT 1"
+                  else "SELECT id, headword FROM entry WHERE hw_norm < ? OR (hw_norm = ? AND id < ?) ORDER BY hw_norm DESC, id DESC LIMIT 1"
+        return db.rawQuery(sql, arrayOf(cur, cur, id.toString())).use { c -> if (c.moveToFirst()) c.getLong(0) to (c.getString(1) ?: "") else null }
     }
 
     /** Entries that share the root of this entry - at most one per pack, preferring the entry whose headword matches the opened one, else the shortest headword. */

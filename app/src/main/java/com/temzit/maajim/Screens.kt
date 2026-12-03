@@ -201,7 +201,7 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
     val terms = remember(vm.query, vm.textMode, e) {
         if (vm.query.isBlank()) emptyList() else Normalizer.norm(vm.query).split(Regex("\\s+")).filter { it.length >= 2 }
     }
-    val fam = when (vm.entryFont) { "samim" -> SamimFamily; "naskh" -> NaskhFamily; else -> AmiriFamily }
+    val fam = entryFontOf(vm.entryFont)
     val hl = MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f)
     val full = cite(e) + "\n\n" + e.body
     Scaffold(
@@ -252,7 +252,7 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
                                 Text(h.packTitle, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = MaterialTheme.colorScheme.primary)
                                 Text(vm.pack(h.packId)?.author?.substringBefore(" (") ?: "", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
                                 Spacer(Modifier.height(6.dp))
-                                Text(if (vm.showTashkeel) h.snippet else Normalizer.plain(h.snippet), fontFamily = NaskhFamily, fontSize = 16.sp, lineHeight = 26.sp, maxLines = 6, overflow = TextOverflow.Ellipsis)
+                                Text(if (vm.showTashkeel) h.snippet else Normalizer.plain(h.snippet), fontFamily = entryFontOf(vm.entryFont), fontSize = 16.sp, lineHeight = 26.sp, maxLines = 6, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
@@ -309,7 +309,7 @@ fun cite(e: EntryDetail) = "${e.packTitle}، ${e.author}، " + (if (e.path.isNot
 
 /** Small edge button that opens the previous/next entry, labelled with its headword. */
 @Composable
-private fun NeighborButton(n: Pair<Long, String>?, prev: Boolean, modifier: Modifier, onOpen: (Long) -> Unit) {
+fun NeighborButton(n: Pair<Long, String>?, prev: Boolean, modifier: Modifier, onOpen: (Long) -> Unit) {
     if (n == null) { Spacer(modifier); return }
     Surface(shape = RoundedCornerShape(14.dp), color = androidx.compose.ui.graphics.Color.Transparent,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
@@ -409,7 +409,7 @@ fun MeaningsTab(vm: MainViewModel, onInstall: () -> Unit) {
                         Card(onClick = { vm.open(vm.mPack!!, s.entryId) }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)), modifier = Modifier.fillMaxWidth().testTag("section")) {
                             Column(Modifier.padding(14.dp)) {
                                 Text(s.title, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = MaterialTheme.colorScheme.primary)
-                                Text(s.snippet, fontFamily = NaskhFamily, fontSize = 16.sp, lineHeight = 26.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(s.snippet, fontFamily = entryFontOf(vm.entryFont), fontSize = 16.sp, lineHeight = 26.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }

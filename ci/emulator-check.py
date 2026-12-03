@@ -57,16 +57,31 @@ adb('install', '-r', 'app.apk')
 perms = sh('dumpsys', 'package', PKG)
 assert 'android.permission.INTERNET' not in perms, 'INTERNET granted'
 sh('cmd', 'uimode', 'night', 'no')
+sh('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1')
 go()
 wait(lambda: any('معاجم، كلها على جهازك' in t or ' معاجم' in t and 'مادة في' in t for t in texts()), 360, 'packs installed')
 shot('01-home')
 no_indic_digits()
 go(tab='search'); time.sleep(3.5); shot('01b-search-empty')
-go(tab='home'); time.sleep(2); sh('input', 'swipe', '540', '1700', '540', '700', '300'); time.sleep(1.5); shot('01c-home-scrolled'); go(tab='home')
+go(tab='home'); time.sleep(2); sh('input', 'swipe', '540', '1700', '540', '700', '300'); time.sleep(1.5); shot('01c-home-scrolled')
+assert by_id('dict_mukhassas'), 'thematic dictionaries get their own row on home'
+go(tab='home')
 assert any('مادة في 7 معاجم' in t for t in texts()), 'expected 7 packs'
+# home search box opens the keyboard when tapped
+tap(by_id('home_search')[0]); time.sleep(3)
+f = by_id('search_field')
+assert f and f[0].get('focused') == 'true', 'home search box focuses the search field (keyboard opens)'
+shot('01d-home-search-keyboard')
 # word search, orthographic level
 go(tab='search', q='كتب', level='ortho'); wait(lambda: by_id('result_count'), 30, 'results كتب'); time.sleep(2)
 shot('02-search-ortho'); no_indic_digits()
+# suggestions ride the keyboard: hidden while it is down, shown while it is up, gone when it hides
+assert not by_id('suggestions'), 'suggestions hidden while the keyboard is down'
+tap(by_id('search_field')[0]); time.sleep(3)
+wait(lambda: by_id('suggestions'), 30, 'suggestions appear with the keyboard')
+shot('02b-suggestions-keyboard')
+tap(by_id('search_go')[0]); time.sleep(2.5)
+assert not by_id('suggestions'), 'suggestions hide when the keyboard hides'
 # root level
 go(level='root', q='مكتبة'); wait(lambda: by_id('hit'), 30, 'root results')
 shot('03-search-root')
@@ -78,6 +93,14 @@ go(q='كتب', level='ortho', text='0'); wait(lambda: by_id('hit'), 30, 'hits')
 tap(by_id('hit')[0]); wait(lambda: by_id('entry_body'), 20, 'entry'); shot('05-entry')
 assert by_id('act_prev') and by_id('act_next'), 'prev/next root buttons'
 assert not by_id('entry_title'), 'big root pill removed'
+# prev/next walk the adjacent words inside the SAME dictionary, in its own order: next then prev returns here
+n1 = by_id('act_next')[0].get('text')
+tap(by_id('act_next')[0])
+wait(lambda: (by_id('act_next') or [{}])[0].get('text') not in (None, '', n1), 20, 'entry moved to the next word')
+shot('05c-entry-next')
+tap(by_id('act_prev')[0])
+wait(lambda: (by_id('act_next') or [{}])[0].get('text') == n1, 20, 'entry back from prev')
+assert n1, 'next word label present'
 if by_id('compare_tab'):
     tap(by_id('compare_tab')[0]); shot('06-compare'); tap(by_id('compare_tab')[0])
 assert not by_id('fav_toggle'), 'favorite icon removed from top bar'
@@ -112,17 +135,22 @@ except AssertionError:
 time.sleep(1)
 shot('10c-meaning-nakhl')
 assert 'النخل' in ' '.join(texts()), 'نخل finds the palm chapters'
-# book browse: entries show their full content, and the letter bar jumps sections
-go(browse='lisan'); wait(lambda: by_id('browse_item'), 60, 'browse entries')
+# book browse: one entry per page; السابقة/التالية walk the same dictionary, the letter bar jumps sections
+go(browse='lisan'); wait(lambda: by_id('browse_headword'), 60, 'browse entry')
 shot('17-browse'); no_indic_digits()
-bodies = [n.get('text') or '' for n in by_id('browse_item_body')]
-assert any(len(t) > 60 for t in bodies), ('browse shows full entry content', [b[:30] for b in bodies[:3]])
+assert len(by_id('browse_body')[0].get('text') or '') > 60, 'browse shows the full entry content'
+assert not by_id('browse_item'), 'no endless scroll list in browse anymore'
+h1 = by_id('browse_headword')[0].get('text') or ''
+assert by_id('act_next'), 'browse next button'
+tap(by_id('act_next')[0])
+wait(lambda: (by_id('browse_headword') or [{}])[0].get('text') not in (None, '', h1), 20, 'browse moved to next word')
+h2 = by_id('browse_headword')[0].get('text') or ''
+tap(by_id('act_prev')[0])
+wait(lambda: (by_id('browse_headword') or [{}])[0].get('text') == h1, 20, 'browse back from prev')
 b = by_id('letter_\u0628')
 assert b, 'letter bar'
-tap(b[0]); wait(lambda: [n for n in by_id('browse_item') if (n.get('text') or '').startswith('\u0628')], 30, 'browse letter ba')
+tap(b[0]); wait(lambda: (by_id('browse_headword') or [{}])[0].get('text', '').startswith('\u0628'), 30, 'browse letter ba')
 shot('18-browse-letter'); no_indic_digits()
-hws = [n.get('text') or '' for n in by_id('browse_item')]
-assert hws and hws[0].startswith('\u0628'), ('browse starts at ba', hws[:3])
 # favorites, more (packs), dark
 go(tab='favorites'); shot('11-favorites')
 go(tab='more'); shot('12-more')

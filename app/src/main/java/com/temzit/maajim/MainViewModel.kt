@@ -68,10 +68,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun pack(id: String) = packs.firstOrNull { it.id == id }
     fun packIndex(id: String) = packs.indexOfFirst { it.id == id }.coerceAtLeast(0)
 
+    private fun alphaFor(packId: String) = packs.firstOrNull { it.id == packId }?.kind != "thematic"
+
     fun step(delta: Int) {
         val e = entry ?: return
         viewModelScope.launch {
-            val nid = withContext(Dispatchers.IO) { SearchEngine.neighbor(store, e.packId, e.entryId, delta) }
+            val nid = withContext(Dispatchers.IO) { SearchEngine.neighbor(store, e.packId, e.entryId, delta, alphaFor(e.packId)) }
             if (nid != null) open(e.packId, nid.first) else message = if (delta > 0) "هذه آخر مادة" else "هذه أول مادة"
         }
     }
@@ -146,29 +148,31 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     var browsePack by mutableStateOf<String?>(null); private set
-    var browseItems by mutableStateOf<List<BrowseRow>>(emptyList()); private set
+    var browseEntry by mutableStateOf<EntryDetail?>(null); private set
+    var browsePrev by mutableStateOf<Pair<Long, String>?>(null); private set
+    var browseNext by mutableStateOf<Pair<Long, String>?>(null); private set
     var browseLetter by mutableStateOf<String?>(null); private set
-    var browseEnd by mutableStateOf(false); private set
-    private var browseKey: String? = null
-    private var browseJob: Job? = null
 
-    fun browse(id: String) {
-        browsePack = id; browseLetter = "ا"; browseKey = null; browseItems = emptyList(); browseEnd = false; tab = Tab.BROWSE
-        loadBrowse(null, true)
+    fun browse(id: String) { browsePack = id; browseLetter = null; browseEntry = null; tab = Tab.BROWSE; browseOpen(null) }
+
+    fun browseJump(letter: String) { browseLetter = letter; browseOpen(letter) }
+
+    fun browseGoto(id: Long) { val p = browsePack ?: return; loadBrowseEntry(p, id) }
+
+    private fun browseOpen(from: String?) {
+        val p = browsePack ?: return
+        viewModelScope.launch {
+            val first = withContext(Dispatchers.IO) { SearchEngine.browse(store, p, from, true, 1).firstOrNull()?.id }
+            if (first == null) { browseEntry = null; browsePrev = null; browseNext = null } else loadBrowseEntry(p, first)
+        }
     }
 
-    fun browseJump(letter: String) { browseLetter = letter; loadBrowse(letter, true) }
-    fun browseMore() { val k = browseKey ?: return; loadBrowse(k, false) }
-
-    private fun loadBrowse(from: String?, replace: Boolean) {
-        val p = browsePack ?: return
-        browseJob?.cancel()
-        browseJob = viewModelScope.launch {
-            val rows = withContext(Dispatchers.IO) { SearchEngine.browse(store, p, from, replace) }
-            if (rows.isEmpty()) { browseEnd = true; if (replace) browseItems = emptyList(); return@launch }
-            browseKey = rows.last().key
-            browseEnd = rows.size < 60
-            browseItems = if (replace) rows else browseItems + rows
+    private fun loadBrowseEntry(p: String, id: Long) {
+        viewModelScope.launch {
+            val d = withContext(Dispatchers.IO) { SearchEngine.entry(store, packs, p, id) } ?: return@launch
+            val prv = withContext(Dispatchers.IO) { SearchEngine.neighbor(store, p, id, -1, true) }
+            val nxt = withContext(Dispatchers.IO) { SearchEngine.neighbor(store, p, id, 1, true) }
+            browseEntry = d; browsePrev = prv; browseNext = nxt
         }
     }
 
@@ -182,8 +186,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 userDb.addHistory(Saved(packId, id, d.headword, d.packTitle, System.currentTimeMillis()))
                 val fav = userDb.isFavorite(packId, id)
                 val cmp = SearchEngine.compare(store, packs, d.rootNorm, d.headword).filter { !(it.packId == packId && it.entryId == id) }
-                val prv = SearchEngine.neighbor(store, packId, id, -1)
-                val nxt = SearchEngine.neighbor(store, packId, id, 1)
+                val alpha = alphaFor(packId)
+                val prv = SearchEngine.neighbor(store, packId, id, -1, alpha)
+                val nxt = SearchEngine.neighbor(store, packId, id, 1, alpha)
                 withContext(Dispatchers.Main) { entryFav = fav; compareHits = cmp; entryPrev = prv; entryNext = nxt }
                 refreshUser()
             }

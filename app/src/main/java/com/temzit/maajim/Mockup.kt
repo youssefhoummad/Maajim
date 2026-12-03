@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -109,7 +110,8 @@ fun SplashScreen() {
 fun SearchTab(vm: MainViewModel, onInstall: () -> Unit) {
     val focus = LocalFocusManager.current
     val focusReq = remember { FocusRequester() }
-    LaunchedEffect(Unit) { if (vm.query.isBlank()) focusReq.requestFocus() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(Unit) { if (vm.query.isBlank()) { focusReq.requestFocus(); keyboard?.show() } }
     Column(Modifier.fillMaxSize()) {
         Surface(color = headerBg()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -176,7 +178,8 @@ fun SearchTab(vm: MainViewModel, onInstall: () -> Unit) {
                 }
             }
         }
-        SuggestionsCard(vm)
+        // suggestions ride with the keyboard: visible while it is up, gone when it hides
+        if (WindowInsets.isImeVisible) SuggestionsCard(vm)
         Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.primary, shadowElevation = 4.dp,
             modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 4.dp)) {
             Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -218,19 +221,19 @@ fun HitCard(h: Hit, vm: MainViewModel, showBadge: Boolean = true, respectTashkee
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)), modifier = Modifier.fillMaxWidth().testTag("hit"),
     ) {
-        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.Top) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (showBadge) {
+                BookBadge(h.packTitle, vm.packIndex(h.packId))
+                Spacer(Modifier.width(12.dp))
+            }
             Column(Modifier.weight(1f)) {
                 Text(hw, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 24.sp, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(h.packTitle + (p?.author?.substringBefore(" (")?.let { " · $it" } ?: ""), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (h.sub.isNotEmpty()) Text(h.sub, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(6.dp))
-                Text(snip, fontFamily = NaskhFamily, fontSize = 17.sp, lineHeight = 28.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
+                Text(snip, fontFamily = entryFontOf(vm.entryFont), fontSize = 17.sp, lineHeight = 28.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
             }
-            if (showBadge) {
-                Spacer(Modifier.width(12.dp))
-                BookBadge(h.packTitle, vm.packIndex(h.packId))
-            }
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(Icons.Default.KeyboardArrowLeft, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -380,10 +383,12 @@ fun HistoryScreen(vm: MainViewModel) {
     }
 }
 
-/** Browse one dictionary cover to cover; the alphabet bar at the bottom jumps to a letter's section. */
+/** Browse one dictionary entry by entry: السابقة/التالية walk the dictionary's own alphabetical order;
+ *  the alphabet bar at the bottom jumps to a letter's first entry. Tapping the headword opens the full entry page. */
 @Composable
 fun BrowseScreen(vm: MainViewModel) {
     val p = vm.browsePack?.let { vm.pack(it) }
+    val e = vm.browseEntry
     Column(Modifier.fillMaxSize()) {
         Surface(color = headerBg()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -395,22 +400,25 @@ fun BrowseScreen(vm: MainViewModel) {
                 Spacer(Modifier.width(48.dp))
             }
         }
-        val listState = rememberLazyListState()
-        LaunchedEffect(vm.browsePack, vm.browseLetter) { listState.scrollToItem(0) }
-        LazyColumn(Modifier.weight(1f).testTag("browse_list"), state = listState, contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)) {
-            items(vm.browseItems, key = { it.id }) { row ->
-                Text(row.headword, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.fillMaxWidth().clickable { vm.open(vm.browsePack!!, row.id) }.padding(top = 12.dp).testTag("browse_item"))
-                val body = remember(row.body, vm.showTashkeel) { if (vm.showTashkeel) row.body else Normalizer.plain(row.body) }
-                Text(body, fontFamily = NaskhFamily, fontSize = vm.entrySize.sp, lineHeight = (vm.entrySize * vm.lineSpacing).sp, textAlign = TextAlign.Justify,
-                    color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 12.dp).testTag("browse_item_body"))
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
+        if (e == null) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { Text(if (vm.browseLetter == null) "…" else "لا مواد في هذا القسم.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(24.dp)) }
+        else LazyColumn(Modifier.weight(1f).testTag("browse_list"), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NeighborButton(vm.browsePrev, prev = true, modifier = Modifier.weight(1f)) { vm.browseGoto(it) }
+                    NeighborButton(vm.browseNext, prev = false, modifier = Modifier.weight(1f)) { vm.browseGoto(it) }
+                }
             }
-            if (!vm.browseEnd && vm.browseItems.isNotEmpty()) item {
-                TextButton(onClick = { vm.browseMore() }, modifier = Modifier.fillMaxWidth().testTag("browse_more")) { Text("عرض المزيد") }
+            item {
+                Text(e.headword, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 26.sp, color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.fillMaxWidth().clickable { vm.open(e.packId, e.entryId) }.testTag("browse_headword"))
             }
-            if (vm.browseItems.isEmpty() && vm.browseEnd) item {
-                Text("لا مواد في هذا القسم.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(24.dp))
+            item {
+                val body = remember(e.body, vm.showTashkeel) { if (vm.showTashkeel) e.body else Normalizer.plain(e.body) }
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)), modifier = Modifier.fillMaxWidth()) {
+                    Text(body, fontFamily = entryFontOf(vm.entryFont), fontSize = vm.entrySize.sp, lineHeight = (vm.entrySize * vm.lineSpacing).sp, textAlign = TextAlign.Justify,
+                        color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.fillMaxWidth().padding(14.dp).testTag("browse_body"))
+                }
             }
         }
         Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
@@ -431,7 +439,7 @@ fun BrowseScreen(vm: MainViewModel) {
 @Composable
 fun AboutScreen(vm: MainViewModel) {
     SubScreen("حول التطبيق", Tab.MORE, vm) {
-        Text("معاجم 0.1.4", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
+        Text("معاجم 0.1.7", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
         Text("بوابتك إلى أصول الألفاظ وعوالم معانيها. يعمل دون إنترنت ودون تتبّع ولا يطلب أي إذن.", style = MaterialTheme.typography.bodyLarge)
         Text("المصادر والتراخيص", style = MaterialTheme.typography.titleMedium)
         Text("نصوص معاجم الألفاظ من مجموعة mysamai/m3ajim (الترخيص CC BY-NC 4.0). نصّا «المخصص» و«فقه اللغة» من مشروع OpenITI (الترخيص CC BY-NC-SA 4.0). الاستخدام غير تجاري مع نسبة العمل لأصحابه. كل مادة تُنسب إلى المعجم الذي جاءت منه فقط.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
