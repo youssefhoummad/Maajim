@@ -101,19 +101,16 @@ t10 = ' '.join(texts())
 assert 'الماء' in t10 or 'حياض' in t10, 'ماء finds the water chapters'
 assert 'الولادة' not in t10 and 'أسماء ما يخرج' not in t10, 'no substring flood for ماء'
 go(tab='meanings', mq='نخل'); time.sleep(4)
+wait(lambda: by_id('meaning_results'), 30, 'meaning results list نخل')
+# the suggestion card can fill the viewport; scroll inside the list (clear of the nav bar) to reveal hits
+sh('input', 'swipe', '540', '1400', '540', '700', '400'); time.sleep(2)
 try:
     wait(lambda: by_id('hit'), 30, 'meaning hits نخل')
 except AssertionError:
-    # maybe the list edge needs a nudge; scroll up once and retry briefly
-    sh('input', 'swipe', '540', '1700', '540', '900', '400'); time.sleep(2)
-    try:
-        wait(lambda: by_id('hit'), 15, 'meaning hits نخل after scroll')
-    except AssertionError:
-        dump_diag('10c-nakhl-timeout')
-        raise
+    dump_diag('10c-nakhl-timeout')
+    raise
 time.sleep(1)
 shot('10c-meaning-nakhl')
-dump_diag('10c-nakhl')
 assert 'النخل' in ' '.join(texts()), 'نخل finds the palm chapters'
 # book browse: entries show their full content, and the letter bar jumps sections
 go(browse='lisan'); wait(lambda: by_id('browse_item'), 60, 'browse entries')
