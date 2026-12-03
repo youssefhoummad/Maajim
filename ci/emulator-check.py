@@ -102,13 +102,17 @@ tap(by_id('hit')[0]); wait(lambda: by_id('entry_body'), 20, 'entry'); shot('05-e
 assert by_id('act_prev') and by_id('act_next'), 'prev/next root buttons'
 assert not by_id('entry_title'), 'big root pill removed'
 # prev/next walk the adjacent words inside the SAME dictionary, in its own order: next then prev returns here
-n1 = by_id('act_next')[0].get('text')
+def label(rid):
+    ns = by_id(rid)
+    if not ns: return ''
+    return ' '.join(t for t in (c.get('text') or '' for c in ns[0].iter()) if t).strip()
+n1 = label('act_next')
+assert n1, 'next word label present'
 tap(by_id('act_next')[0])
-wait(lambda: (by_id('act_next') or [{}])[0].get('text') not in (None, '', n1), 20, 'entry moved to the next word')
+wait(lambda: label('act_next') not in ('', n1), 20, 'entry moved to the next word')
 shot('05c-entry-next')
 tap(by_id('act_prev')[0])
-wait(lambda: (by_id('act_next') or [{}])[0].get('text') == n1, 20, 'entry back from prev')
-assert n1, 'next word label present'
+wait(lambda: label('act_next') == n1, 20, 'entry back from prev')
 if by_id('compare_tab'):
     tap(by_id('compare_tab')[0]); shot('06-compare'); tap(by_id('compare_tab')[0])
 assert not by_id('fav_toggle'), 'favorite icon removed from top bar'
