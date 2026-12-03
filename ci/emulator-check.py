@@ -46,7 +46,6 @@ def hide_ime():
             return
         sh('input', 'keyevent', '4'); time.sleep(1.2)
 def go(tab=None, q=None, level=None, text=None, mq=None, browse=None):
-    hide_ime()
     a = ['am', 'start', '-W', '-n', PKG + '/.MainActivity']
     if tab: a += ['--es', 'tab', tab]
     if level: a += ['--es', 'level', level]
@@ -92,13 +91,13 @@ shot('02b-suggestions-keyboard')
 tap(by_id('search_go')[0]); time.sleep(2.5)
 assert not by_id('suggestions'), 'suggestions hide when the keyboard hides'
 # root level
-go(level='root', q='مكتبة'); wait(lambda: by_id('hit'), 30, 'root results')
+go(tab='search', level='root', q='مكتبة'); wait(lambda: by_id('hit'), 30, 'root results')
 shot('03-search-root')
 # meaning (text) search
-go(q='الغذاء السيء', text='1', level='ortho'); wait(lambda: by_id('hit'), 30, 'text results')
+go(tab='search', q='الغذاء السيء', text='1', level='ortho'); wait(lambda: by_id('hit'), 30, 'text results')
 shot('04-search-text')
 # open the first entry
-go(q='كتب', level='ortho', text='0'); wait(lambda: by_id('hit'), 30, 'hits')
+go(tab='search', q='كتب', level='ortho', text='0'); wait(lambda: by_id('hit'), 30, 'hits')
 tap(by_id('hit')[0]); wait(lambda: by_id('entry_body'), 20, 'entry'); shot('05-entry')
 assert by_id('act_prev') and by_id('act_next'), 'prev/next root buttons'
 assert not by_id('entry_title'), 'big root pill removed'
