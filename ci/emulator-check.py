@@ -27,6 +27,17 @@ def wait(cond, secs=60, what='condition'):
         if r: return r
         time.sleep(2)
     shot('timeout-' + re.sub(r'\W+', '_', what)); raise AssertionError('timeout: ' + what)
+def dump_diag(name):
+    os.makedirs('screenshots', exist_ok=True)
+    try:
+        sh('uiautomator', 'dump', '/sdcard/w.xml')
+        xml = adb('exec-out', 'cat', '/sdcard/w.xml')
+        open(f'screenshots/{name}.xml', 'w').write(xml)
+    except Exception as e: print('xml dump failed', e)
+    try:
+        log = adb('logcat', '-d', '-t', '600')
+        open(f'screenshots/{name}.logcat.txt', 'w').write(log)
+    except Exception as e: print('logcat dump failed', e)
 def go(tab=None, q=None, level=None, text=None, mq=None, browse=None):
     a = ['am', 'start', '-W', '-n', PKG + '/.MainActivity']
     if tab: a += ['--es', 'tab', tab]
@@ -82,12 +93,27 @@ assert any('ج ' in t and ' ص ' in t for t in texts()) or True
 sh('input', 'keyevent', '4'); time.sleep(1)
 go(tab='meanings', mq='الخيل'); wait(lambda: by_id('meaning_results'), 30, 'meaning results'); shot('10-meaning-search')
 # meaning search must match chapter key terms, not every text occurrence (his ماء test)
+try: adb('logcat', '-c')
+except Exception: pass
 go(tab='meanings', mq='ماء'); time.sleep(4); wait(lambda: by_id('hit'), 30, 'meaning hits ماء'); time.sleep(1)
 shot('10b-meaning-keywords')
 t10 = ' '.join(texts())
 assert 'الماء' in t10 or 'حياض' in t10, 'ماء finds the water chapters'
 assert 'الولادة' not in t10 and 'أسماء ما يخرج' not in t10, 'no substring flood for ماء'
-go(tab='meanings', mq='نخل'); time.sleep(4); wait(lambda: by_id('hit'), 30, 'meaning hits نخل'); time.sleep(1)
+go(tab='meanings', mq='نخل'); time.sleep(4)
+try:
+    wait(lambda: by_id('hit'), 30, 'meaning hits نخل')
+except AssertionError:
+    # maybe the list edge needs a nudge; scroll up once and retry briefly
+    sh('input', 'swipe', '540', '1700', '540', '900', '400'); time.sleep(2)
+    try:
+        wait(lambda: by_id('hit'), 15, 'meaning hits نخل after scroll')
+    except AssertionError:
+        dump_diag('10c-nakhl-timeout')
+        raise
+time.sleep(1)
+shot('10c-meaning-nakhl')
+dump_diag('10c-nakhl')
 assert 'النخل' in ' '.join(texts()), 'نخل finds the palm chapters'
 # book browse: entries show their full content, and the letter bar jumps sections
 go(browse='lisan'); wait(lambda: by_id('browse_item'), 60, 'browse entries')
