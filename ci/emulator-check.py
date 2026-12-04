@@ -146,6 +146,13 @@ shot('21-dughul-meanings')
 print('meaning-scope texts:', mt[:30])
 assert any(strip_d(t) == 'الدغل' for t in mt), 'المخصص hit headword is الدغل'
 assert not any(t.startswith(('أبو عبيد الدغل', 'أبو ', 'ابن ', 'صاحب ')) for t in mt), 'no name opens a المخصص hit'
+# فقه اللغة: the explained word leads, the authority is only a label (الجحل - الضب الضخم - ابن السكيت)
+go(tab='search', q='الجحل', level='ortho', text='0'); wait(lambda: by_id('hit'), 30, 'hits الجحل'); time.sleep(2)
+tap(by_id('seg_meanings')[0]); time.sleep(3)
+ft = [t for t in texts() if t.strip()]
+shot('22-fiqh-jahl'); print('fiqh texts:', ft[:30])
+assert any(strip_d(t) == 'الجحل' for t in ft), 'فقه اللغة hit headword is الجحل'
+assert not any(t.startswith(('أبو ', 'ابن ', 'صاحب ')) for t in ft), 'no name opens a فقه اللغة hit'
 # thematic browsing
 go(tab='meanings'); wait(lambda: by_id('topic'), 30, 'topics'); shot('07-meanings-topics'); no_indic_digits()
 tap(by_id('topic')[1]); wait(lambda: by_id('section'), 20, 'sections'); shot('08-meanings-sections')

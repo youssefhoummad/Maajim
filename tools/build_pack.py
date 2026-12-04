@@ -2,7 +2,7 @@
 """Build .maj packs (zip: pack.db + manifest.json) from the mysamai/m3ajim parquet files."""
 import sys, os, json, sqlite3, zipfile, re, time
 import pyarrow.parquet as pq
-import thematic, mukhassas_terms
+import thematic, mukhassas_terms, fiqh_terms
 
 # Arabic-Indic digits -> Western digits (Western digits everywhere, matching shipped packs)
 AR_INDIC = str.maketrans('٠١٢٣٤٥٦٧٨٩', '0123456789')
@@ -30,7 +30,6 @@ PACKS = {
  'jamhara':dict(src='جمهرة اللغة', title='جمهرة اللغة', author='ابن دريد (ت 321 هـ)', kind='root', order=5),
  'ghani':  dict(src='معجم المغني', title='معجم الغني', author='عبد الغني أبو العزم', kind='word', order=9, split=True),
  'wasit':  dict(src='المعجم الوسيط', title='المعجم الوسيط', author='مجمع اللغة العربية بالقاهرة (الطبعة الثانية 1972 م)', kind='word', order=10),
- 'raed':   dict(src='معجم الرائد', title='الرائد', author='جبران مسعود، دار العلم للملايين', kind='word', order=11),
 }
 def build(pid, roots, words, rootset):
     p = PACKS[pid]; rows = [r for r in roots if r['dictionary_name'] == p['src']]
@@ -48,6 +47,12 @@ def build(pid, roots, words, rootset):
                 ex.append({'id': r['id'], 'root': m.group(1).strip(), 'definition': b,
                            '_root': re.sub(r'\s+', '', br.group(1)) if br else None})
         rows = ex
+    chains = {}
+    if p['mode'] == 'fiqh':
+        # authority chain leaves the title: it becomes a source line at the end of the body only
+        for i, x in enumerate(secs):
+            t, ch = fiqh_terms.split_heading(x['headword'])
+            if ch: x['headword'] = t; x['body'] = x['body'] + '\n\n[المصدر: ' + ch + ']'
     path = f'/tmp/{pid}.db'
     if os.path.exists(path): os.remove(path)
     db = sqlite3.connect(path)
@@ -234,7 +239,7 @@ KW_STOP = set(norm(x) for x in ('''باب كتاب هذا هذه ذلك الذي
 فيه وفيها منه ومنها عليه وعليها اليها واليها اليه واليه ابو ابن بنت كان وكان كانت يكون تكون كل وكل بعض وبعض غير وبغير بين وبين
 عند وعند قبل وقبل بعد وبعد فوق تحت مثل ومثل نحو ونحو حتي وحتي اذا واذا اذ واذ لقد قد وقد سوف الا والا لكن ولكن بل وبل لدي ولدي
 مع ومع اي واي ايها مما ومما عما وعما فيما وفيما ممن وممن لمن ولمن بما وبما بمن وبمن كما وكما لما ولما وذا يعني ويعني منها واحد
-نوع ونوع ضرب اضرب اضداد كثير وكثير قليل وقليل اول واول اخر واخر جعل وجعل كلثم شيء وشيء شئ نفس ونفس دون ودون مثلما لغه ولغه''').split())
+خليل ليث اعرابي ضرير قتيبه كسائي فراء ثعلب كلابي نوع ونوع ضرب اضرب اضداد كثير وكثير قليل وقليل اول واول اخر واخر جعل وجعل كلثم شيء وشيء شئ نفس ونفس دون ودون مثلما لغه ولغه''').split())
 
 def kw_terms(text):
     out = []
@@ -246,7 +251,7 @@ def kw_terms(text):
 
 def build_keywords(db):
     """Fill the keyword table for a thematic pack: chapter entry -> key terms."""
-    rows = db.execute('SELECT id, headword, path1, path2, body FROM entry').fetchall()
+    rows = [(a, b, c, d, re.sub(r'\n\n\[المصدر: [^\]]*\]$', '', e or '')) for a, b, c, d, e in db.execute('SELECT id, headword, path1, path2, body FROM entry').fetchall()]
     members = collections.defaultdict(list); chap_id = {}
     for i, hw, p1, p2, body in rows:
         key = p2 if p2 else p1
@@ -286,6 +291,12 @@ def build_keywords(db):
 
 def build_thematic(pid):
     p = THEMATIC[pid]; secs = thematic.parse(os.path.join(OI, p['file']), p['mode'])
+    chains = {}
+    if p['mode'] == 'fiqh':
+        # authority chain leaves the title: it becomes a source line at the end of the body only
+        for i, x in enumerate(secs):
+            t, ch = fiqh_terms.split_heading(x['headword'])
+            if ch: x['headword'] = t; x['body'] = x['body'] + '\n\n[المصدر: ' + ch + ']'
     path = f'/tmp/{pid}.db'
     if os.path.exists(path): os.remove(path)
     db = sqlite3.connect(path)
@@ -297,13 +308,14 @@ def build_thematic(pid):
     for i, x in enumerate(secs, 1):
         hw = x['headword']
         db.execute('INSERT INTO entry VALUES(?,?,?,?,NULL,NULL,?,?,?,?,?)', (i, hw, plain(hw), norm(hw), x['body'], x['path1'], x['path2'], x['vol'], x['page']))
-        db.execute('INSERT INTO body_fts(docid, body_norm) VALUES(?,?)', (i, norm(hw + ' ' + x['body'])))
+        db.execute('INSERT INTO body_fts(docid, body_norm) VALUES(?,?)', (i, norm(hw + ' ' + re.sub(r'\n\n\[المصدر: [^\]]*\]$', '', x['body']))))
     nkw = build_keywords(db)
     print(pid, nkw, 'keywords')
-    if p['mode'] == 'mukhassas':
+    if p['mode'] in ('mukhassas', 'fiqh'):
+        ext = mukhassas_terms.extract if p['mode'] == 'mukhassas' else fiqh_terms.extract
         db.execute('CREATE TABLE term(term_norm TEXT NOT NULL, term TEXT NOT NULL, entry_id INTEGER NOT NULL, attr TEXT, gloss TEXT)')
         nt = 0
-        for si, term, attr, gloss in mukhassas_terms.extract(secs):
+        for si, term, attr, gloss in ext(secs):
             db.execute('INSERT INTO term VALUES(?,?,?,?,?)', (norm(term), term, si + 1, attr, gloss)); nt += 1
         db.execute('CREATE INDEX idx_term ON term(term_norm)')
         print(pid, nt, 'explained-word terms (authority names excluded)')

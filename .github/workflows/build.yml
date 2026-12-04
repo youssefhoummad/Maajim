@@ -26,7 +26,7 @@ jobs:
           curl -sSL --fail -o oi/ayn.txt "$R/0175AH/master/data/0170KhalilFarahidi/0170KhalilFarahidi.Cayn/0170KhalilFarahidi.Cayn.Shamela0001682-ara1"
       - run: pip install pyarrow
       - name: Build packs
-        run: M3_SRC=src M3_OI=oi M3_OUT=packs/packs python3 tools/build_pack.py lisan sihah maqayis qamus mukhassas fiqhlugha ayn ghani wasit raed
+        run: M3_SRC=src M3_OI=oi M3_OUT=packs/packs python3 tools/build_pack.py lisan sihah maqayis qamus mukhassas fiqhlugha ayn ghani wasit
       - uses: actions/upload-artifact@v4
         with: { name: packs, path: packs/packs/*.maj }
   build:
