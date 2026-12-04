@@ -415,12 +415,12 @@ fun MeaningsTab(vm: MainViewModel, onInstall: () -> Unit) {
         } else {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { vm.pickGroup(null) }, modifier = Modifier.testTag("topic_back")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع") }
-                Text(g, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = MaterialTheme.colorScheme.primary)
+                OrnateBanner(g, Modifier.weight(1f).padding(end = 8.dp).testTag("group_banner"), fontSize = 19)
             }
             LazyColumn(Modifier.fillMaxSize().testTag("sections"), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 var last = "\u0000"
                 for (s in vm.mSections) {
-                    if (s.path2 != last) { last = s.path2; val h = s.path2; if (h.isNotEmpty()) item(key = "h:" + h) { Text(h, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.secondary, modifier = Modifier.padding(top = 10.dp)) } }
+                    if (s.path2 != last) { last = s.path2; val h = s.path2; if (h.isNotEmpty()) item(key = "h:" + h) { OrnateBanner(h, Modifier.padding(top = 10.dp), fill = PetrolDark, height = 40, fontSize = 17) } }
                     item(key = "s:" + s.entryId) {
                         Card(onClick = { vm.open(vm.mPack!!, s.entryId) }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)), modifier = Modifier.fillMaxWidth().testTag("section")) {
                             Column(Modifier.padding(14.dp)) {

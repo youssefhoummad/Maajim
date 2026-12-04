@@ -409,6 +409,10 @@ fun BrowseScreen(vm: MainViewModel) {
                 }
             }
             item {
+                val lt = remember(e.headword) { Normalizer.plain(e.headword).firstOrNull { it in '\u0621'..'\u064a' }?.toString().orEmpty() }
+                if (lt.isNotEmpty()) OrnateBanner("حرف " + (vm.browseLetter ?: lt), Modifier.testTag("letter_banner"))
+            }
+            item {
                 Text(e.headword, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 26.sp, color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.fillMaxWidth().clickable { vm.open(e.packId, e.entryId) }.testTag("browse_headword"))
             }
