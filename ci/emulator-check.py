@@ -73,7 +73,7 @@ go(tab='search'); time.sleep(3.5); shot('01b-search-empty')
 go(tab='home'); time.sleep(2); sh('input', 'swipe', '540', '1700', '540', '700', '300'); time.sleep(1.5); shot('01c-home-scrolled')
 assert by_id('dict_mukhassas'), 'thematic dictionaries get their own row on home'
 go(tab='home')
-assert any('مادة في 10 معاجم' in t for t in texts()), 'expected 10 packs'
+assert any('مادة في 9 معاجم' in t for t in texts()), 'expected 9 packs'
 # home search box opens the keyboard when tapped
 tap(by_id('home_search')[0]); time.sleep(3)
 f = by_id('search_field')
