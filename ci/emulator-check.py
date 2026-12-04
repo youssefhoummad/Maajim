@@ -138,6 +138,14 @@ print('hit texts for الدغل:', heads)
 strip_d = lambda t: re.sub('[\u064b-\u0652]', '', t)
 assert any(strip_d(h) == 'الدغل' for h in heads), 'الدغل is a headword hit'
 assert not any(h.startswith(('أبو ', 'ابن ', 'صاحب ', 'أبو\u00a0')) for h in heads), 'no authority name opens a hit headword or snippet'
+# the same search inside معاجم المعاني only: the المخصص hit leads with the word, the authority is a label
+tap(by_id('seg_meanings')[0]); time.sleep(3)
+wait(lambda: any('قال أبو عبيد' in t for t in texts()), 30, 'المخصص hit labels the authority')
+mt = [t for t in texts() if t.strip()]
+shot('21-dughul-meanings')
+print('meaning-scope texts:', mt[:30])
+assert any(strip_d(t) == 'الدغل' for t in mt), 'المخصص hit headword is الدغل'
+assert not any(t.startswith(('أبو عبيد الدغل', 'أبو ', 'ابن ', 'صاحب ')) for t in mt), 'no name opens a المخصص hit'
 # thematic browsing
 go(tab='meanings'); wait(lambda: by_id('topic'), 30, 'topics'); shot('07-meanings-topics'); no_indic_digits()
 tap(by_id('topic')[1]); wait(lambda: by_id('section'), 20, 'sections'); shot('08-meanings-sections')
