@@ -183,21 +183,25 @@ time.sleep(1)
 shot('10c-meaning-nakhl')
 assert 'النخل' in ' '.join(texts()), 'نخل finds the palm chapters'
 # book browse: one entry per page; السابقة/التالية walk the same dictionary, the letter bar jumps sections
-go(browse='lisan'); wait(lambda: by_id('browse_headword'), 60, 'browse entry')
+go(browse='lisan'); wait(lambda: by_id('browse_item'), 60, 'continuous book'); time.sleep(2)
 shot('17-browse'); no_indic_digits()
-assert len(by_id('browse_body')[0].get('text') or '') > 60, 'browse shows the full entry content'
-assert not by_id('browse_item'), 'no endless scroll list in browse anymore'
-h1 = by_id('browse_headword')[0].get('text') or ''
-assert by_id('act_next'), 'browse next button'
-tap(by_id('act_next')[0])
-wait(lambda: (by_id('browse_headword') or [{}])[0].get('text') not in (None, '', h1), 20, 'browse moved to next word')
-h2 = by_id('browse_headword')[0].get('text') or ''
-tap(by_id('act_prev')[0])
-wait(lambda: (by_id('browse_headword') or [{}])[0].get('text') == h1, 20, 'browse back from prev')
+assert by_id('book_banner'), 'letter banner heads the book'
+assert len(by_id('browse_item')) >= 2, 'entries run one after another'
 b = by_id('letter_\u0628')
 assert b, 'letter bar'
-tap(b[0]); wait(lambda: (by_id('browse_headword') or [{}])[0].get('text', '').startswith('\u0628'), 30, 'browse letter ba')
+tap(b[0]); time.sleep(3); wait(lambda: by_id('book_banner'), 30, 'banner after letter jump')
 shot('18-browse-letter'); no_indic_digits()
+# the entry-by-entry view stays available from the toggle
+tap(by_id('browse_mode')[0]); wait(lambda: by_id('browse_headword'), 30, 'entry-by-entry mode')
+shot('17b-browse-entry'); no_indic_digits()
+assert len(by_id('browse_body')[0].get('text') or '') > 60, 'browse shows the full entry content'
+assert by_id('act_next'), 'browse next button'
+h1 = by_id('browse_headword')[0].get('text') or ''
+tap(by_id('act_next')[0])
+wait(lambda: (by_id('browse_headword') or [{}])[0].get('text') not in (None, '', h1), 20, 'browse moved to next word')
+tap(by_id('act_prev')[0])
+wait(lambda: (by_id('browse_headword') or [{}])[0].get('text') == h1, 20, 'browse back from prev')
+tap(by_id('browse_mode')[0]); wait(lambda: by_id('browse_item'), 30, 'back to continuous')
 # favorites, more (packs), dark
 go(tab='favorites'); shot('11-favorites')
 go(tab='more'); shot('12-more')
@@ -209,4 +213,5 @@ except Exception as ex: print('launcher shot failed', ex)
 sh('cmd', 'uimode', 'night', 'yes'); time.sleep(2)
 go(tab='search', q='كتب', level='ortho'); time.sleep(2); shot('13-dark-search')
 tap(by_id('hit')[0]); time.sleep(2); shot('14-dark-entry')
+go(browse='sihah'); wait(lambda: by_id('browse_item'), 60, 'dark book'); time.sleep(2); shot('23-dark-book')
 print('PASS')

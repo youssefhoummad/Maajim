@@ -397,9 +397,12 @@ fun BrowseScreen(vm: MainViewModel) {
                     Text(p?.title ?: "تصفح", style = MaterialTheme.typography.titleLarge, color = Ivory, maxLines = 1)
                     if (p != null) Text(p.author.substringBefore(" ("), style = MaterialTheme.typography.bodySmall, color = Ivory.copy(alpha = 0.85f), maxLines = 1)
                 }
-                Spacer(Modifier.width(48.dp))
+                Text(if (vm.browseContinuous) "مادة مادة" else "مستمر", color = Ivory, fontSize = 13.sp, textAlign = TextAlign.Center,
+                    modifier = Modifier.width(64.dp).clip(RoundedCornerShape(10.dp)).clickable { vm.setBrowseContinuous(!vm.browseContinuous) }.padding(vertical = 8.dp).testTag("browse_mode"))
             }
         }
+        if (vm.browseContinuous) ContinuousBook(vm, Modifier.weight(1f))
+        else {
         if (e == null) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { Text(if (vm.browseLetter == null) "…" else "لا مواد في هذا القسم.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(24.dp)) }
         else LazyColumn(Modifier.weight(1f).testTag("browse_list"), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item {
@@ -424,6 +427,7 @@ fun BrowseScreen(vm: MainViewModel) {
                         color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.fillMaxWidth().padding(14.dp).testTag("browse_body"))
                 }
             }
+        }
         }
         Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp).testTag("letters")) {
@@ -525,3 +529,47 @@ fun SimpleSlider(value: Float, min: Float, max: Float, modifier: Modifier, onCha
 private fun Modifier.androidx_pointer(onX: (Float) -> Unit, onWidth: (Float) -> Unit): Modifier =
     this.pointerInput(Unit) { detectTapGestures { onX(it.x) } }
         .pointerInput(Unit) { detectHorizontalDragGestures(onDragStart = { onX(it.x) }) { change, _ -> onWidth(size.width.toFloat()); onX(change.position.x) } }
+
+
+private val AR_RANGE = '\u0621'..'\u064a'
+private fun letterOf(headword: String): String = Normalizer.norm(headword).firstOrNull { it in AR_RANGE }?.toString().orEmpty()
+
+/** The dictionary as one continuous page: a banner at each new letter (or each new باب in a thematic book), entries
+ *  run on in the printed-dictionary manner (bold headword, dash, text). Two columns on wide screens. */
+@Composable
+fun ContinuousBook(vm: MainViewModel, modifier: Modifier) {
+    val rows = vm.browseRows
+    val p = vm.browsePack?.let { vm.pack(it) }
+    val thematic = p?.kind == "thematic"
+    val cfg = androidx.compose.ui.platform.LocalConfiguration.current
+    val cols = if (cfg.screenWidthDp >= 600) 2 else 1
+    val state = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+    LaunchedEffect(vm.browseLetter, vm.browsePack) { state.scrollToItem(0) }
+    val lastVisible by remember { derivedStateOf { state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 } }
+    LaunchedEffect(lastVisible, rows.size) { if (rows.isNotEmpty() && lastVisible >= state.layoutInfo.totalItemsCount - 12) vm.browseMore() }
+    if (rows.isEmpty()) { Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Text("…", color = MaterialTheme.colorScheme.onSurfaceVariant) }; return }
+    androidx.compose.foundation.lazy.grid.LazyVerticalGrid(androidx.compose.foundation.lazy.grid.GridCells.Fixed(cols), modifier.testTag("browse_book"),
+        state = state, contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        var prevKey = ""
+        for (r in rows) {
+            val key = if (thematic) r.key else letterOf(r.headword)
+            if (key.isNotEmpty() && key != prevKey) {
+                prevKey = key
+                item(key = "b:" + r.id, span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                    OrnateBanner(if (thematic) key else "حرف $key", Modifier.padding(vertical = 6.dp).testTag("book_banner"), fontSize = if (thematic) 18 else 22)
+                }
+            }
+            item(key = "e:" + r.id) {
+                val body = if (vm.showTashkeel) r.body else Normalizer.plain(r.body)
+                val more = r.body.length >= 1400
+                val text = androidx.compose.ui.text.buildAnnotatedString {
+                    withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontFamily = NaskhFamily)) { append(r.headword) }
+                    append(" \u2014 "); append(body.trim()); if (more) append(" \u2026")
+                }
+                Text(text, fontFamily = entryFontOf(vm.entryFont), fontSize = vm.entrySize.sp, lineHeight = (vm.entrySize * vm.lineSpacing).sp, textAlign = TextAlign.Justify,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.fillMaxWidth().clickable { vm.open(vm.browsePack ?: "", r.id) }.padding(vertical = 2.dp).testTag("browse_item"))
+            }
+        }
+    }
+}

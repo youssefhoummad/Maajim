@@ -154,9 +154,40 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var browseNext by mutableStateOf<Pair<Long, String>?>(null); private set
     var browseLetter by mutableStateOf<String?>(null); private set
 
-    fun browse(id: String) { browsePack = id; browseLetter = null; browseEntry = null; tab = Tab.BROWSE; browseOpen(null) }
+    /** Continuous browsing (the default): the dictionary reads like a printed book, entries one after another. */
+    var browseContinuous by mutableStateOf(prefs.getBoolean("browse_cont", true))
+    val browseRows = mutableStateListOf<BrowseRow>()
+    private var browseEnd by mutableStateOf(false)
+    private var browseBusy = false
+    fun setBrowseContinuous(on: Boolean) {
+        browseContinuous = on; prefs.edit().putBoolean("browse_cont", on).apply()
+        val first = browseRows.firstOrNull()?.id
+        if (on) startRows(browseLetter?.let { Normalizer.norm(it) }) else if (first != null) browsePack?.let { loadBrowseEntry(it, first) }
+    }
+    private fun startRows(from: String?) {
+        val p = browsePack ?: return
+        browseRows.clear(); browseEnd = false; browseBusy = false
+        viewModelScope.launch {
+            val rows = withContext(Dispatchers.IO) { if (alphaFor(p)) SearchEngine.browse(store, p, from, true, 40) else SearchEngine.browseById(store, p, 0L, true, 40) }
+            browseRows.addAll(rows); if (rows.size < 40) browseEnd = true
+        }
+    }
+    fun browseMore() {
+        val p = browsePack ?: return; val last = browseRows.lastOrNull() ?: return
+        if (browseEnd || browseBusy) return
+        browseBusy = true
+        viewModelScope.launch {
+            val rows = withContext(Dispatchers.IO) { if (alphaFor(p)) SearchEngine.browse(store, p, last.key, false, 40) else SearchEngine.browseById(store, p, last.id, false, 40) }
+            // rows with an identical key can repeat across the keyset boundary; keep ids unique
+            val seen = browseRows.map { it.id }.toHashSet()
+            browseRows.addAll(rows.filter { it.id !in seen }); if (rows.size < 40) browseEnd = true
+            browseBusy = false
+        }
+    }
 
-    fun browseJump(letter: String) { browseLetter = letter; browseOpen(letter) }
+    fun browse(id: String) { browsePack = id; browseLetter = null; browseEntry = null; tab = Tab.BROWSE; if (browseContinuous) startRows(null) else browseOpen(null) }
+
+    fun browseJump(letter: String) { browseLetter = letter; if (browseContinuous) startRows(Normalizer.norm(letter)) else browseOpen(letter) }
 
     fun browseGoto(id: Long) { val p = browsePack ?: return; loadBrowseEntry(p, id) }
 

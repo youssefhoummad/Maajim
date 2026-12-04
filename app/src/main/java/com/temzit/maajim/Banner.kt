@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -56,13 +57,15 @@ private fun DrawScope.star(cx: Float, cy: Float, r: Float, c: Color, sw: Float) 
 }
 
 @Composable
-fun OrnateBanner(text: String, modifier: Modifier = Modifier, fill: Color = Petrol, line: Color = Gold, ink: Color = Ivory, height: Int = 46, fontSize: Int = 22) {
+fun OrnateBanner(text: String, modifier: Modifier = Modifier, fill: Color = Color.Unspecified, line: Color = Gold, ink: Color = Ivory, height: Int = 46, fontSize: Int = 22) {
+    val dark = androidx.compose.material3.MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val fillC = if (fill != Color.Unspecified) fill else if (dark) Color(0xFF1B7A70) else Petrol
     Box(modifier.fillMaxWidth().height(height.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width; val h = size.height; val px = 1.dp.toPx()
             val outer = band(w, h, 1.2f * px)
             val inner = band(w, h, 5f * px)
-            drawPath(inner, fill)
+            drawPath(inner, fillC)
             clipPath(inner) {
                 val cell = h * 0.9f; var x = -cell / 2f; var row = 0
                 while (x < w + cell) { star(x, h / 2f, cell * 0.46f, Color.White.copy(alpha = 0.10f), 0.8f * px)
