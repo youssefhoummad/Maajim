@@ -26,7 +26,7 @@ def extract(secs):
     out = []; seen = set()
     for si, x in enumerate(secs):
         for s in sentences(x['body']):
-            s = s.strip('"')
+            s = s.strip('"').replace('آل', 'ال').replace('إبن', 'ابن').replace('آبن', 'ابن')
             toks = s.split(' ')
             # 1. graded chain
             if toks[0] in ('إذا', 'فإذا', 'وإذا') and ' فهو ' in ' ' + s + ' ' or ' فهو ' in s and s.startswith(('إذا', 'فإذا')):
