@@ -48,6 +48,27 @@ object SearchEngine {
         }
     }
 
+    /** المخصص is run-on prose, "[authority] word - meaning". The term table lists only the explained words;
+     *  authority names (ابن دريد, أبو عبيد ...) are never terms. Returns (entryId, term, "authority: meaning"). */
+    private fun termRows(db: SQLiteDatabase, qn: String): List<Triple<Long, String, String>> {
+        val stem = Normalizer.stripAl(qn)
+        val keys = listOf(qn, "ال$stem", stem).distinct()
+        val out = ArrayList<Triple<Long, String, String>>()
+        runCatching {
+            db.rawQuery("SELECT entry_id, term, attr, gloss FROM term WHERE term_norm IN (${keys.joinToString(",") { "?" }}) LIMIT 40", keys.toTypedArray()).use { c ->
+                while (c.moveToNext()) {
+                    val who = c.getString(2).orEmpty()
+                    out.add(Triple(c.getLong(0), c.getString(1), (if (who.isNotEmpty()) "قال $who: " else "") + c.getString(3)))
+                }
+            }
+        }
+        return out
+    }
+
+    private val LEAD_NAME = Regex("^(?:(?:ابن|أبو|أبي|أبا|صاحب)\\s+\\S+|سيبويه|الأصمعي|الفارسي|ثعلب|قطرب|الفراء|الكسائي|اللحياني)[،:\\s]+")
+    /** A chapter snippet must not open with an authority's name as if it were the headword. */
+    private fun stripLead(s: String) = LEAD_NAME.replace(s, "").ifBlank { s }
+
     private fun snippet(body: String, at: Int): String {
         val s = (at - 30).coerceAtLeast(0)
         val t = body.substring(s, (s + SNIP).coerceAtMost(body.length)).replace('\n', ' ')
@@ -82,6 +103,7 @@ object SearchEngine {
     private fun wordSearch(db: SQLiteDatabase, q: String, level: Level, put: (Long, String, String, Int, Int) -> Unit) {
         val qp = Normalizer.plain(q).trim(); val qn = Normalizer.norm(q).trim(); val qc = qn.replace(" ", "")
         fun run(sql: String, arg: String, score: Int) = query(db, sql, arrayOf(arg)) { put(it.getLong(0), it.getString(1), it.getString(2), score, 0) }
+        if (level != Level.ROOT) for ((id, term, gloss) in termRows(db, qn)) put(id, term, gloss, 98, 0)
         when (level) {
             Level.EXACT -> {
                 run("SELECT $COLS FROM entry e WHERE e.hw_plain = ? LIMIT $LIMIT", qp, 100)
@@ -206,15 +228,19 @@ object SearchEngine {
         val titleHits = ArrayList<Hit>(); val seen = HashSet<String>()
         for (p in packs) {
             val db = store.db(p.id) ?: continue
+            for ((id, term, gloss) in termRows(db, qn)) {
+                val h = Hit(p.id, p.title, id, term, snippet(gloss, 0), 110)
+                if (seen.add(h.packId + ":" + h.entryId)) titleHits.add(h)
+            }
             val cond = words.joinToString(" OR ") { "(' ' || e.hw_norm || ' ') LIKE '% ' || ? || ' %' OR (' ' || e.hw_norm || ' ') LIKE '% ال' || ? || ' %'" }
             if (cond.isNotEmpty()) query(db, "SELECT $COLS FROM entry e WHERE $cond LIMIT 30", words.flatMap { listOf(it, it) }.toTypedArray()) {
-                val h = Hit(p.id, p.title, it.getLong(0), it.getString(1), snippet(it.getString(2), 0), 100)
+                val h = Hit(p.id, p.title, it.getLong(0), it.getString(1), snippet(stripLead(it.getString(2)), 0), 100)
                 if (seen.add(h.packId + ":" + h.entryId)) titleHits.add(h)
             }
             if (words.isNotEmpty()) try {
                 val marks = words.joinToString(",") { "?" }
                 query(db, "SELECT DISTINCT $COLS FROM keyword k JOIN entry e ON e.id = k.entry_id WHERE k.term_norm IN ($marks) LIMIT 30", words.toTypedArray()) {
-                    val h = Hit(p.id, p.title, it.getLong(0), it.getString(1), snippet(it.getString(2), 0), 70)
+                    val h = Hit(p.id, p.title, it.getLong(0), it.getString(1), snippet(stripLead(it.getString(2)), 0), 70)
                     if (seen.add(h.packId + ":" + h.entryId)) titleHits.add(h)
                 }
             } catch (_: Exception) { }

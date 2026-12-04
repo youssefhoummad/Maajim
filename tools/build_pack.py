@@ -2,7 +2,7 @@
 """Build .maj packs (zip: pack.db + manifest.json) from the mysamai/m3ajim parquet files."""
 import sys, os, json, sqlite3, zipfile, re, time
 import pyarrow.parquet as pq
-import thematic
+import thematic, mukhassas_terms
 
 # Arabic-Indic digits -> Western digits (Western digits everywhere, matching shipped packs)
 AR_INDIC = str.maketrans('٠١٢٣٤٥٦٧٨٩', '0123456789')
@@ -300,6 +300,13 @@ def build_thematic(pid):
         db.execute('INSERT INTO body_fts(docid, body_norm) VALUES(?,?)', (i, norm(hw + ' ' + x['body'])))
     nkw = build_keywords(db)
     print(pid, nkw, 'keywords')
+    if p['mode'] == 'mukhassas':
+        db.execute('CREATE TABLE term(term_norm TEXT NOT NULL, term TEXT NOT NULL, entry_id INTEGER NOT NULL, attr TEXT, gloss TEXT)')
+        nt = 0
+        for si, term, attr, gloss in mukhassas_terms.extract(secs):
+            db.execute('INSERT INTO term VALUES(?,?,?,?,?)', (norm(term), term, si + 1, attr, gloss)); nt += 1
+        db.execute('CREATE INDEX idx_term ON term(term_norm)')
+        print(pid, nt, 'explained-word terms (authority names excluded)')
     finish(db, pid, p, len(secs), 0, path, OI_LICENSE, p['cite'], 'thematic')
 
 if __name__ == '__main__' and os.environ.get('M3_THEMATIC', '1') == '1':

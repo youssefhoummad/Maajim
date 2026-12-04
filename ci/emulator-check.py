@@ -128,6 +128,16 @@ tap(gh[0]); wait(lambda: by_id('entry_body'), 20, 'ghani entry')
 wait(lambda: by_id('same_root'), 30, 'same-root words in الغني')
 shot('19-ghani-same-root'); no_indic_digits()
 sh('input', 'keyevent', '4'); time.sleep(1)
+# المخصص: an authority's name is never an entry. الدغل must lead with the word, the name only labels the quote.
+go(tab='search', q='الدغل', level='ortho', text='0'); wait(lambda: by_id('hit'), 30, 'hits الدغل'); time.sleep(2)
+shot('20-dughul')
+heads = []
+for n in by_id('hit'):
+    heads += [(c.get('text') or '').strip() for c in n.iter() if (c.get('text') or '').strip()]
+print('hit texts for الدغل:', heads)
+strip_d = lambda t: re.sub('[\u064b-\u0652]', '', t)
+assert any(strip_d(h) == 'الدغل' for h in heads), 'الدغل is a headword hit'
+assert not any(h.startswith(('أبو ', 'ابن ', 'صاحب ', 'أبو\u00a0')) for h in heads), 'no authority name opens a hit headword or snippet'
 # thematic browsing
 go(tab='meanings'); wait(lambda: by_id('topic'), 30, 'topics'); shot('07-meanings-topics'); no_indic_digits()
 tap(by_id('topic')[1]); wait(lambda: by_id('section'), 20, 'sections'); shot('08-meanings-sections')
