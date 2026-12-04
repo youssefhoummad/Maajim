@@ -4,6 +4,7 @@ import re
 PAGE = re.compile(r'PageV(\d+)P(\d+)')
 MS = re.compile(r'\s*ms\d{3,5}\s*')
 FN = re.compile(r'(?<=[\u0621-\u064a])\d+(?![\d])')
+AUTH_LEAD = re.compile(r'^(?:(?:ابن|أبو|أبي|أبا|صاحب)\s+\S+|سيبويه|الأصمعي|الفارسي|ثعلب|قطرب|الفراء|الكسائي|اللحياني)\b')
 HEAD_PREFIX = re.compile(r'^(\|+|\$\s*\d*\s*-?|\|\s*\d+\s*-)\s*')
 
 def clean_title(t):
@@ -67,6 +68,10 @@ def parse(path, mode):
             if not t or re.fullmatch(r'[\d\s\-]+', t): continue
             if mode == 'mukhassas':
                 if re.match(r'^(السفر|الجزء|المجلد)\b', t) or 'من كتاب المخصص' in t: continue
+                # a 'heading' that is really a statement opened by an authority's name (ابن السكيت صقلت السيف ...) is
+                # body text the source mis-tagged: keep it in the section it belongs to, never as its own entry
+                if AUTH_LEAD.match(t) and len(t.split()) >= 5 and cur is not None:
+                    cur['paras'].append(t); continue
                 if re.match(r'^كتاب\b', t) and ev[1] == 1: kitab, bab = t, ''; new(t, kitab, '')
                 elif re.match(r'^(باب|هذا باب)\b', t): bab = t; new(t, kitab, bab)
                 else: new(t, kitab, bab)
