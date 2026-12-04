@@ -73,7 +73,7 @@ go(tab='search'); time.sleep(3.5); shot('01b-search-empty')
 go(tab='home'); time.sleep(2); sh('input', 'swipe', '540', '1700', '540', '700', '300'); time.sleep(1.5); shot('01c-home-scrolled')
 assert by_id('dict_mukhassas'), 'thematic dictionaries get their own row on home'
 go(tab='home')
-assert any('مادة في 7 معاجم' in t for t in texts()), 'expected 7 packs'
+assert any('مادة في 10 معاجم' in t for t in texts()), 'expected 10 packs'
 # home search box opens the keyboard when tapped
 tap(by_id('home_search')[0]); time.sleep(3)
 f = by_id('search_field')
@@ -119,6 +119,14 @@ assert not by_id('fav_toggle'), 'favorite icon removed from top bar'
 # open the ⋮ menu and photograph it (evidence that مفضلة lives there); popups are invisible to uiautomator, so no item tap
 tap(by_id('entry_more')[0]); time.sleep(2); shot('05b-entry-menu')
 sh('input', 'keyevent', '4'); time.sleep(1)
+sh('input', 'keyevent', '4'); time.sleep(1)
+# modern dictionaries: هاتف exists only in the new packs; the الغني entry offers same-root words
+go(tab='search', q='هاتف', level='ortho', text='0'); wait(lambda: by_id('hit'), 30, 'hits هاتف')
+gh = [n for n in by_id('hit') if any('معجم الغني' in (c.get('text') or '') for c in n.iter())]
+assert gh, 'الغني hit for هاتف'
+tap(gh[0]); wait(lambda: by_id('entry_body'), 20, 'ghani entry')
+wait(lambda: by_id('same_root'), 30, 'same-root words in الغني')
+shot('19-ghani-same-root'); no_indic_digits()
 sh('input', 'keyevent', '4'); time.sleep(1)
 # thematic browsing
 go(tab='meanings'); wait(lambda: by_id('topic'), 30, 'topics'); shot('07-meanings-topics'); no_indic_digits()

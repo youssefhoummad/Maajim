@@ -3,6 +3,9 @@
 import sys, os, json, sqlite3, zipfile, re, time
 import pyarrow.parquet as pq
 import thematic
+
+# Arabic-Indic digits -> Western digits (Western digits everywhere, matching shipped packs)
+AR_INDIC = str.maketrans('٠١٢٣٤٥٦٧٨٩', '0123456789')
 from norm import norm, plain, root_candidates, strip_al
 SRC = os.environ.get('M3_SRC', os.path.expanduser('~'))
 OUT = os.environ.get('M3_OUT', os.path.expanduser('~/maajim/packs'))
@@ -25,9 +28,26 @@ PACKS = {
  'maqayis':dict(src='مقاييس اللغة', title='مقاييس اللغة', author='ابن فارس (ت 395 هـ)', kind='root', order=3),
  'qamus':  dict(src='القاموس المحيط', title='القاموس المحيط', author='الفيروزآبادي (ت 817 هـ)', kind='word', order=4),
  'jamhara':dict(src='جمهرة اللغة', title='جمهرة اللغة', author='ابن دريد (ت 321 هـ)', kind='root', order=5),
+ 'ghani':  dict(src='معجم المغني', title='معجم الغني', author='عبد الغني أبو العزم', kind='word', order=9, split=True),
+ 'wasit':  dict(src='المعجم الوسيط', title='المعجم الوسيط', author='مجمع اللغة العربية بالقاهرة (الطبعة الثانية 1972 م)', kind='word', order=10),
+ 'raed':   dict(src='معجم الرائد', title='الرائد', author='جبران مسعود، دار العلم للملايين', kind='word', order=11),
 }
 def build(pid, roots, words, rootset):
     p = PACKS[pid]; rows = [r for r in roots if r['dictionary_name'] == p['src']]
+    if p.get('split'):
+        # معجم الغني: each parquet row is a bracketed-root section holding many word entries
+        # separated by a --- line; explode into one row per word, keeping the true root.
+        ex = []
+        for r in sorted(rows, key=lambda r: r['id']):
+            for c in re.split(r'\n\s*---+\s*\n', r['definition']):
+                c = c.strip()
+                m = re.match(r'^(.{1,40}?)\s+-\s+', c)
+                if not m: continue
+                b = c[m.end():].strip()
+                br = re.search(r'\[(.+?)\]', b)
+                ex.append({'id': r['id'], 'root': m.group(1).strip(), 'definition': b,
+                           '_root': re.sub(r'\s+', '', br.group(1)) if br else None})
+        rows = ex
     path = f'/tmp/{pid}.db'
     if os.path.exists(path): os.remove(path)
     db = sqlite3.connect(path)
@@ -38,12 +58,16 @@ def build(pid, roots, words, rootset):
     CREATE VIRTUAL TABLE body_fts USING fts4(content="", tokenize=unicode61, body_norm);''')
     n = 0
     for i, r in enumerate(sorted(rows, key=lambda r: r['id']), 1):
-        hw = r['root'].strip(); body = r['definition'].replace('\r','').strip()
+        hw = r['root'].strip(); body = r['definition'].replace('\r','').strip().translate(AR_INDIC)
         if p['kind'] == 'root':
             root = re.sub(r'[\s\-\[\]]', '', hw); hwn = norm(root); rn = hwn
         else:
-            hwn = norm(hw); cands = root_candidates(hw)
-            rn = next((c for c in cands if c in rootset), strip_al(hwn)); root = rn
+            hwn = norm(hw)
+            if r.get('_root'):
+                rn = norm(r['_root']); root = rn
+            else:
+                cands = root_candidates(hw)
+                rn = next((c for c in cands if c in rootset), strip_al(hwn)); root = rn
         db.execute('INSERT INTO entry VALUES(?,?,?,?,?,?,?,NULL,NULL,NULL,NULL)', (i, hw, plain(hw), hwn, root, rn, body))
         db.execute('INSERT INTO body_fts(docid, body_norm) VALUES(?,?)', (i, norm(body)))
         r['_new'] = i; n += 1

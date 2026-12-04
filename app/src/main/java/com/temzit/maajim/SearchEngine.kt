@@ -173,6 +173,15 @@ object SearchEngine {
         return out
     }
 
+    /** Other entries in the SAME pack sharing this entry's root - the derivatives panel on the entry page. */
+    fun sameRoot(store: PackStore, packId: String, root: String, excludeId: Long, limit: Int = 40): List<Pair<Long, String>> {
+        if (root.isEmpty()) return emptyList()
+        val db = store.db(packId) ?: return emptyList()
+        return db.rawQuery("SELECT id, headword FROM entry WHERE root_norm = ? AND id <> ? ORDER BY hw_norm, id LIMIT ?", arrayOf(root, excludeId.toString(), limit.toString())).use { c ->
+            buildList { while (c.moveToNext()) add(c.getLong(0) to (c.getString(1) ?: "")) }
+        }
+    }
+
     // ---- thematic browsing
     fun topics(store: PackStore, packId: String): List<TopicGroup> {
         val db = store.db(packId) ?: return emptyList()

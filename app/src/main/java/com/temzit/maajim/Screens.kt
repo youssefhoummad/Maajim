@@ -3,10 +3,12 @@ package com.temzit.maajim
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -263,6 +265,7 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), shape = RoundedCornerShape(16.dp),
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)), modifier = Modifier.fillMaxWidth()) {
                         Column {
+                            SelectionContainer {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 for ((pi, p) in paragraphs.withIndex()) {
                                     val plain = Normalizer.plain(p)
@@ -275,6 +278,19 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
                                             Text(annotated, fontFamily = fam, fontSize = vm.entrySize.sp, lineHeight = (vm.entrySize * vm.lineSpacing).sp, textAlign = TextAlign.Justify, color = MaterialTheme.colorScheme.onSecondaryContainer)
                                         }
                                     } else Text(annotated, fontFamily = fam, fontSize = vm.entrySize.sp, lineHeight = (vm.entrySize * vm.lineSpacing).sp, textAlign = TextAlign.Justify, color = MaterialTheme.colorScheme.onSurface)
+                                }
+                            }
+                            }
+                        }
+                    }
+                }
+                if (vm.sameRoot.isNotEmpty()) {
+                    item { Text("من الجذر نفسه في هذا المعجم", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface) }
+                    item {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("same_root")) {
+                            items(vm.sameRoot, key = { it.first }) { (id, hw) ->
+                                Surface(onClick = { vm.open(e.packId, id) }, shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.secondaryContainer) {
+                                    Text(hw, fontFamily = NaskhFamily, fontSize = 18.sp, color = MaterialTheme.colorScheme.onSecondaryContainer, maxLines = 1, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
                                 }
                             }
                         }
