@@ -47,12 +47,6 @@ def build(pid, roots, words, rootset):
                 ex.append({'id': r['id'], 'root': m.group(1).strip(), 'definition': b,
                            '_root': re.sub(r'\s+', '', br.group(1)) if br else None})
         rows = ex
-    chains = {}
-    if p['mode'] == 'fiqh':
-        # authority chain leaves the title: it becomes a source line at the end of the body only
-        for i, x in enumerate(secs):
-            t, ch = fiqh_terms.split_heading(x['headword'])
-            if ch: x['headword'] = t; x['body'] = x['body'] + '\n\n[المصدر: ' + ch + ']'
     path = f'/tmp/{pid}.db'
     if os.path.exists(path): os.remove(path)
     db = sqlite3.connect(path)
