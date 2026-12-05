@@ -10,4 +10,6 @@ Offline Arabic dictionary app for Android. RTL, no INTERNET permission, no track
 
 Data licenses are non-commercial. The app must stay free. Fonts are SIL OFL.
 
+Downloads (APK + dictionary packs) are published on [Maajim-assets releases](https://github.com/youssefhoummad/Maajim-assets/releases); this repository carries source code only.
+
 See [ATTRIBUTION.md](ATTRIBUTION.md) for the sources and licences of the bundled dictionaries, and how to ask for removal of a text.
