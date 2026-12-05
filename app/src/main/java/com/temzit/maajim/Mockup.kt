@@ -393,11 +393,12 @@ fun HistoryScreen(vm: MainViewModel) {
 fun BrowseScreen(vm: MainViewModel) {
     val p = vm.browsePack?.let { vm.pack(it) }
     val e = vm.browseEntry
+    val thematic = p?.kind == "thematic"
     val chrome = !(vm.browseContinuous && vm.browseImmersive)
     Column(Modifier.fillMaxSize()) {
         if (chrome) Surface(color = headerBg()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { vm.tab = Tab.HOME }, modifier = Modifier.testTag("back")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع", tint = Ivory) }
+                IconButton(onClick = { vm.tab = if (thematic) Tab.MEANINGS else Tab.HOME }, modifier = Modifier.testTag("back")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع", tint = Ivory) }
                 val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
                 if (wide && vm.browseContinuous) vm.browseFirst?.let {
                     Text(it.headword, fontFamily = NaskhFamily, fontSize = 18.sp, color = Gold, maxLines = 1, modifier = Modifier.padding(horizontal = 8.dp).testTag("running_head"))
@@ -423,7 +424,8 @@ fun BrowseScreen(vm: MainViewModel) {
             }
             item {
                 val lt = remember(e.headword) { Normalizer.plain(e.headword).firstOrNull { it in '\u0621'..'\u064a' }?.toString().orEmpty() }
-                if (lt.isNotEmpty()) OrnateBanner("حرف " + (vm.browseLetter ?: lt), Modifier.testTag("letter_banner"))
+                if (thematic) OrnateBanner(e.path, Modifier.testTag("letter_banner"), fontSize = 17)
+                else if (lt.isNotEmpty()) OrnateBanner("حرف " + (vm.browseLetter ?: lt), Modifier.testTag("letter_banner"))
             }
             item {
                 Text(e.headword, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 26.sp, color = MaterialTheme.colorScheme.primary,
@@ -448,7 +450,8 @@ fun BrowseScreen(vm: MainViewModel) {
                 Text(if (vm.browsePos > 0 && total > 0) "المادة ${vm.browsePos} من $total" else "", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        if (chrome) Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+        if (chrome && thematic) TextButton(onClick = { vm.tab = Tab.MEANINGS }, modifier = Modifier.fillMaxWidth().testTag("book_index")) { Text("فهرس الموضوعات والأبواب") }
+        if (chrome && !thematic) Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp).testTag("letters")) {
                 for (l in listOf("ا", "ب", "ت", "ث", "ج", "ح", "خ", "د", "ذ", "ر", "ز", "س", "ش", "ص", "ض", "ط", "ظ", "ع", "غ", "ف", "ق", "ك", "ل", "م", "ن", "ه", "و", "ي")) {
                     val sel = vm.browseLetter == l
@@ -563,7 +566,7 @@ fun ContinuousBook(vm: MainViewModel, modifier: Modifier) {
     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
     val cols = if (cfg.screenWidthDp >= 600) 2 else 1
     val state = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
-    LaunchedEffect(vm.browseLetter, vm.browsePack) { state.scrollToItem(0) }
+    LaunchedEffect(vm.browseLetter, vm.browsePack, rows.firstOrNull()?.id) { state.scrollToItem(0) }
     val lastVisible by remember { derivedStateOf { state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 } }
     LaunchedEffect(lastVisible, rows.size) { if (rows.isNotEmpty() && lastVisible >= state.layoutInfo.totalItemsCount - 12) vm.browseMore() }
     val firstId by remember { derivedStateOf { state.layoutInfo.visibleItemsInfo.firstOrNull { (it.key as? String)?.startsWith("e:") == true }?.key?.toString()?.removePrefix("e:")?.toLongOrNull() } }
@@ -576,12 +579,19 @@ fun ContinuousBook(vm: MainViewModel, modifier: Modifier) {
     androidx.compose.foundation.lazy.grid.LazyVerticalGrid(androidx.compose.foundation.lazy.grid.GridCells.Fixed(cols), Modifier.testTag("browse_book").pointerInput(Unit) { detectTapGestures(onTap = { vm.toggleImmersive() }) },
         state = state, contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         var prevKey = ""
+        var prevSection = ""
         for (r in rows) {
             val key = if (thematic) r.key else letterOf(r.headword)
             if (key.isNotEmpty() && key != prevKey) {
-                prevKey = key
+                prevKey = key; prevSection = ""
                 item(key = "b:" + r.id, span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                     OrnateBanner(if (thematic) key else "حرف $key", Modifier.padding(vertical = 6.dp).testTag("book_banner"), fontSize = if (thematic) 18 else 22)
+                }
+            }
+            if (thematic && r.section.isNotBlank() && r.section != prevSection) {
+                prevSection = r.section
+                item(key = "s:" + r.id, span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                    OrnateBanner(r.section, Modifier.padding(vertical = 4.dp).testTag("section_banner"), fontSize = 17)
                 }
             }
             item(key = "e:" + r.id) {

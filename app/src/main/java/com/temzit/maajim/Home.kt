@@ -63,7 +63,7 @@ fun HomeTab(vm: MainViewModel) {
                         words.forEachIndexed { i, p -> DictCard(p, i) { vm.browse(p.id) } }
                     }
                     if (themes.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        themes.forEachIndexed { i, p -> DictCard(p, i + words.size) { vm.tab = Tab.MEANINGS } }
+                        themes.forEachIndexed { i, p -> DictCard(p, i + words.size) { vm.browseThematic(p.id) } }
                     }
                 }
             }

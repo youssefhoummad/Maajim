@@ -182,6 +182,24 @@ except AssertionError:
 time.sleep(1)
 shot('10c-meaning-nakhl')
 assert 'النخل' in ' '.join(texts()), 'نخل finds the palm chapters'
+# The thematic index exposes continuous reading without replacing topic navigation.
+go(tab='meanings', mq=''); wait(lambda: by_id('meaning_book'), 30, 'thematic reading button')
+tap(by_id('meaning_book')[0]); wait(lambda: by_id('browse_item'), 45, 'thematic book from index')
+assert by_id('book_index'), 'topic index replaces alphabet strip'
+assert not by_id('letters'), 'thematic books have no alphabet strip'
+shot('27-thematic-index-book')
+# Both thematic dictionaries retain source order, banners, position and immersive reading.
+for pack in ['mukhassas', 'fiqhlugha']:
+    go(browse=pack); wait(lambda: by_id('browse_item'), 45, pack + ' continuous book')
+    wait(lambda: any('المادة ' in t and ' من ' in t for t in texts()), 30, pack + ' position')
+    assert by_id('book_banner'), pack + ' topic banner'
+    assert not by_id('letters'), pack + ' has no alphabet strip'
+    shot('28-thematic-' + pack); no_indic_digits()
+    tap(by_id('browse_item')[0]); time.sleep(1)
+    assert not by_id('book_footer') and not by_id('book_index'), 'thematic immersive hides chrome'
+    shot('29-immersive-' + pack)
+    tap(by_id('browse_item')[0]); time.sleep(1)
+    assert by_id('book_footer') and by_id('book_index'), 'thematic tap restores chrome'
 # book browse: one entry per page; السابقة/التالية walk the same dictionary, the letter bar jumps sections
 go(browse='lisan'); wait(lambda: by_id('browse_item'), 60, 'continuous book'); time.sleep(2)
 shot('17-browse'); no_indic_digits()

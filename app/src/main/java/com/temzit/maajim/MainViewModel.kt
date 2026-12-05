@@ -177,15 +177,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var browseEnd by mutableStateOf(false)
     private var browseBusy = false
     fun chooseBrowseMode(on: Boolean) {
+        if (on && browseEntry != null && browsePack?.let { !alphaFor(it) } == true) browseStartId = browseEntry!!.entryId
         browseContinuous = on; prefs.edit().putBoolean("browse_cont", on).apply()
-        val first = browseRows.firstOrNull()?.id
+        val first = browseFirst?.id ?: browseRows.firstOrNull()?.id
         if (on) startRows(browseLetter?.let { Normalizer.norm(it) }) else if (first != null) browsePack?.let { loadBrowseEntry(it, first) }
     }
+    private var browseStartId = 0L
     private fun startRows(from: String?) {
         val p = browsePack ?: return
         browseRows.clear(); browseEnd = false; browseBusy = false; browseFirst = null; browseLast = null; browsePos = 0
         viewModelScope.launch {
-            val rows = withContext(Dispatchers.IO) { if (alphaFor(p)) SearchEngine.browse(store, p, from, true, 40) else SearchEngine.browseById(store, p, 0L, true, 40) }
+            val rows = withContext(Dispatchers.IO) { if (alphaFor(p)) SearchEngine.browse(store, p, from, true, 40) else SearchEngine.browseById(store, p, browseStartId, true, 40) }
             browseRows.addAll(rows); if (rows.size < 40) browseEnd = true
         }
     }
@@ -202,7 +204,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun browse(id: String) { browsePack = id; browseLetter = null; browseEntry = null; browseImmersive = false; tab = Tab.BROWSE; if (browseContinuous) startRows(null) else browseOpen(null) }
+    fun browse(id: String) { browseStartId = 0L; browsePack = id; browseLetter = null; browseEntry = null; browseImmersive = false; tab = Tab.BROWSE; if (browseContinuous) startRows(null) else browseOpen(null) }
+
+    fun browseThematic(id: String, fromId: Long = 0L) {
+        browseStartId = fromId; browsePack = id; browseLetter = null; browseEntry = null
+        browseImmersive = false; browseContinuous = true; tab = Tab.BROWSE; startRows(null)
+    }
 
     fun browseJump(letter: String) { browseLetter = letter; if (browseContinuous) startRows(Normalizer.norm(letter)) else browseOpen(letter) }
 
@@ -211,7 +218,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun browseOpen(from: String?) {
         val p = browsePack ?: return
         viewModelScope.launch {
-            val first = withContext(Dispatchers.IO) { SearchEngine.browse(store, p, from, true, 1).firstOrNull()?.id }
+            val first = withContext(Dispatchers.IO) { (if (alphaFor(p)) SearchEngine.browse(store, p, from, true, 1) else SearchEngine.browseById(store, p, browseStartId, true, 1)).firstOrNull()?.id }
             if (first == null) { browseEntry = null; browsePrev = null; browseNext = null } else loadBrowseEntry(p, first)
         }
     }
@@ -219,8 +226,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun loadBrowseEntry(p: String, id: Long) {
         viewModelScope.launch {
             val d = withContext(Dispatchers.IO) { SearchEngine.entry(store, packs, p, id) } ?: return@launch
-            val prv = withContext(Dispatchers.IO) { SearchEngine.neighbor(store, p, id, -1, true) }
-            val nxt = withContext(Dispatchers.IO) { SearchEngine.neighbor(store, p, id, 1, true) }
+            val prv = withContext(Dispatchers.IO) { SearchEngine.neighbor(store, p, id, -1, alphaFor(p)) }
+            val nxt = withContext(Dispatchers.IO) { SearchEngine.neighbor(store, p, id, 1, alphaFor(p)) }
             browseEntry = d; browsePrev = prv; browseNext = nxt
         }
     }

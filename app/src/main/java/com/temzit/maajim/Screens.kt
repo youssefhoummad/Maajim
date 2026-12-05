@@ -398,6 +398,9 @@ fun MeaningsTab(vm: MainViewModel, onInstall: () -> Unit) {
         if (packs.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (p in packs) FilterChip(selected = vm.mPack == p.id, onClick = { vm.pickMeaningPack(p.id) }, label = { Text(p.title) })
         }
+        vm.mPack?.let { id ->
+            TextButton(onClick = { vm.browseThematic(id) }, modifier = Modifier.fillMaxWidth().testTag("meaning_book")) { Text("تصفح الكتاب باستمرار") }
+        }
         val g = vm.mGroup
         if (g == null) {
             val p = packs.firstOrNull { it.id == vm.mPack }
@@ -426,6 +429,7 @@ fun MeaningsTab(vm: MainViewModel, onInstall: () -> Unit) {
                             Column(Modifier.padding(14.dp)) {
                                 Text(s.title, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = MaterialTheme.colorScheme.primary)
                                 Text(s.snippet, fontFamily = entryFontOf(vm.entryFont), fontSize = 16.sp, lineHeight = 26.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                TextButton(onClick = { vm.browseThematic(vm.mPack!!, s.entryId) }, modifier = Modifier.testTag("section_book")) { Text("تصفح مستمر من هنا") }
                             }
                         }
                     }

@@ -7,7 +7,7 @@ enum class Level(val label: String) { EXACT("تطابق تام"), ORTHO("إمل�
 data class Hit(val packId: String, val packTitle: String, val entryId: Long, val headword: String, val snippet: String, val score: Int, val sub: String = "")
 
 data class TopicGroup(val title: String, val count: Int)
-data class BrowseRow(val id: Long, val headword: String, val body: String, val key: String)
+data class BrowseRow(val id: Long, val headword: String, val body: String, val key: String, val section: String = "")
 data class Section(val entryId: Long, val title: String, val path2: String, val snippet: String)
 
 data class EntryDetail(
@@ -168,8 +168,8 @@ object SearchEngine {
     fun browseById(store: PackStore, packId: String, fromId: Long, inclusive: Boolean, limit: Int = 40): List<BrowseRow> {
         val db = store.db(packId) ?: return emptyList()
         val out = ArrayList<BrowseRow>()
-        db.rawQuery("SELECT id, headword, substr(body, 1, 1400), COALESCE(path1, '') FROM entry WHERE id ${if (inclusive) ">=" else ">"} ? ORDER BY id LIMIT ?", arrayOf(fromId.toString(), limit.toString())).use { c ->
-            while (c.moveToNext()) out.add(BrowseRow(c.getLong(0), c.getString(1) ?: "", c.getString(2) ?: "", c.getString(3) ?: ""))
+        db.rawQuery("SELECT id, headword, substr(body, 1, 1400), COALESCE(path1, ''), COALESCE(path2, '') FROM entry WHERE id ${if (inclusive) ">=" else ">"} ? ORDER BY id LIMIT ?", arrayOf(fromId.toString(), limit.toString())).use { c ->
+            while (c.moveToNext()) out.add(BrowseRow(c.getLong(0), c.getString(1) ?: "", c.getString(2) ?: "", c.getString(3) ?: "", c.getString(4) ?: ""))
         }
         return out
     }
