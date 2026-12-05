@@ -399,7 +399,7 @@ fun BrowseScreen(vm: MainViewModel) {
                     if (p != null) Text(p.author.substringBefore(" ("), style = MaterialTheme.typography.bodySmall, color = Ivory.copy(alpha = 0.85f), maxLines = 1)
                 }
                 Text(if (vm.browseContinuous) "مادة مادة" else "مستمر", color = Ivory, fontSize = 13.sp, textAlign = TextAlign.Center,
-                    modifier = Modifier.width(64.dp).clip(RoundedCornerShape(10.dp)).clickable { vm.setBrowseContinuous(!vm.browseContinuous) }.padding(vertical = 8.dp).testTag("browse_mode"))
+                    modifier = Modifier.width(64.dp).clip(RoundedCornerShape(10.dp)).clickable { vm.chooseBrowseMode(!vm.browseContinuous) }.padding(vertical = 8.dp).testTag("browse_mode"))
             }
         }
         if (vm.browseContinuous) ContinuousBook(vm, Modifier.weight(1f))

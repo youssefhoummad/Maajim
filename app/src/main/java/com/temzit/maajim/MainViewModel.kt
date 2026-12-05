@@ -160,7 +160,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val browseRows = mutableStateListOf<BrowseRow>()
     private var browseEnd by mutableStateOf(false)
     private var browseBusy = false
-    fun setBrowseContinuous(on: Boolean) {
+    fun chooseBrowseMode(on: Boolean) {
         browseContinuous = on; prefs.edit().putBoolean("browse_cont", on).apply()
         val first = browseRows.firstOrNull()?.id
         if (on) startRows(browseLetter?.let { Normalizer.norm(it) }) else if (first != null) browsePack?.let { loadBrowseEntry(it, first) }
