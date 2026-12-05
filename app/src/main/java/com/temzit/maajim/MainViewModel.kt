@@ -182,10 +182,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val first = browseFirst?.id ?: browseRows.firstOrNull()?.id
         if (on) startRows(browseLetter?.let { Normalizer.norm(it) }) else if (first != null) browsePack?.let { loadBrowseEntry(it, first) }
     }
+    var browseGeneration by mutableStateOf(0); private set
     private var browseStartId = 0L
     private fun startRows(from: String?) {
         val p = browsePack ?: return
-        browseRows.clear(); browseEnd = false; browseBusy = false; browseFirst = null; browseLast = null; browsePos = 0
+        browseGeneration++; browseRows.clear(); browseEnd = false; browseBusy = false; browseFirst = null; browseLast = null; browsePos = 0
         viewModelScope.launch {
             val rows = withContext(Dispatchers.IO) { if (alphaFor(p)) SearchEngine.browse(store, p, from, true, 40) else SearchEngine.browseById(store, p, browseStartId, true, 40) }
             browseRows.addAll(rows); if (rows.size < 40) browseEnd = true

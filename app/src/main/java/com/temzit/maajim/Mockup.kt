@@ -573,7 +573,7 @@ fun ContinuousBook(vm: MainViewModel, modifier: Modifier) {
     val lastId by remember { derivedStateOf { state.layoutInfo.visibleItemsInfo.lastOrNull { (it.key as? String)?.startsWith("e:") == true }?.key?.toString()?.removePrefix("e:")?.toLongOrNull() } }
     val firstRow = rows.firstOrNull { it.id == firstId }
     val lastRow = rows.firstOrNull { it.id == lastId }
-    LaunchedEffect(firstRow?.id, lastRow?.id) { kotlinx.coroutines.delay(150); vm.browseViewport(firstRow, lastRow) }
+    LaunchedEffect(vm.browseGeneration, firstRow?.id, lastRow?.id) { kotlinx.coroutines.delay(150); vm.browseViewport(firstRow, lastRow) }
     if (rows.isEmpty()) { Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Text("…", color = MaterialTheme.colorScheme.onSurfaceVariant) }; return }
     Box(modifier) {
     androidx.compose.foundation.lazy.grid.LazyVerticalGrid(androidx.compose.foundation.lazy.grid.GridCells.Fixed(cols), Modifier.testTag("browse_book").pointerInput(Unit) { detectTapGestures(onTap = { vm.toggleImmersive() }) },
