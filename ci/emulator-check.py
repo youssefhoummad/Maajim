@@ -183,7 +183,7 @@ time.sleep(1)
 shot('10c-meaning-nakhl')
 assert 'النخل' in ' '.join(texts()), 'نخل finds the palm chapters'
 # The thematic index exposes continuous reading without replacing topic navigation.
-go(tab='meanings', mq=''); wait(lambda: by_id('meaning_book'), 30, 'thematic reading button')
+go(tab='meanings', mq=' '); wait(lambda: by_id('meaning_book'), 30, 'thematic reading button')
 tap(by_id('meaning_book')[0]); wait(lambda: by_id('browse_item'), 45, 'thematic book from index')
 assert by_id('book_index'), 'topic index replaces alphabet strip'
 assert not by_id('letters'), 'thematic books have no alphabet strip'
