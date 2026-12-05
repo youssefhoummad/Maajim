@@ -187,6 +187,13 @@ go(browse='lisan'); wait(lambda: by_id('browse_item'), 60, 'continuous book'); t
 shot('17-browse'); no_indic_digits()
 assert by_id('book_banner'), 'letter banner heads the book'
 assert len(by_id('browse_item')) >= 1, 'entries are listed in the book view'
+# reading footer: position in the book (entry N of total, Western digits)
+wait(lambda: by_id('book_footer'), 30, 'reading footer')
+wait(lambda: any('المادة ' in t and ' من ' in t for t in texts()), 30, 'footer shows entry position')
+foot = ' '.join(t for t in texts() if 'المادة ' in t)
+import re as _re
+assert _re.search(r'المادة [0-9]+ من [0-9]+', foot), 'position uses western digits: ' + foot
+assert 'تصفح مستمر' in ' '.join(texts()), 'thin header names the mode'
 b = by_id('letter_\u0628')
 assert b, 'letter bar'
 tap(b[0]); time.sleep(3); wait(lambda: by_id('book_banner'), 30, 'banner after letter jump')
@@ -207,10 +214,12 @@ tap(by_id('browse_item')[0]); time.sleep(1)
 assert not by_id('browse_mode'), 'immersive hides the top bar'
 assert not by_id('letters'), 'immersive hides the letter bar'
 assert not by_id('nav_home'), 'immersive hides the bottom nav'
+assert not by_id('book_footer'), 'immersive hides the reading footer'
 shot('24-immersive'); no_indic_digits()
 tap(by_id('browse_item')[0]); time.sleep(1)
 assert by_id('browse_mode'), 'a second tap restores the bars'
 assert by_id('nav_home'), 'bottom nav is back'
+assert by_id('book_footer'), 'reading footer is back'
 # favorites, more (packs), dark
 go(tab='favorites'); shot('11-favorites')
 go(tab='more'); shot('12-more')

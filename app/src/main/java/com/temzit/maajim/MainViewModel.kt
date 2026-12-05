@@ -160,6 +160,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Immersive reading: a light tap on the book text hides the bars; another tap brings them back. */
     var browseImmersive by mutableStateOf(false)
     fun toggleImmersive() { browseImmersive = !browseImmersive }
+    /** Reading footer: first/last visible entry and the 1-based position of the first one in book order. */
+    var browseFirst by mutableStateOf<BrowseRow?>(null); private set
+    var browseLast by mutableStateOf<BrowseRow?>(null); private set
+    var browsePos by mutableStateOf(0); private set
+    fun browseViewport(first: BrowseRow?, last: BrowseRow?) {
+        if (first?.id == browseFirst?.id && last?.id == browseLast?.id) return
+        browseFirst = first; browseLast = last
+        val p = browsePack ?: return; val f = first ?: run { browsePos = 0; return }
+        viewModelScope.launch { browsePos = withContext(Dispatchers.IO) { SearchEngine.browsePosition(store, p, f.id, f.key, alphaFor(p)) } }
+    }
     val browseRows = mutableStateListOf<BrowseRow>()
     private var browseEnd by mutableStateOf(false)
     private var browseBusy = false
@@ -170,7 +180,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
     private fun startRows(from: String?) {
         val p = browsePack ?: return
-        browseRows.clear(); browseEnd = false; browseBusy = false
+        browseRows.clear(); browseEnd = false; browseBusy = false; browseFirst = null; browseLast = null; browsePos = 0
         viewModelScope.launch {
             val rows = withContext(Dispatchers.IO) { if (alphaFor(p)) SearchEngine.browse(store, p, from, true, 40) else SearchEngine.browseById(store, p, 0L, true, 40) }
             browseRows.addAll(rows); if (rows.size < 40) browseEnd = true

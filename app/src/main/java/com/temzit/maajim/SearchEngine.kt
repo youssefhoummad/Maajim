@@ -156,6 +156,14 @@ object SearchEngine {
         return out
     }
 
+    /** 1-based position of an entry in the book's own order (alpha packs: hw_norm,id; thematic: id). */
+    fun browsePosition(store: PackStore, packId: String, id: Long, key: String, alpha: Boolean): Int {
+        val db = store.db(packId) ?: return 0
+        val sql = if (alpha) "SELECT COUNT(*) FROM entry WHERE hw_norm < ? OR (hw_norm = ? AND id < ?)" else "SELECT COUNT(*) FROM entry WHERE id < ?"
+        val args = if (alpha) arrayOf(key, key, id.toString()) else arrayOf(id.toString())
+        db.rawQuery(sql, args).use { c -> return if (c.moveToFirst()) c.getInt(0) + 1 else 0 }
+    }
+
     /** Book (id) order chunk for thematic packs; key carries the section path so headings can be drawn. */
     fun browseById(store: PackStore, packId: String, fromId: Long, inclusive: Boolean, limit: Int = 40): List<BrowseRow> {
         val db = store.db(packId) ?: return emptyList()

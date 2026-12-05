@@ -398,9 +398,14 @@ fun BrowseScreen(vm: MainViewModel) {
         if (chrome) Surface(color = headerBg()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { vm.tab = Tab.HOME }, modifier = Modifier.testTag("back")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع", tint = Ivory) }
+                val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
+                if (wide && vm.browseContinuous) vm.browseFirst?.let {
+                    Text(it.headword, fontFamily = NaskhFamily, fontSize = 18.sp, color = Gold, maxLines = 1, modifier = Modifier.padding(horizontal = 8.dp).testTag("running_head"))
+                }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(p?.title ?: "تصفح", style = MaterialTheme.typography.titleLarge, color = Ivory, maxLines = 1)
-                    if (p != null) Text(p.author.substringBefore(" ("), style = MaterialTheme.typography.bodySmall, color = Ivory.copy(alpha = 0.85f), maxLines = 1)
+                    val mode = if (vm.browseContinuous) "تصفح مستمر" else "حسب المادة"
+                    Text(if (p == null) "تصفح" else if (wide) p.title + " · " + p.author.substringBefore(" (") else p.title + " · " + mode,
+                        style = if (wide) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium, color = Ivory, maxLines = 1, modifier = Modifier.testTag("browse_title"))
                 }
                 Text(if (vm.browseContinuous) "حسب المادة" else "مستمر", color = Ivory, fontSize = 13.sp, textAlign = TextAlign.Center,
                     modifier = Modifier.width(64.dp).clip(RoundedCornerShape(10.dp)).clickable { vm.chooseBrowseMode(!vm.browseContinuous) }.padding(vertical = 8.dp).testTag("browse_mode"))
@@ -433,6 +438,15 @@ fun BrowseScreen(vm: MainViewModel) {
                 }
             }
         }
+        }
+        if (vm.browseContinuous && chrome) Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 2.dp).testTag("book_footer"), verticalAlignment = Alignment.CenterVertically) {
+                val f = vm.browseFirst?.headword; val l = vm.browseLast?.headword
+                Text(if (f == null) "" else if (l != null && l != f) "$f ‹ $l" else f, fontFamily = NaskhFamily, fontSize = 15.sp, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+                Spacer(Modifier.weight(1f))
+                val total = p?.entries ?: 0
+                Text(if (vm.browsePos > 0 && total > 0) "المادة ${vm.browsePos} من $total" else "", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
         if (chrome) Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp).testTag("letters")) {
@@ -552,8 +566,13 @@ fun ContinuousBook(vm: MainViewModel, modifier: Modifier) {
     LaunchedEffect(vm.browseLetter, vm.browsePack) { state.scrollToItem(0) }
     val lastVisible by remember { derivedStateOf { state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 } }
     LaunchedEffect(lastVisible, rows.size) { if (rows.isNotEmpty() && lastVisible >= state.layoutInfo.totalItemsCount - 12) vm.browseMore() }
+    val byId = rows.associateBy { it.id }
+    val firstRow by remember { derivedStateOf { state.layoutInfo.visibleItemsInfo.firstOrNull { (it.key as? String)?.startsWith("e:") == true }?.key?.toString()?.removePrefix("e:")?.toLongOrNull()?.let(byId::get) } }
+    val lastRow by remember { derivedStateOf { state.layoutInfo.visibleItemsInfo.lastOrNull { (it.key as? String)?.startsWith("e:") == true }?.key?.toString()?.removePrefix("e:")?.toLongOrNull()?.let(byId::get) } }
+    LaunchedEffect(firstRow?.id, lastRow?.id) { kotlinx.coroutines.delay(150); vm.browseViewport(firstRow, lastRow) }
     if (rows.isEmpty()) { Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Text("…", color = MaterialTheme.colorScheme.onSurfaceVariant) }; return }
-    androidx.compose.foundation.lazy.grid.LazyVerticalGrid(androidx.compose.foundation.lazy.grid.GridCells.Fixed(cols), modifier.testTag("browse_book").pointerInput(Unit) { detectTapGestures(onTap = { vm.toggleImmersive() }) },
+    Box(modifier) {
+    androidx.compose.foundation.lazy.grid.LazyVerticalGrid(androidx.compose.foundation.lazy.grid.GridCells.Fixed(cols), Modifier.testTag("browse_book").pointerInput(Unit) { detectTapGestures(onTap = { vm.toggleImmersive() }) },
         state = state, contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         var prevKey = ""
         for (r in rows) {
@@ -576,5 +595,17 @@ fun ContinuousBook(vm: MainViewModel, modifier: Modifier) {
                     modifier = Modifier.fillMaxWidth().pointerInput(r.id) { detectTapGestures(onTap = { vm.toggleImmersive() }, onLongPress = { vm.open(vm.browsePack ?: "", r.id) }) }.padding(vertical = 2.dp).testTag("browse_item"))
             }
         }
+    }
+    if (cols > 1) {
+        val total = state.layoutInfo.totalItemsCount
+        val firstIdx = state.layoutInfo.visibleItemsInfo.firstOrNull()?.index ?: 0
+        val visCount = state.layoutInfo.visibleItemsInfo.size
+        if (total > visCount) BoxWithConstraints(Modifier.matchParentSize()) {
+            val track = constraints.maxHeight.toFloat()
+            val thumbH = (track * visCount / total).coerceAtLeast(48f)
+            val top = (track - thumbH) * (firstIdx.toFloat() / (total - visCount).coerceAtLeast(1))
+            Box(Modifier.align(Alignment.TopStart).offset(y = with(androidx.compose.ui.platform.LocalDensity.current) { top.toDp() }).width(4.dp).height(with(androidx.compose.ui.platform.LocalDensity.current) { thumbH.toDp() }).clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)).testTag("book_scrollbar"))
+        }
+    }
     }
 }
