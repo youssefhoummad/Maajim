@@ -158,7 +158,17 @@ assert any('فقه اللغة' in t for t in fh), 'the hit is from فقه الل
 # thematic browsing
 go(tab='meanings'); wait(lambda: by_id('topic'), 30, 'topics'); shot('07-meanings-topics'); no_indic_digits()
 tap(by_id('topic')[1]); wait(lambda: by_id('section'), 20, 'sections'); shot('08-meanings-sections')
-tap(by_id('section_book')[0]); wait(lambda: by_id('browse_item'), 30, 'continuous from chapter')
+# The first row is the topic introduction, without path2. Choose an actual باب row.
+chapter_button = None
+for _ in range(4):
+    for card in by_id('section'):
+        if any('باب ' in (n.get('text') or '') for n in card.iter()):
+            chapter_button = next((n for n in card.iter() if n.get('resource-id') == 'section_book'), None)
+            if chapter_button is not None: break
+    if chapter_button is not None: break
+    sh('input', 'swipe', '540', '1050', '540', '600', '350'); time.sleep(1)
+assert chapter_button is not None, 'chapter continuous button visible'
+tap(chapter_button); wait(lambda: by_id('browse_item'), 30, 'continuous from chapter')
 wait(lambda: by_id('section_banner'), 30, 'chapter banner in continuous book')
 shot('30-thematic-chapter-start'); no_indic_digits()
 tap(by_id('book_index')[0]); wait(lambda: by_id('section'), 20, 'back to chapter index')
