@@ -113,8 +113,9 @@ fun SearchTab(vm: MainViewModel, onInstall: () -> Unit) {
     val focusReq = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(Unit) { if (vm.query.isBlank()) { focusReq.requestFocus(); keyboard?.show() } }
+    val chrome = !(vm.browseContinuous && vm.browseImmersive)
     Column(Modifier.fillMaxSize()) {
-        Surface(color = headerBg()) {
+        if (chrome) Surface(color = headerBg()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { vm.tab = Tab.HOME }, modifier = Modifier.testTag("back")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع", tint = Ivory) }
                 Text(if (vm.query.isBlank()) "البحث" else "نتائج البحث", style = MaterialTheme.typography.titleLarge, color = Ivory, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
@@ -385,13 +386,16 @@ fun HistoryScreen(vm: MainViewModel) {
 }
 
 /** Browse one dictionary entry by entry: السابقة/التالية walk the dictionary's own alphabetical order;
- *  the alphabet bar at the bottom jumps to a letter's first entry. Tapping the headword opens the full entry page. */
+ *  the alphabet bar at the bottom jumps to a letter's first entry. Tapping the headword opens the full entry page.
+ *  In the continuous book view a light tap on the text hides every bar for immersive reading (tap again to
+ *  bring them back) and a long press on an entry opens its full page. */
 @Composable
 fun BrowseScreen(vm: MainViewModel) {
     val p = vm.browsePack?.let { vm.pack(it) }
     val e = vm.browseEntry
+    val chrome = !(vm.browseContinuous && vm.browseImmersive)
     Column(Modifier.fillMaxSize()) {
-        Surface(color = headerBg()) {
+        if (chrome) Surface(color = headerBg()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { vm.tab = Tab.HOME }, modifier = Modifier.testTag("back")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع", tint = Ivory) }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -430,7 +434,7 @@ fun BrowseScreen(vm: MainViewModel) {
             }
         }
         }
-        Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+        if (chrome) Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp).testTag("letters")) {
                 for (l in listOf("ا", "ب", "ت", "ث", "ج", "ح", "خ", "د", "ذ", "ر", "ز", "س", "ش", "ص", "ض", "ط", "ظ", "ع", "غ", "ف", "ق", "ك", "ل", "م", "ن", "ه", "و", "ي")) {
                     val sel = vm.browseLetter == l
@@ -549,7 +553,7 @@ fun ContinuousBook(vm: MainViewModel, modifier: Modifier) {
     val lastVisible by remember { derivedStateOf { state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 } }
     LaunchedEffect(lastVisible, rows.size) { if (rows.isNotEmpty() && lastVisible >= state.layoutInfo.totalItemsCount - 12) vm.browseMore() }
     if (rows.isEmpty()) { Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Text("…", color = MaterialTheme.colorScheme.onSurfaceVariant) }; return }
-    androidx.compose.foundation.lazy.grid.LazyVerticalGrid(androidx.compose.foundation.lazy.grid.GridCells.Fixed(cols), modifier.testTag("browse_book"),
+    androidx.compose.foundation.lazy.grid.LazyVerticalGrid(androidx.compose.foundation.lazy.grid.GridCells.Fixed(cols), modifier.testTag("browse_book").pointerInput(Unit) { detectTapGestures(onTap = { vm.toggleImmersive() }) },
         state = state, contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         var prevKey = ""
         for (r in rows) {
@@ -569,7 +573,7 @@ fun ContinuousBook(vm: MainViewModel, modifier: Modifier) {
                 }
                 Text(text, fontFamily = entryFontOf(vm.entryFont), fontSize = vm.entrySize.sp, lineHeight = (vm.entrySize * vm.lineSpacing).sp, textAlign = TextAlign.Justify,
                     color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.fillMaxWidth().clickable { vm.open(vm.browsePack ?: "", r.id) }.padding(vertical = 2.dp).testTag("browse_item"))
+                    modifier = Modifier.fillMaxWidth().pointerInput(r.id) { detectTapGestures(onTap = { vm.toggleImmersive() }, onLongPress = { vm.open(vm.browsePack ?: "", r.id) }) }.padding(vertical = 2.dp).testTag("browse_item"))
             }
         }
     }

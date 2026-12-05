@@ -157,6 +157,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Continuous browsing (the default): the dictionary reads like a printed book, entries one after another. */
     var browseContinuous by mutableStateOf(prefs.getBoolean("browse_cont", true))
+    /** Immersive reading: a light tap on the book text hides the bars; another tap brings them back. */
+    var browseImmersive by mutableStateOf(false)
+    fun toggleImmersive() { browseImmersive = !browseImmersive }
     val browseRows = mutableStateListOf<BrowseRow>()
     private var browseEnd by mutableStateOf(false)
     private var browseBusy = false
@@ -186,7 +189,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun browse(id: String) { browsePack = id; browseLetter = null; browseEntry = null; tab = Tab.BROWSE; if (browseContinuous) startRows(null) else browseOpen(null) }
+    fun browse(id: String) { browsePack = id; browseLetter = null; browseEntry = null; browseImmersive = false; tab = Tab.BROWSE; if (browseContinuous) startRows(null) else browseOpen(null) }
 
     fun browseJump(letter: String) { browseLetter = letter; if (browseContinuous) startRows(Normalizer.norm(letter)) else browseOpen(letter) }
 

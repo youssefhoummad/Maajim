@@ -202,6 +202,15 @@ wait(lambda: (by_id('browse_headword') or [{}])[0].get('text') not in (None, '',
 tap(by_id('act_prev')[0])
 wait(lambda: (by_id('browse_headword') or [{}])[0].get('text') == h1, 20, 'browse back from prev')
 tap(by_id('browse_mode')[0]); wait(lambda: by_id('browse_item'), 30, 'back to continuous')
+# immersive reading: a light tap on the book text hides the bars, another tap brings them back
+tap(by_id('browse_item')[0]); time.sleep(1)
+assert not by_id('browse_mode'), 'immersive hides the top bar'
+assert not by_id('letters'), 'immersive hides the letter bar'
+assert not by_id('nav_home'), 'immersive hides the bottom nav'
+shot('24-immersive'); no_indic_digits()
+tap(by_id('browse_item')[0]); time.sleep(1)
+assert by_id('browse_mode'), 'a second tap restores the bars'
+assert by_id('nav_home'), 'bottom nav is back'
 # favorites, more (packs), dark
 go(tab='favorites'); shot('11-favorites')
 go(tab='more'); shot('12-more')
