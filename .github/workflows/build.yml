@@ -107,4 +107,5 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: packs, path: packs }
       - env: { GH_TOKEN: '${{ secrets.ASSETS_RELEASE_TOKEN }}' }
-        run: gh release create "${GITHUB_REF_NAME}" Maajim-*.apk packs/*.maj --repo youssefhoummad/Maajim-assets --title "Maajim ${GITHUB_REF_NAME}" --notes "Offline Arabic dictionaries. Packs are CC BY-NC 4.0 / CC BY-NC-SA 4.0, see the Licenses screen. Source code: https://github.com/youssefhoummad/Maajim"
+        run: |
+          gh release create "${GITHUB_REF_NAME}" Maajim-*.apk packs/*.maj --repo youssefhoummad/Maajim-assets --title "Maajim ${GITHUB_REF_NAME}" --notes "Offline Arabic dictionaries. Packs are CC BY-NC 4.0 / CC BY-NC-SA 4.0, see the Licenses screen. Source code: https://github.com/youssefhoummad/Maajim"
