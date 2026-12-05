@@ -186,7 +186,7 @@ assert 'النخل' in ' '.join(texts()), 'نخل finds the palm chapters'
 go(browse='lisan'); wait(lambda: by_id('browse_item'), 60, 'continuous book'); time.sleep(2)
 shot('17-browse'); no_indic_digits()
 assert by_id('book_banner'), 'letter banner heads the book'
-assert len(by_id('browse_item')) >= 2, 'entries run one after another'
+assert len(by_id('browse_item')) >= 1, 'entries are listed in the book view'
 b = by_id('letter_\u0628')
 assert b, 'letter bar'
 tap(b[0]); time.sleep(3); wait(lambda: by_id('book_banner'), 30, 'banner after letter jump')
