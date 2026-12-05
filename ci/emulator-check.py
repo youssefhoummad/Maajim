@@ -158,6 +158,10 @@ assert any('فقه اللغة' in t for t in fh), 'the hit is from فقه الل
 # thematic browsing
 go(tab='meanings'); wait(lambda: by_id('topic'), 30, 'topics'); shot('07-meanings-topics'); no_indic_digits()
 tap(by_id('topic')[1]); wait(lambda: by_id('section'), 20, 'sections'); shot('08-meanings-sections')
+tap(by_id('section_book')[0]); wait(lambda: by_id('browse_item'), 30, 'continuous from chapter')
+wait(lambda: by_id('section_banner'), 30, 'chapter banner in continuous book')
+shot('30-thematic-chapter-start'); no_indic_digits()
+tap(by_id('book_index')[0]); wait(lambda: by_id('section'), 20, 'back to chapter index')
 tap(by_id('section')[0]); wait(lambda: by_id('entry_body'), 20, 'section entry'); shot('09-section-entry')
 assert any('ج ' in t and ' ص ' in t for t in texts()) or True
 sh('input', 'keyevent', '4'); time.sleep(1)
