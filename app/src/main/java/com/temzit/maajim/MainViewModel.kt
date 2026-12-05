@@ -168,7 +168,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (first?.id == browseFirst?.id && last?.id == browseLast?.id) return
         browseFirst = first; browseLast = last
         val p = browsePack ?: return; val f = first ?: run { browsePos = 0; return }
-        viewModelScope.launch { browsePos = withContext(Dispatchers.IO) { SearchEngine.browsePosition(store, p, f.id, f.key, alphaFor(p)) } }
+        viewModelScope.launch {
+            val pos = withContext(Dispatchers.IO) { SearchEngine.browsePosition(store, p, f.id, f.key, alphaFor(p)) }
+            if (browsePack == p && browseFirst?.id == f.id) browsePos = pos
+        }
     }
     val browseRows = mutableStateListOf<BrowseRow>()
     private var browseEnd by mutableStateOf(false)

@@ -566,9 +566,10 @@ fun ContinuousBook(vm: MainViewModel, modifier: Modifier) {
     LaunchedEffect(vm.browseLetter, vm.browsePack) { state.scrollToItem(0) }
     val lastVisible by remember { derivedStateOf { state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 } }
     LaunchedEffect(lastVisible, rows.size) { if (rows.isNotEmpty() && lastVisible >= state.layoutInfo.totalItemsCount - 12) vm.browseMore() }
-    val byId = rows.associateBy { it.id }
-    val firstRow by remember { derivedStateOf { state.layoutInfo.visibleItemsInfo.firstOrNull { (it.key as? String)?.startsWith("e:") == true }?.key?.toString()?.removePrefix("e:")?.toLongOrNull()?.let(byId::get) } }
-    val lastRow by remember { derivedStateOf { state.layoutInfo.visibleItemsInfo.lastOrNull { (it.key as? String)?.startsWith("e:") == true }?.key?.toString()?.removePrefix("e:")?.toLongOrNull()?.let(byId::get) } }
+    val firstId by remember { derivedStateOf { state.layoutInfo.visibleItemsInfo.firstOrNull { (it.key as? String)?.startsWith("e:") == true }?.key?.toString()?.removePrefix("e:")?.toLongOrNull() } }
+    val lastId by remember { derivedStateOf { state.layoutInfo.visibleItemsInfo.lastOrNull { (it.key as? String)?.startsWith("e:") == true }?.key?.toString()?.removePrefix("e:")?.toLongOrNull() } }
+    val firstRow = rows.firstOrNull { it.id == firstId }
+    val lastRow = rows.firstOrNull { it.id == lastId }
     LaunchedEffect(firstRow?.id, lastRow?.id) { kotlinx.coroutines.delay(150); vm.browseViewport(firstRow, lastRow) }
     if (rows.isEmpty()) { Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Text("…", color = MaterialTheme.colorScheme.onSurfaceVariant) }; return }
     Box(modifier) {
