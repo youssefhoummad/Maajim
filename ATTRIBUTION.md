@@ -50,3 +50,8 @@ CC BY-NC-SA 4.0 licence.
 - Whether the printed modern dictionaries (الغني، الوسيط) were released by their rights holders
   under CC BY-NC. The uploader's tag is the only evidence we have.
 - The names of the people who digitised the books inside either corpus.
+
+## Rights holders: contact and removal
+If you hold rights in any text listed above and want it removed, open an issue on this repository
+(or contact the maintainer, Youssef Temzit, through the repository profile) naming the dictionary.
+The pack will be removed from the next release and from the release assets promptly, without argument.

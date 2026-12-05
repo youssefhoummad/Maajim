@@ -9,3 +9,5 @@ Offline Arabic dictionary app for Android. RTL, no INTERNET permission, no track
 - `tools/` builds the packs: `build_pack.py` (lexicons from the mysamai/m3ajim dataset, CC BY-NC 4.0; thematic from OpenITI, CC BY-NC-SA 4.0), `norm.py` is the shared normalizer (Kotlin copy checked by a unit test).
 
 Data licenses are non-commercial. The app must stay free. Fonts are SIL OFL.
+
+See [ATTRIBUTION.md](ATTRIBUTION.md) for the sources and licences of the bundled dictionaries, and how to ask for removal of a text.
