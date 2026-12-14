@@ -15,6 +15,7 @@ private val CoverById = mapOf(
     "qamus" to R.drawable.cover_qamus,
     "wasit" to R.drawable.cover_wasit,
     "fiqhlugha" to R.drawable.cover_fiqhlugha,
+    "mukhassas" to R.drawable.cover_mukhassas,
 )
 
 private val CoverByTitle = mapOf(
@@ -24,6 +25,7 @@ private val CoverByTitle = mapOf(
     "القاموس المحيط" to R.drawable.cover_qamus,
     "المعجم الوسيط" to R.drawable.cover_wasit,
     "فقه اللغة وسر العربية" to R.drawable.cover_fiqhlugha,
+    "المخصص" to R.drawable.cover_mukhassas,
 )
 
 /** Cover for a pack id, or null when the pack has none. */
