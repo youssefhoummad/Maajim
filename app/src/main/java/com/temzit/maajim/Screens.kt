@@ -277,8 +277,13 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
                                             Citations.Kind.PROVERB -> ProverbBlock(highlight(b.text, terms, hl), b.label, fam, vm.entrySize.sp, (vm.entrySize * vm.lineSpacing).sp)
                                             Citations.Kind.POETRY -> PoetryBlock(b, fam, vm.entrySize.sp, (vm.entrySize * vm.lineSpacing).sp, terms, hl)
                                             else -> {
-                                                val annotated = highlight(b.text, terms, hl).let { if (lead) leadHeadword(b.text, e.headword, it, MaterialTheme.colorScheme.primary) else it }
-                                                Text(annotated, fontFamily = fam, fontSize = vm.entrySize.sp, lineHeight = (vm.entrySize * vm.lineSpacing).sp, textAlign = TextAlign.Justify, color = MaterialTheme.colorScheme.onSurface)
+                                                ScholarText(
+                                                    text = b.text, terms = terms, hl = hl,
+                                                    headword = if (lead) e.headword else null,
+                                                    leadColor = MaterialTheme.colorScheme.primary,
+                                                    fam = fam, size = vm.entrySize.sp,
+                                                    lineHeight = (vm.entrySize * vm.lineSpacing).sp,
+                                                )
                                                 lead = false
                                             }
                                         }

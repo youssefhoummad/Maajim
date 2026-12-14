@@ -316,6 +316,14 @@ open_lisan('نوط')
 assert show_fully('cite_proverb'), 'the proverb is drawn'
 shot('44-citation-proverb')
 
+# Scholar names: gold with a dotted rule, mined from this pack.
+sh('am', 'force-stop', PKG); time.sleep(1)
+open_lisan('صوف')
+ts = [t for t in texts() if t]
+seen = [n for n in ('الأزهري', 'الفراء', 'ابن سيده', 'الأصمعي', 'الجوهري', 'ابن الأعرابي', 'اللحياني') if any(n in t for t in ts)]
+assert len(seen) >= 3, ('several scholars on one screen', seen, ts[:8])
+shot('45-scholar-names')
+
 sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset')
 # ---- screenshots of the library list, which needs the keyboard out of the way ----
 def ime_off():
@@ -440,6 +448,14 @@ sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('نوط')
 assert show_fully('cite_proverb'), 'the proverb is drawn'
 shot('44-citation-proverb')
+
+# Scholar names: gold with a dotted rule, mined from this pack.
+sh('am', 'force-stop', PKG); time.sleep(1)
+open_lisan('صوف')
+ts = [t for t in texts() if t]
+seen = [n for n in ('الأزهري', 'الفراء', 'ابن سيده', 'الأصمعي', 'الجوهري', 'ابن الأعرابي', 'اللحياني') if any(n in t for t in ts)]
+assert len(seen) >= 3, ('several scholars on one screen', seen, ts[:8])
+shot('45-scholar-names')
 
 sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset')
 ime_on(IME_IDS)
