@@ -276,6 +276,17 @@ shot('25-tablet-dark'); no_indic_digits()
 sh('cmd', 'uimode', 'night', 'no'); time.sleep(3); shot('26-tablet-light')
 sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset')
 # ---- screenshots of the library list, which needs the keyboard out of the way ----
+def ime_off():
+    """Turn the soft keyboard off entirely: it covers the list and ESC does not always hide it."""
+    ids = [l.strip() for l in sh('ime', 'list', '-s').splitlines() if l.strip()]
+    for i in ids: sh('ime', 'disable', i)
+    time.sleep(1.5)
+    return ids
+
+def ime_on(ids):
+    for i in ids: sh('ime', 'enable', i)
+    time.sleep(1.0)
+
 def dismiss_ime():
     # ESC hides the IME and never navigates; BACK can leave the app when the IME is already gone
     for _ in range(2):
@@ -293,6 +304,7 @@ def scroll_to(tag, tries=8):
     return bool(by_id(tag))
 
 sh('wm', 'size', '1080x2200')
+IME_IDS = ime_off()
 for dens, name in ((420, '31-library-xxhdpi'), (640, '32-library-xxxhdpi'), (160, '33-library-mdpi')):
     sh('wm', 'density', str(dens)); time.sleep(4)
     sh('am', 'force-stop', PKG); time.sleep(1)
@@ -342,4 +354,5 @@ ts = [t for t in texts() if t]
 assert any('في: جميع المعاجم' in t for t in ts), ('results header follows the scope', ts[:6])
 shot('41-scope-all-results')
 sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset')
+ime_on(IME_IDS)
 print('PASS')
