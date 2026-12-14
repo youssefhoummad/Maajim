@@ -25,6 +25,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     var packs by mutableStateOf<List<PackInfo>>(emptyList()); private set
     var installing by mutableStateOf(true); private set
+
+    /** True once the packs are in memory or the first load has finished: the splash leaves on this. */
+    val ready: Boolean get() = packs.isNotEmpty() || !installing
     var message by mutableStateOf<String?>(null)
 
     var tab by mutableStateOf(Tab.HOME)

@@ -13,6 +13,7 @@
             android:launchMode="singleTop"
             android:name=".MainActivity"
             android:exported="true"
+            android:theme="@style/Theme.Maajim.Splash"
             android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|keyboardHidden|uiMode|screenLayout|smallestScreenSize">
             <intent-filter>

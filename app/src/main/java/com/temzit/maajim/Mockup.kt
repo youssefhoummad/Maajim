@@ -91,26 +91,16 @@ fun BookGlyph(modifier: Modifier, color: Color = Gold) {
 }
 
 @Composable
-fun SplashScreen() {
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(PetrolDark, Petrol, Color(0xFF0D2E2A)))), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            val w = size.width; val h = size.height
-            var x = 0f; var i = 0
-            while (x < w * 0.22f) { val bh = h * (0.14f + 0.05f * ((i * 7) % 4)); drawRoundRect(Gold.copy(alpha = 0.10f), Offset(x, h - bh), androidx.compose.ui.geometry.Size(w * 0.035f, bh), androidx.compose.ui.geometry.CornerRadius(4f)); x += w * 0.045f; i++ }
-            x = w; i = 0
-            while (x > w * 0.78f) { val bh = h * (0.12f + 0.05f * ((i * 5) % 4)); x -= w * 0.045f; drawRoundRect(Gold.copy(alpha = 0.10f), Offset(x, h - bh), androidx.compose.ui.geometry.Size(w * 0.035f, bh), androidx.compose.ui.geometry.CornerRadius(4f)); i++ }
-            val cx = w / 2
-            val p = Path().apply { moveTo(cx - w * 0.30f, h); lineTo(cx - w * 0.30f, h * 0.90f); cubicTo(cx - w * 0.30f, h * 0.80f, cx - w * 0.06f, h * 0.82f, cx, h * 0.76f); cubicTo(cx + w * 0.06f, h * 0.82f, cx + w * 0.30f, h * 0.80f, cx + w * 0.30f, h * 0.90f); lineTo(cx + w * 0.30f, h) }
-            drawPath(p, Gold.copy(alpha = 0.25f), style = Stroke(width = 2.dp.toPx()))
-        }
+fun Preparing() {
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(32.dp)) {
             BookGlyph(Modifier.size(150.dp, 110.dp))
             Spacer(Modifier.height(10.dp))
-            Text("معاجم", fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 72.sp, color = Gold)
+            Text("معاجم", fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 40.sp, color = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.height(18.dp))
-            Text("بوابتك إلى أصول الألفاظ\nوعوالم معانيها", color = Ivory, fontFamily = PlexFamily, fontSize = 18.sp, lineHeight = 28.sp, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(36.dp))
-            LinearProgressIndicator(Modifier.width(120.dp).testTag("splash_bar"), color = Gold, trackColor = Ivory.copy(alpha = 0.2f))
+            Text("جارٍ تجهيز المعاجم…", color = MaterialTheme.colorScheme.onSurfaceVariant, fontFamily = PlexFamily, fontSize = 16.sp)
+            Spacer(Modifier.height(24.dp))
+            LinearProgressIndicator(Modifier.width(120.dp).testTag("splash_bar"), color = Gold, trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
         }
     }
 }
