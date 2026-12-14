@@ -6,10 +6,12 @@
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
 
-    <!-- Platform splash: his icon on his green, the wordmark in the branding slot, then the app theme.
-         No white flash, no second splash, and it leaves as soon as the packs are ready. -->
+    <!-- Platform splash: his background colour and nothing else, then the app theme.
+         The opening is drawn by the app, so the system window must not put the old
+         logo icon on screen first; a transparent icon keeps the handover seamless. -->
     <style name="Theme.Maajim.Splash" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/splash_bg</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_blank</item>
         <item name="postSplashScreenTheme">@style/Theme.Maajim</item>
     </style>
 </resources>

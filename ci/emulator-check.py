@@ -78,26 +78,24 @@ sh('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1')
 go()
 wait(lambda: any('معاجم، كلها على جهازك' in t or ' معاجم' in t and 'مادة في' in t for t in texts()), 360, 'packs installed')
 shot('01-home')
-# The animated opening: its four phases as stills, in light and in dark, plus a cold-start recording.
-def cold_start(tag, night, phases):
+# The animated opening: one recording per theme of the whole cold start. The four phase
+# stills are cut from these frames afterwards, so no still depends on guessing how long
+# this emulator takes to put its first frame up.
+def cold_start(tag, night):
     sh('cmd', 'uimode', 'night', night); time.sleep(4)
-    for delay, name in phases:
-        sh('am', 'force-stop', PKG); time.sleep(1.5)
-        sh('am', 'start', '-n', PKG + '/.MainActivity'); time.sleep(delay)
-        shot(name)
-        wait(lambda: any('مادة في' in t for t in texts()), 240, 'home after ' + name)
-    rec = subprocess.Popen(['adb', 'shell', 'screenrecord', '--time-limit', '6', '/sdcard/%s.mp4' % tag],
+    sh('am', 'force-stop', PKG); time.sleep(1.5)
+    rec = subprocess.Popen(['adb', 'shell', 'screenrecord', '--time-limit', '20', '/sdcard/%s.mp4' % tag],
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    time.sleep(1.0)
-    sh('am', 'force-stop', PKG); time.sleep(1.2)
+    time.sleep(0.6)
     sh('am', 'start', '-n', PKG + '/.MainActivity')
-    rec.wait(timeout=40)
+    rec.wait(timeout=60)
     time.sleep(1)
     adb('pull', '/sdcard/%s.mp4' % tag, 'screenshots/%s.mp4' % tag)
     assert os.path.exists('screenshots/%s.mp4' % tag), 'recording pulled: ' + tag
+    wait(lambda: any('مادة في' in t for t in texts()), 240, 'home after ' + tag)
 
-cold_start('splash-light', 'no', ((0.30, '49-splash-1-book'), (0.75, '50-splash-2-roots'), (1.05, '51-splash-3-stars'), (1.45, '52-splash-4-pulse')))
-cold_start('splash-dark', 'yes', ((0.30, '53-splash-dark-1-book'), (0.75, '54-splash-dark-2-roots'), (1.05, '55-splash-dark-3-stars'), (1.45, '56-splash-dark-4-pulse')))
+cold_start('splash-light', 'no')
+cold_start('splash-dark', 'yes')
 sh('cmd', 'uimode', 'night', 'no'); time.sleep(3)
 no_indic_digits()
 go(tab='search'); time.sleep(3.5); shot('01b-search-empty')
