@@ -275,40 +275,52 @@ wait(lambda: any('المادة ' in t and ' من ' in t for t in texts()), 30, '
 shot('25-tablet-dark'); no_indic_digits()
 sh('cmd', 'uimode', 'night', 'no'); time.sleep(3); shot('26-tablet-light')
 sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset')
-# The library grid at three densities. Each row pairs a cover thumbnail with its dictionary title,
-# so these shots show which artwork the running app binds to each book at each density bucket.
+# ---- screenshots of the library list, which needs the keyboard out of the way ----
+def dismiss_ime():
+    # ESC hides the IME and never navigates; BACK can leave the app when the IME is already gone
+    for _ in range(2):
+        sh('input', 'keyevent', '111'); time.sleep(1.0)
+
+def open_library():
+    dismiss_ime()
+    if not by_id('seg_all'):
+        go(tab='search'); time.sleep(3.5); dismiss_ime(); time.sleep(1.0)
+
+def scroll_to(tag, tries=8):
+    for _ in range(tries):
+        if by_id(tag): return True
+        sh('input', 'swipe', '540', '1200', '540', '800', '500'); time.sleep(1.3)
+    return bool(by_id(tag))
+
 sh('wm', 'size', '1080x2200')
 for dens, name in ((420, '31-library-xxhdpi'), (640, '32-library-xxxhdpi'), (160, '33-library-mdpi')):
     sh('wm', 'density', str(dens)); time.sleep(4)
-    # restart the app so the library list opens with an empty search box instead of the last query
     sh('am', 'force-stop', PKG); time.sleep(1)
-    go(tab='search'); time.sleep(3.5); hide_ime(); time.sleep(1.5)
+    go(tab='search'); time.sleep(3.5); open_library(); time.sleep(1.0)
     shot(name)
-sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset')
+
 # The available-dictionaries list carries the thematic books too, and each row opens its book.
 sh('wm', 'size', '1080x2200'); sh('wm', 'density', '420'); time.sleep(4)
-sh('am', 'force-stop', PKG); time.sleep(1); go(tab='search'); time.sleep(3.5); hide_ime(); time.sleep(1.5)
-for _ in range(5):
-    if by_id('open_mukhassas'): break
-    sh('input', 'swipe', '540', '1700', '540', '800', '600'); time.sleep(1.8)
-assert by_id('open_mukhassas'), 'المخصص is listed in the available dictionaries'
+sh('am', 'force-stop', PKG); time.sleep(1); go(tab='search'); time.sleep(3.5); open_library(); time.sleep(1.0)
+assert scroll_to('open_mukhassas'), 'المخصص is listed in the available dictionaries'
 assert by_id('open_fiqhlugha'), 'فقه اللغة is listed in the available dictionaries'
 shot('34-list-all-packs')
 tap(by_id('open_mukhassas')[0]); time.sleep(3)
 wait(lambda: by_id('running_head'), 60, 'المخصص opens from the available list')
 shot('35-opened-from-list')
-sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset')
-# The three scope chips above the results must change the list and the results, not just highlight.
-sh('wm', 'size', '1080x2200'); sh('wm', 'density', '420'); time.sleep(4)
-sh('am', 'force-stop', PKG); time.sleep(1); go(tab='search'); time.sleep(3.5); hide_ime(); time.sleep(1.5)
+
+# The three scope chips must change the list and the results, not just highlight.
+sh('am', 'force-stop', PKG); time.sleep(1); go(tab='search'); time.sleep(3.5); open_library(); time.sleep(1.0)
 tap(by_id('seg_meanings')[0]); time.sleep(2.5)
-assert by_id('group_meanings') and not by_id('group_words'), 'available list follows معاجم المعاني'
+assert by_id('group_meanings'), 'thematic group shows under معاجم المعاني'
+assert not by_id('group_words'), 'word group hidden under معاجم المعاني'
 shot('36-scope-meanings-list')
 tap(by_id('seg_words')[0]); time.sleep(2.5)
-assert by_id('group_words') and not by_id('group_meanings'), 'available list follows معاجم الألفاظ'
+assert by_id('group_words'), 'word group shows under معاجم الألفاظ'
+assert not by_id('group_meanings'), 'thematic group hidden under معاجم الألفاظ'
 shot('37-scope-words-list')
 tap(by_id('seg_all')[0]); time.sleep(2.5)
-assert by_id('group_words') and by_id('group_meanings'), 'available list shows both groups for جميع المعاجم'
+assert by_id('group_words') and scroll_to('group_meanings'), 'both groups show for جميع المعاجم'
 shot('38-scope-all-list')
 WORD_TITLES = ['لسان العرب', 'الصحاح', 'مقاييس اللغة', 'القاموس المحيط', 'المعجم الوسيط']
 THEME_TITLES = ['المخصص', 'فقه اللغة وسر العربية']
