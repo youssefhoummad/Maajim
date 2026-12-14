@@ -70,12 +70,6 @@ wait(lambda: any('معاجم، كلها على جهازك' in t or ' معاجم'
 shot('01-home')
 no_indic_digits()
 go(tab='search'); time.sleep(3.5); shot('01b-search-empty')
-# The library grid, at the emulator's own density (xxhdpi) and at xxxhdpi: each row shows a
-# cover thumbnail next to its dictionary title, so the shot proves the cover/title pairing.
-sh('input', 'swipe', '540', '1700', '540', '900', '300'); time.sleep(1.5); shot('31-library-xxhdpi')
-sh('wm', 'density', '640'); time.sleep(4); go(tab='search'); time.sleep(3)
-sh('input', 'swipe', '540', '1700', '540', '900', '300'); time.sleep(1.5); shot('32-library-xxxhdpi')
-sh('wm', 'density', '420'); time.sleep(4); go(tab='search'); time.sleep(2)
 go(tab='home'); time.sleep(2); sh('input', 'swipe', '540', '1700', '540', '700', '300'); time.sleep(1.5); shot('01c-home-scrolled')
 assert by_id('dict_mukhassas'), 'thematic dictionaries get their own row on home'
 go(tab='home')
@@ -280,5 +274,14 @@ wait(lambda: by_id('book_scrollbar'), 30, 'tablet scrollbar')
 wait(lambda: any('المادة ' in t and ' من ' in t for t in texts()), 30, 'tablet reading position')
 shot('25-tablet-dark'); no_indic_digits()
 sh('cmd', 'uimode', 'night', 'no'); time.sleep(3); shot('26-tablet-light')
+sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset')
+# The library grid at three densities. Each row pairs a cover thumbnail with its dictionary title,
+# so these shots show which artwork the running app binds to each book at each density bucket.
+sh('wm', 'size', '1080x2200')
+for dens, name in ((420, '31-library-xxhdpi'), (640, '32-library-xxxhdpi'), (160, '33-library-mdpi')):
+    sh('wm', 'density', str(dens)); time.sleep(4)
+    go(tab='search'); time.sleep(3)
+    sh('input', 'swipe', '540', '1700', '540', '900', '300'); time.sleep(1.5)
+    shot(name)
 sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset')
 print('PASS')
