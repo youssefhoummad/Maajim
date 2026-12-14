@@ -37,17 +37,7 @@ fun HomeTab(vm: MainViewModel) {
             Spacer(Modifier.weight(1f))
             Text("${vm.packs.sumOf { it.entries }} مادة في ${vm.packs.size} معاجم، كلها على جهازك.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
         }
-        Surface(
-            onClick = { vm.tab = Tab.SEARCH }, shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLowest,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp).height(56.dp).testTag("home_search"),
-        ) {
-            Row(Modifier.padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Search, null, tint = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.width(12.dp))
-                Text("ابحث عن كلمة أو جذر…", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
+        Spacer(Modifier.height(18.dp))
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             BigCard("معاجم الألفاظ", "ابحث عن الكلمة في المعاجم الأصلية", Modifier.weight(1f).testTag("card_words"), { CoverIcon(R.drawable.ic_cat_words, it) }) { vm.tab = Tab.SEARCH }
             BigCard("معاجم المعاني", "تصفّح الألفاظ بحسب المعنى والموضوع", Modifier.weight(1f).testTag("card_meanings"), { CoverIcon(R.drawable.ic_cat_meanings, it) }) { vm.tab = Tab.MEANINGS }

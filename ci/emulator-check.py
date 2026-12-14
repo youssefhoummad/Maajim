@@ -74,10 +74,12 @@ go(tab='home'); time.sleep(2); sh('input', 'swipe', '540', '1700', '540', '700',
 assert by_id('dict_mukhassas'), 'thematic dictionaries get their own row on home'
 go(tab='home')
 assert any('مادة في 7 معاجم' in t for t in texts()), 'expected 7 packs'
-# home search box opens the keyboard when tapped
-tap(by_id('home_search')[0]); time.sleep(3)
+# home carries no search field: the bottom bar is the way in, and it must land focused
+go(tab='home'); time.sleep(2)
+assert not by_id('home_search'), 'home still has its own search field'
+tap(by_id('nav_search')[0]); time.sleep(3)
 f = by_id('search_field')
-assert f and f[0].get('focused') == 'true', 'home search box focuses the search field (keyboard opens)'
+assert f and f[0].get('focused') == 'true', 'bottom bar search focuses the search field (keyboard opens)'
 shot('01d-home-search-keyboard')
 hide_ime()
 # word search, orthographic level
