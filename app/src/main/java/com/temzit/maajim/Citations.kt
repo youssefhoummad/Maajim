@@ -252,14 +252,8 @@ fun HadithBlock(text: AnnotatedString, label: String, fam: FontFamily, size: Tex
             Row(Modifier.height(IntrinsicSize.Min)) {
                 Box(Modifier.width(6.dp).fillMaxHeight().background(bar))
                 Column(Modifier.weight(1f).padding(horizontal = 18.dp, vertical = 16.dp)) {
-                    Surface(shape = RoundedCornerShape(8.dp), color = bar) {
-                        Text(
-                            "حديث", fontFamily = NaskhFamily, fontSize = 11.sp,
-                            color = if (dark) Color(0xFF10221A) else Color.White,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                        )
-                    }
-                    Spacer(Modifier.height(8.dp))
+                    // No type badge: the emerald edge bar alone marks this as the hadith, so the card
+                    // carries only the bar, the ground and the words in guillemets.
                     Text(
                         "\u00AB " + text.text + " \u00BB",
                         fontFamily = fam, fontSize = size, lineHeight = lineHeight,
