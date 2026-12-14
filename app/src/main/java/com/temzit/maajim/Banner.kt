@@ -14,8 +14,13 @@ import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.PI
@@ -60,26 +65,43 @@ private fun DrawScope.star(cx: Float, cy: Float, r: Float, c: Color, sw: Float) 
 fun OrnateBanner(text: String, modifier: Modifier = Modifier, fill: Color = Color.Unspecified, line: Color = Gold, ink: Color = Ivory, height: Int = 46, fontSize: Int = 22) {
     val dark = androidx.compose.material3.MaterialTheme.colorScheme.background.luminance() < 0.5f
     val fillC = if (fill != Color.Unspecified) fill else if (dark) Color(0xFF1B7A70) else Petrol
-    Box(modifier.fillMaxWidth().height(height.dp), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            val w = size.width; val h = size.height; val px = 1.dp.toPx()
-            val outer = band(w, h, 1.2f * px)
-            val inner = band(w, h, 5f * px)
-            drawPath(inner, fillC)
-            clipPath(inner) {
-                val cell = h * 0.9f; var x = -cell / 2f; var row = 0
-                while (x < w + cell) { star(x, h / 2f, cell * 0.46f, Color.White.copy(alpha = 0.10f), 0.8f * px)
-                    if (row % 1 == 0) star(x + cell / 2f, h / 2f, cell * 0.20f, Color.White.copy(alpha = 0.07f), 0.7f * px)
-                    x += cell; row++ }
-            }
-            // gold outline: both ends in full, the top and bottom lines open in the middle
-            val e = h * 0.95f; val gap = w * 0.20f
-            clipPath(Path().apply { addRect(androidx.compose.ui.geometry.Rect(0f, 0f, e + gap, h)); addRect(androidx.compose.ui.geometry.Rect(w - e - gap, 0f, w, h)); fillType = PathFillType.NonZero }) {
-                drawPath(outer, line, style = Stroke(1.3f * px))
-            }
-            drawPath(inner, line.copy(alpha = 0.55f), style = Stroke(0.8f * px))
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val endPad = height * 0.95f          // one decorated end, in dp
+    // The cartouche wraps its heading instead of stretching across the page: measure the text, size
+    // the band to it, and only shrink the type when the heading is wider than the page.
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val available = maxWidth
+        var fs = fontSize
+        fun widthOf(size: Int): Dp = with(density) {
+            measurer.measure(AnnotatedString(text),
+                TextStyle(fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = size.sp),
+                maxLines = 1, softWrap = false).size.width.toDp()
         }
-        Text(text, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = fontSize.sp, color = ink, textAlign = TextAlign.Center,
-            maxLines = 1, modifier = Modifier.padding(horizontal = (height * 0.9).dp))
+        var textW = widthOf(fs)
+        while (fs > 9 && textW + (endPad * 2).dp > available) { fs = (fs * 0.94f).toInt(); textW = widthOf(fs) }
+        val bandW = minOf(available, textW + (endPad * 2).dp)
+        Box(Modifier.width(bandW).height(height.dp).align(Alignment.Center)) {
+            Canvas(Modifier.fillMaxSize()) {
+                val w = size.width; val h = size.height; val px = 1.dp.toPx()
+                val outer = band(w, h, 1.2f * px)
+                val inner = band(w, h, 5f * px)
+                drawPath(inner, fillC)
+                clipPath(inner) {
+                    val cell = h * 0.9f; var x = -cell / 2f; var row = 0
+                    while (x < w + cell) { star(x, h / 2f, cell * 0.46f, Color.White.copy(alpha = 0.10f), 0.8f * px)
+                        if (row % 1 == 0) star(x + cell / 2f, h / 2f, cell * 0.20f, Color.White.copy(alpha = 0.07f), 0.7f * px)
+                        x += cell; row++ }
+                }
+                // gold outline: both ends in full, the top and bottom lines open in the middle
+                val e = h * 0.95f; val gap = w * 0.20f
+                clipPath(Path().apply { addRect(androidx.compose.ui.geometry.Rect(0f, 0f, e + gap, h)); addRect(androidx.compose.ui.geometry.Rect(w - e - gap, 0f, w, h)); fillType = PathFillType.NonZero }) {
+                    drawPath(outer, line, style = Stroke(1.3f * px))
+                }
+                drawPath(inner, line.copy(alpha = 0.55f), style = Stroke(0.8f * px))
+            }
+            Text(text, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = fs.sp, color = ink, textAlign = TextAlign.Center,
+                maxLines = 1, modifier = Modifier.align(Alignment.Center).padding(horizontal = (height * 0.8).dp))
+        }
     }
 }

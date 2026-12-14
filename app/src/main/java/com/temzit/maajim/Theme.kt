@@ -23,10 +23,19 @@ val Brown = Color(0xFF49392D) // kept for legacy references; avoid in new UI
 val PlexFamily = FontFamily(Font(R.font.plex_regular, FontWeight.Normal), Font(R.font.plex_medium, FontWeight.Medium), Font(R.font.plex_bold, FontWeight.Bold))
 val AmiriFamily = FontFamily(Font(R.font.amiri_regular, FontWeight.Normal), Font(R.font.amiri_bold, FontWeight.Bold))
 val NaskhFamily = FontFamily(Font(R.font.noto_naskh, FontWeight.Normal), Font(R.font.noto_naskh, FontWeight.Bold))
-val SamimFamily = FontFamily(Font(R.font.samim_regular, FontWeight.Normal), Font(R.font.samim_bold, FontWeight.Bold))
+/** The device's own font, for the النظام choice. */
+val SystemFamily = FontFamily.Default
 
-/** The entry font chosen in Settings; every book's content text uses it. */
-fun entryFontOf(key: String): FontFamily = when (key) { "samim" -> SamimFamily; "naskh" -> NaskhFamily; else -> AmiriFamily }
+/**
+ * The entry font chosen in Settings; every book's content text uses it.
+ * "system" is the device font, "custom" the font file the user picked from their own storage
+ * (null when that file has gone missing, in which case Amiri stands in).
+ */
+fun entryFontOf(key: String, custom: FontFamily? = null): FontFamily = when (key) {
+    "system" -> SystemFamily
+    "custom" -> custom ?: AmiriFamily
+    else -> AmiriFamily
+}
 
 private val light = lightColorScheme(
     primary = Petrol, onPrimary = Color.White, secondary = Gold, onSecondary = Color.White,

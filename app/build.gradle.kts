@@ -10,8 +10,8 @@ android {
         applicationId = "com.temzit.maajim"
         minSdk = 26
         targetSdk = 35
-        versionCode = 20
-        versionName = "0.1.19"
+        versionCode = 21
+        versionName = "0.1.20"
     }
     signingConfigs {
         create("release") {
@@ -34,7 +34,7 @@ android {
     }
     sourceSets["main"].assets.srcDir(rootProject.file("build-packs"))
     androidResources { noCompress += "maj" }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
     packaging { resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "DebugProbesKt.bin", "kotlin-tooling-metadata.json") }

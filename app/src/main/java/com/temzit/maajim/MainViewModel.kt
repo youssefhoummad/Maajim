@@ -6,6 +6,8 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
@@ -57,9 +59,66 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     var themeMode by mutableStateOf(prefs.getString("theme", "system")!!)
     var entrySize by mutableStateOf(prefs.getInt("entry_size", 17))
-    var entryFont by mutableStateOf(prefs.getString("entry_font", if (prefs.getBoolean("naskh", false)) "naskh" else "samim")!!)
+    var entryFont by mutableStateOf(normalizeEntryFont(prefs.getString("entry_font", "amiri")))
     var showTashkeel by mutableStateOf(prefs.getBoolean("tashkeel", true))
     var lineSpacing by mutableStateOf(prefs.getFloat("line_spacing", 1.95f))
+
+    // The font the user picked from their own storage: copied into the app so it survives restarts.
+    private val fontDir = java.io.File(app.filesDir, "fonts").apply { mkdirs() }
+    private val customFontFile = java.io.File(fontDir, "custom_font")
+    var customFontName by mutableStateOf(prefs.getString("custom_font_name", null))
+    var customFont by mutableStateOf(loadCustomFont()); private set
+    var fontMessage by mutableStateOf<String?>(null)
+
+    private fun normalizeEntryFont(k: String?) = if (k == "system" || k == "custom") k!! else "amiri"
+
+    private fun loadCustomFont(): FontFamily? =
+        runCatching { if (customFontFile.length() > 0) FontFamily(Font(customFontFile)) else null }.getOrNull()
+
+    /** Copy a font the user picked into app storage, check the platform can read it, and select it. */
+    fun setCustomFont(uri: Uri) {
+        viewModelScope.launch {
+            val ctx = getApplication<Application>()
+            runCatching { ctx.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            val name = withContext(Dispatchers.IO) { displayName(uri) }
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    val tmp = java.io.File(fontDir, "incoming.tmp")
+                    ctx.contentResolver.openInputStream(uri)?.use { input -> tmp.outputStream().use { input.copyTo(it) } }
+                        ?: return@runCatching false
+                    if (tmp.length() == 0L || tmp.length() > 40L * 1024 * 1024) { tmp.delete(); return@runCatching false }
+                    android.graphics.Typeface.createFromFile(tmp)   // throws when it is not a font
+                    if (customFontFile.exists()) customFontFile.delete()
+                    tmp.renameTo(customFontFile) && customFontFile.length() > 0
+                }.getOrDefault(false)
+            }
+            if (ok) {
+                customFont = loadCustomFont()
+                customFontName = name
+                entryFont = "custom"
+                prefs.edit().putString("custom_font_name", name).putString("entry_font", "custom").apply()
+                fontMessage = "تم تطبيق الخط" + if (name != null) " $name" else ""
+            } else {
+                fontMessage = "تعذر قراءة هذا الملف كخط. لم يتغير الخط."
+            }
+        }
+    }
+
+    /** Forget the picked font and go back to the built-in one. */
+    fun clearCustomFont() {
+        customFontFile.delete()
+        customFont = null
+        customFontName = null
+        fontMessage = null
+        prefs.edit().remove("custom_font_name").apply()
+        setPref(font = "amiri")
+    }
+
+    private fun displayName(uri: Uri): String? = runCatching {
+        getApplication<Application>().contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) c.getString(0) else null
+        }
+    }.getOrNull()
 
     var showSuggest by mutableStateOf(prefs.getBoolean("suggest", true))
     var scope by mutableStateOf(0)   // 0 all, 1 word dictionaries, 2 thematic
@@ -83,6 +142,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var job: Job? = null
 
     init {
+        // A picked font that has gone missing falls back to the built-in one, and says so once.
+        if (entryFont == "custom" && customFont == null) {
+            entryFont = "amiri"
+            prefs.edit().putString("entry_font", "amiri").apply()
+            fontMessage = "الخط الذي اخترته لم يعد موجوداً، فرجعنا إلى أميري."
+        }
         viewModelScope.launch(Dispatchers.IO) {
             store.pruneDropped()
             val done = store.importAvailable(prefs)

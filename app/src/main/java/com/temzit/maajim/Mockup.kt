@@ -242,7 +242,7 @@ fun HitCard(h: Hit, vm: MainViewModel, showBadge: Boolean = true, respectTashkee
                 Text(h.packTitle + (p?.author?.substringBefore(" (")?.let { " · $it" } ?: ""), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (h.sub.isNotEmpty()) Text(h.sub, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(6.dp))
-                Text(snip, fontFamily = entryFontOf(vm.entryFont), fontSize = 17.sp, lineHeight = 28.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
+                Text(snip, fontFamily = entryFontOf(vm.entryFont, vm.customFont), fontSize = 17.sp, lineHeight = 28.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
             }
             Icon(Icons.Default.KeyboardArrowLeft, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -275,10 +275,20 @@ fun SettingsTab(vm: MainViewModel) {
         SettingsGroup("الخطوط والفقرات") {
             Text("خط المواد", style = MaterialTheme.typography.titleSmall)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = vm.entryFont == "samim", onClick = { vm.setPref(font = "samim") }, label = { Text("سميم") }, modifier = Modifier.testTag("font_samim"))
-                FilterChip(selected = vm.entryFont == "naskh", onClick = { vm.setPref(font = "naskh") }, label = { Text("نسخ") }, modifier = Modifier.testTag("font_naskh"))
                 FilterChip(selected = vm.entryFont == "amiri", onClick = { vm.setPref(font = "amiri") }, label = { Text("أميري") }, modifier = Modifier.testTag("font_amiri"))
+                FilterChip(selected = vm.entryFont == "system", onClick = { vm.setPref(font = "system") }, label = { Text("النظام") }, modifier = Modifier.testTag("font_system"))
+                val cn = vm.customFontName
+                if (vm.customFont != null) FilterChip(selected = vm.entryFont == "custom", onClick = { vm.setPref(font = "custom") },
+                    label = { Text(cn ?: "خط من الجهاز", maxLines = 1, overflow = TextOverflow.Ellipsis) }, modifier = Modifier.testTag("font_custom"))
             }
+            val picker = androidx.activity.compose.rememberLauncherForActivityResult(
+                androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) vm.setCustomFont(uri) }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { picker.launch(arrayOf("font/*", "application/octet-stream", "application/x-font-ttf", "application/vnd.ms-opentype")) },
+                    modifier = Modifier.testTag("font_pick")) { Icon(Icons.Default.Add, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("خط من الجهاز") }
+                if (vm.customFont != null) TextButton(onClick = { vm.clearCustomFont() }, modifier = Modifier.testTag("font_clear")) { Text("إزالة الخط") }
+            }
+            vm.fontMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("font_message")) }
             Text("حجم الخط: ${vm.entrySize}", style = MaterialTheme.typography.titleSmall)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("أ", fontSize = 13.sp)
@@ -289,11 +299,11 @@ fun SettingsTab(vm: MainViewModel) {
             SimpleSlider(vm.lineSpacing, 1.3f, 2.6f, Modifier.fillMaxWidth().testTag("spacing_slider")) { vm.setPref(spacing = (it * 20).toInt() / 20f) }
             SwitchRow("إظهار التشكيل", vm.showTashkeel) { vm.setPref(tashkeel = it) }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                val fam = when (vm.entryFont) { "samim" -> SamimFamily; "naskh" -> NaskhFamily; else -> AmiriFamily }
+                val fam = entryFontOf(vm.entryFont, vm.customFont)
                 val sample = "خَيْرُ جَلِيسٍ فِي الزَّمَانِ كِتَابُ\nمَنْ رَاقَبَ النَّاسَ مَاتَ هَمًّا\nالعِلْمُ صَيْدٌ وَالكِتَابَةُ قَيْدٌ".let { if (vm.showTashkeel) it else Normalizer.plain(it) }
                 Text(sample, fontFamily = fam, fontSize = vm.entrySize.sp, lineHeight = (vm.entrySize * vm.lineSpacing).sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, modifier = Modifier.weight(1f).padding(end = 8.dp).testTag("font_preview"))
-                IconButton(onClick = { vm.setPref(size = 17, font = "samim", spacing = 1.95f) }, modifier = Modifier.testTag("font_reset")) { Icon(Icons.Default.Refresh, "استعادة الافتراضي", tint = MaterialTheme.colorScheme.primary) }
+                IconButton(onClick = { vm.setPref(size = 17, font = "amiri", spacing = 1.95f) }, modifier = Modifier.testTag("font_reset")) { Icon(Icons.Default.Refresh, "استعادة الافتراضي", tint = MaterialTheme.colorScheme.primary) }
             }
         }
         SettingsGroup("البحث") {
@@ -444,7 +454,7 @@ fun BrowseScreen(vm: MainViewModel) {
                 val body = remember(e.body, vm.showTashkeel) { if (vm.showTashkeel) e.body else Normalizer.plain(e.body) }
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), shape = RoundedCornerShape(16.dp),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)), modifier = Modifier.fillMaxWidth()) {
-                    Text(body, fontFamily = entryFontOf(vm.entryFont), fontSize = vm.entrySize.sp, lineHeight = (vm.entrySize * vm.lineSpacing).sp, textAlign = TextAlign.Justify,
+                    Text(body, fontFamily = entryFontOf(vm.entryFont, vm.customFont), fontSize = vm.entrySize.sp, lineHeight = (vm.entrySize * vm.lineSpacing).sp, textAlign = TextAlign.Justify,
                         color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.fillMaxWidth().padding(14.dp).testTag("browse_body"))
                 }
             }
@@ -478,11 +488,11 @@ fun BrowseScreen(vm: MainViewModel) {
 @Composable
 fun AboutScreen(vm: MainViewModel) {
     SubScreen("حول التطبيق", Tab.MORE, vm) {
-        Text("معاجم 0.1.7", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
+        Text("معاجم " + BuildConfig.VERSION_NAME, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
         Text("بوابتك إلى أصول الألفاظ وعوالم معانيها. يعمل دون إنترنت ودون تتبّع ولا يطلب أي إذن.", style = MaterialTheme.typography.bodyLarge)
         Text("المصادر والتراخيص", style = MaterialTheme.typography.titleMedium)
         Text("نصوص معاجم الألفاظ من مجموعة mysamai/m3ajim (الترخيص CC BY-NC 4.0). نصّا «المخصص» و«فقه اللغة» من مشروع OpenITI (الترخيص CC BY-NC-SA 4.0). الاستخدام غير تجاري مع نسبة العمل لأصحابه. كل مادة تُنسب إلى المعجم الذي جاءت منه فقط.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text("الخطوط: خط سميم (SIL OFL 1.1، صابر راستی‌کردار)، Noto Naskh Arabic وAmiri (SIL OFL)، IBM Plex Sans Arabic (SIL OFL).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("الخطوط: Noto Naskh Arabic وAmiri (SIL OFL)، IBM Plex Sans Arabic (SIL OFL).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -619,7 +629,7 @@ fun ContinuousBook(vm: MainViewModel, modifier: Modifier) {
                             append(paragraph.trim())
                             if (more && index == paragraphs.lastIndex) append(" \u2026")
                         }
-                        Text(text, fontFamily = entryFontOf(vm.entryFont), fontSize = vm.entrySize.sp, lineHeight = (vm.entrySize * vm.lineSpacing).sp,
+                        Text(text, fontFamily = entryFontOf(vm.entryFont, vm.customFont), fontSize = vm.entrySize.sp, lineHeight = (vm.entrySize * vm.lineSpacing).sp,
                             textAlign = TextAlign.Justify, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.fillMaxWidth())
                     }
                 }
