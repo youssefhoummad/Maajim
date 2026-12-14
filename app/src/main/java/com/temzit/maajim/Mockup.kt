@@ -454,8 +454,15 @@ fun BrowseScreen(vm: MainViewModel) {
                 val body = remember(e.body, vm.showTashkeel) { if (vm.showTashkeel) e.body else Normalizer.plain(e.body) }
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), shape = RoundedCornerShape(16.dp),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)), modifier = Modifier.fillMaxWidth()) {
-                    Text(body, fontFamily = entryFontOf(vm.entryFont, vm.customFont), fontSize = vm.entrySize.sp, lineHeight = (vm.entrySize * vm.lineSpacing).sp, textAlign = TextAlign.Justify,
-                        color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.fillMaxWidth().padding(14.dp).testTag("browse_body"))
+                    androidx.compose.foundation.layout.Box(Modifier.padding(14.dp)) {
+                        EntryBody(
+                            packId = e.packId, body = body, headword = e.headword,
+                            terms = emptyList(), hl = MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f),
+                            fam = entryFontOf(vm.entryFont, vm.customFont),
+                            size = vm.entrySize.sp, lineHeight = (vm.entrySize * vm.lineSpacing).sp,
+                            leadColor = MaterialTheme.colorScheme.primary, tag = "browse_body",
+                        )
+                    }
                 }
             }
         }
@@ -616,21 +623,16 @@ fun ContinuousBook(vm: MainViewModel, modifier: Modifier) {
             item(key = "e:" + r.id) {
                 val body = if (vm.showTashkeel) r.body else Normalizer.plain(r.body)
                 val more = r.body.length >= 1400
-                val paragraphs = body.trim().split(Regex("\\n\\s*\\n|\\n")).filter { it.isNotBlank() }.ifEmpty { listOf("") }
                 Column(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp)
                     .pointerInput(r.id) { detectTapGestures(onTap = { vm.toggleImmersive() }, onLongPress = { vm.open(vm.browsePack ?: "", r.id) }) }
                     .testTag("browse_item"), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    paragraphs.forEachIndexed { index, paragraph ->
-                        val text = androidx.compose.ui.text.buildAnnotatedString {
-                            if (index == 0) {
-                                withStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontFamily = NaskhFamily)) { append(r.headword) }
-                                append(" \u2014 ")
-                            }
-                            append(paragraph.trim())
-                            if (more && index == paragraphs.lastIndex) append(" \u2026")
-                        }
-                        Text(text, fontFamily = entryFontOf(vm.entryFont, vm.customFont), fontSize = vm.entrySize.sp, lineHeight = (vm.entrySize * vm.lineSpacing).sp,
-                            textAlign = TextAlign.Justify, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.fillMaxWidth())
+                    EntryBody(
+                        packId = vm.browsePack ?: "", body = body, headword = r.headword,
+                        terms = emptyList(), hl = MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f),
+                        fam = entryFontOf(vm.entryFont, vm.customFont),
+                        size = vm.entrySize.sp, lineHeight = (vm.entrySize * vm.lineSpacing).sp,
+                        leadColor = MaterialTheme.colorScheme.primary, trailingEllipsis = more, spacing = 5.dp,
+                    )
                     }
                 }
             }

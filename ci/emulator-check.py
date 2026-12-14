@@ -267,7 +267,7 @@ shot('18-browse-letter'); no_indic_digits()
 # the entry-by-entry view stays available from the toggle
 tap(by_id('browse_mode')[0]); wait(lambda: by_id('browse_headword'), 30, 'entry-by-entry mode')
 shot('17b-browse-entry'); no_indic_digits()
-assert len(by_id('browse_body')[0].get('text') or '') > 60, 'browse shows the full entry content'
+assert len(' '.join(t for t in texts() if t)) > 120, 'browse shows the full entry content'
 assert by_id('act_next'), 'browse next button'
 h1 = by_id('browse_headword')[0].get('text') or ''
 tap(by_id('act_next')[0])
@@ -286,6 +286,17 @@ tap(by_id('browse_item')[0]); time.sleep(1)
 assert by_id('browse_mode'), 'a second tap restores the bars'
 assert by_id('nav_home'), 'bottom nav is back'
 assert by_id('book_footer'), 'reading footer is back'
+# The reading path: the same entry reached by browsing the book, with the same cards.
+sh('am', 'force-stop', PKG); time.sleep(1)
+go(browse='lisan'); wait(lambda: by_id('browse_item'), 60, 'continuous book')
+tap(by_id('letter_\u062d')[0]); time.sleep(3)
+assert by_id('cite_hadith') or by_id('poetry_line') or by_id('poetry_stack'), 'the continuous book draws the cards'
+shot('42e-book-continuous')
+tap(by_id('browse_mode')[0]); wait(lambda: by_id('browse_headword'), 30, 'entry-by-entry mode')
+assert by_id('cite_hadith'), 'the entry-by-entry page draws the hadith card too'
+assert by_id('poetry_line') or by_id('poetry_stack'), 'and the verse pair'
+shot('42f-book-entry')
+
 # favorites, more (packs), dark
 go(tab='favorites'); shot('11-favorites')
 go(tab='more'); shot('12-more')

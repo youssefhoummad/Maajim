@@ -1,0 +1,105 @@
+package com.temzit.maajim
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+
+/**
+ * One entry body, drawn the same way wherever the book is read.
+ *
+ * The entry page, the browse-by-entry page and the continuous book all render through this, so the
+ * citation cards, the gold scholar names and the search highlight cannot drift apart again: لسان العرب
+ * is parsed into its cards and its prose, every other book is plain paragraphs with the quote lines
+ * marked. Nothing here rewrites the text; it is all display-time.
+ */
+@Composable
+fun EntryBody(
+    packId: String,
+    body: String,
+    headword: String?,
+    terms: List<String>,
+    hl: Color,
+    fam: FontFamily,
+    size: TextUnit,
+    lineHeight: TextUnit,
+    leadColor: Color,
+    trailingEllipsis: Boolean = false,
+    spacing: Dp = 0.dp,
+    tag: String? = null,
+) {
+    Column(
+        Modifier.fillMaxWidth().then(if (tag != null) Modifier.testTag(tag) else Modifier),
+        verticalArrangement = Arrangement.spacedBy(spacing),
+    ) {
+        if (packId == "lisan") {
+            val blocks = remember(body) { Citations.parseBody(body) }
+            var lead = true
+            for ((bi, b) in blocks.withIndex()) {
+                val last = bi == blocks.lastIndex
+                when (b.kind) {
+                    Citations.Kind.QURAN -> QuranBlock(highlight(b.text, terms, hl), b.label, size, lineHeight)
+                    Citations.Kind.HADITH -> HadithBlock(highlight(b.text, terms, hl), b.label, fam, size, lineHeight)
+                    Citations.Kind.PROVERB -> ProverbBlock(highlight(b.text, terms, hl), b.label, fam, size, lineHeight)
+                    Citations.Kind.POETRY -> PoetryBlock(b, fam, size, lineHeight, terms, hl)
+                    else -> {
+                        ScholarText(
+                            text = b.text + if (trailingEllipsis && last) " \u2026" else "",
+                            terms = terms, hl = hl,
+                            headword = if (lead) headword else null,
+                            leadColor = leadColor, fam = fam, size = size, lineHeight = lineHeight,
+                        )
+                        lead = false
+                    }
+                }
+            }
+        } else {
+            val paragraphs = remember(body) { body.split('\n').map { it.trim() }.filter { it.isNotEmpty() } }
+            for ((pi, p) in paragraphs.withIndex()) {
+                val plain = Normalizer.plain(p)
+                val isQuote = listOf("قال الشاعر", "وقال الشاعر", "قال الراجز", "وقال الراجز", "وأنشد", "وأنشدني")
+                    .any { plain.startsWith(Normalizer.plain(it)) }
+                val withEllipsis = if (trailingEllipsis && pi == paragraphs.lastIndex) p + " \u2026" else p
+                val annotated = highlight(withEllipsis, terms, hl).let {
+                    if (pi == 0 && headword != null) leadHeadword(withEllipsis, headword, it, leadColor) else it
+                }
+                if (isQuote) Surface(
+                    shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.secondaryContainer,
+                    modifier = Modifier.fillMaxWidth().testTag("quote"),
+                ) {
+                    Row(Modifier.padding(12.dp)) {
+                        Box(Modifier.width(4.dp).height(36.dp).background(Gold))
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            annotated, fontFamily = fam, fontSize = size, lineHeight = lineHeight,
+                            textAlign = TextAlign.Justify, color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        )
+                    }
+                } else Text(
+                    annotated, fontFamily = fam, fontSize = size, lineHeight = lineHeight,
+                    textAlign = TextAlign.Justify, color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
+    }
+}
