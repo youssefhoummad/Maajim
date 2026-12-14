@@ -15,6 +15,11 @@ data class PackInfo(
 
 /** Installed dictionary packs. A pack is a .maj file: a zip with pack.db (SQLite) and manifest.json. */
 class PackStore(private val ctx: Context) {
+    private companion object {
+        /** Bundled up to 0.1.14, no longer shipped: كتاب العين, معجم الغني, جمهرة اللغة. */
+        val DroppedPacks = listOf("ayn", "ghani", "jamhara")
+    }
+
     private val dir = File(ctx.filesDir, "packs").apply { mkdirs() }
     private val open = HashMap<String, SQLiteDatabase>()
 
@@ -63,6 +68,19 @@ class PackStore(private val ctx: Context) {
     @Synchronized
     fun delete(id: String) {
         open.remove(id)?.close(); File(dir, "$id.db").delete(); File(dir, "$id.json").delete()
+    }
+
+    /**
+     * Packs an earlier build bundled and this one does not ship any more. Removed once, so an
+     * in-place update drops them from the dictionary list. Favorites, history, queries and
+     * preferences live in user.db and SharedPreferences and are left alone.
+     */
+    @Synchronized
+    fun pruneDropped(): List<String> {
+        val have = list().map { it.id }.toSet()
+        val gone = DroppedPacks.filter { it in have }
+        for (id in gone) delete(id)
+        return gone
     }
 
     /** Installs packs bundled in assets/packs and any .maj found in the app's external files folder. Returns ids installed. */

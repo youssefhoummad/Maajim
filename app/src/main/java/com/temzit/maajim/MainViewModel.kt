@@ -84,6 +84,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         viewModelScope.launch(Dispatchers.IO) {
+            store.pruneDropped()
             val done = store.importAvailable(prefs)
             val p = store.list()
             withContext(Dispatchers.Main) { packs = p; installing = false; if (done.isNotEmpty()) message = "تم تثبيت ${done.size} من المعاجم" }

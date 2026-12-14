@@ -73,7 +73,7 @@ go(tab='search'); time.sleep(3.5); shot('01b-search-empty')
 go(tab='home'); time.sleep(2); sh('input', 'swipe', '540', '1700', '540', '700', '300'); time.sleep(1.5); shot('01c-home-scrolled')
 assert by_id('dict_mukhassas'), 'thematic dictionaries get their own row on home'
 go(tab='home')
-assert any('مادة في 9 معاجم' in t for t in texts()), 'expected 9 packs'
+assert any('مادة في 7 معاجم' in t for t in texts()), 'expected 7 packs'
 # home search box opens the keyboard when tapped
 tap(by_id('home_search')[0]); time.sleep(3)
 f = by_id('search_field')
@@ -120,13 +120,18 @@ assert not by_id('fav_toggle'), 'favorite icon removed from top bar'
 tap(by_id('entry_more')[0]); time.sleep(2); shot('05b-entry-menu')
 sh('input', 'keyevent', '4'); time.sleep(1)
 sh('input', 'keyevent', '4'); time.sleep(1)
-# modern dictionaries: هاتف exists only in the new packs; the الغني entry offers same-root words
+# modern dictionary: هاتف is in المعجم الوسيط
 go(tab='search', q='هاتف', level='ortho', text='0'); wait(lambda: by_id('hit'), 30, 'hits هاتف')
-gh = [n for n in by_id('hit') if any('معجم الغني' in (c.get('text') or '') for c in n.iter())]
-assert gh, 'الغني hit for هاتف'
-tap(gh[0]); wait(lambda: by_id('entry_body'), 20, 'ghani entry')
-wait(lambda: by_id('same_root'), 30, 'same-root words in الغني')
-shot('19-ghani-same-root'); no_indic_digits()
+ws = [n for n in by_id('hit') if any('المعجم الوسيط' in (c.get('text') or '') for c in n.iter())]
+assert ws, 'الوسيط hit for هاتف'
+shot('19-wasit-hatef'); no_indic_digits()
+# root dictionary: an entry offers its same-root words
+go(tab='search', q='كتب', level='ortho', text='0'); wait(lambda: by_id('hit'), 30, 'hits كتب')
+ls = [n for n in by_id('hit') if any('لسان العرب' in (c.get('text') or '') for c in n.iter())]
+assert ls, 'لسان العرب hit for كتب'
+tap(ls[0]); wait(lambda: by_id('entry_body'), 20, 'lisan entry')
+wait(lambda: by_id('same_root'), 30, 'same-root words in لسان العرب')
+shot('19-same-root'); no_indic_digits()
 sh('input', 'keyevent', '4'); time.sleep(1)
 # المخصص: an authority's name is never an entry. الدغل must lead with the word, the name only labels the quote.
 go(tab='search', q='الدغل', level='ortho', text='0'); wait(lambda: by_id('hit'), 30, 'hits الدغل'); time.sleep(2)

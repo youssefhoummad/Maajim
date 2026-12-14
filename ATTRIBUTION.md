@@ -21,10 +21,9 @@ own manifest (`license` block), and each result is labelled with the dictionary 
 | sihah | الصّحّاح في اللغة | الجوهري (d. 393 AH) | |
 | maqayis | مقاييس اللغة | ابن فارس (d. 395 AH) | |
 | qamus | القاموس المحيط | الفيروزآبادي (d. 817 AH) | |
-| ghani | معجم المغني (titled "معجم الغني" in the app) | عبد الغني أبو العزم | Modern work (published 2013 by مؤسسة الغني للنشر, Rabat). Still under the author's or publisher's rights in print. Included on the strength of the dataset's licence tag only. Each dataset row holds a bracketed-root section with many words; Maajim splits them by the `---` line. No digitiser is named in the dataset. |
-| wasit | المعجم الوسيط | مجمع اللغة العربية بالقاهرة (2nd edition 1972 per our metadata) | Modern work of the Cairo Academy (later editions 2004). Same note as الغني: included on the dataset's licence tag only. |
+| wasit | المعجم الوسيط | مجمع اللغة العربية بالقاهرة (2nd edition 1972 per our metadata) | Modern work of the Cairo Academy (later editions 2004). Included on the strength of the dataset's licence tag only. |
 
-(The الرائد pack, a modern dictionary by جبران مسعود, was removed in 0.1.10.)
+(The الرائد pack, a modern dictionary by جبران مسعود, was removed in 0.1.10. كتاب العين, معجم الغني and جمهرة اللغة were removed in 0.1.15.)
 
 ## Source 2: OpenITI corpus (release 2025.1.9)
 - URL: https://github.com/OpenITI
@@ -36,7 +35,6 @@ own manifest (`license` block), and each result is labelled with the dictionary 
 |---|---|---|---|
 | mukhassas | المخصص | ابن سيده (d. 458 AH) | ed. Khalil Ibrahim Jaffal, Dar Ihya al-Turath al-Arabi, 1996 |
 | fiqhlugha | فقه اللغة وسر العربية | الثعالبي (d. 429 AH) | ed. Abd al-Razzaq al-Mahdi, Ihya al-Turath al-Arabi, 2002 |
-| ayn | كتاب العين | الخليل بن أحمد الفراهيدي (d. 170 AH, as in the pack metadata) | OpenITI/Shamela text |
 
 Because OpenITI is share-alike (SA), the packs derived from it are redistributed under the same
 CC BY-NC-SA 4.0 licence.
@@ -47,8 +45,8 @@ CC BY-NC-SA 4.0 licence.
 - Packs ship as release assets of this repository.
 
 ## Not verified
-- Whether the printed modern dictionaries (الغني، الوسيط) were released by their rights holders
-  under CC BY-NC. The uploader's tag is the only evidence we have.
+- Whether the printed modern dictionary الوسيط was released by its rights holder under CC BY-NC.
+  The uploader's tag is the only evidence we have.
 - The names of the people who digitised the books inside either corpus.
 
 ## Rights holders: contact and removal
