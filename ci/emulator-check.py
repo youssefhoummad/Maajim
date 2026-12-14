@@ -12,6 +12,16 @@ def ui():
     sh('uiautomator', 'dump', '/sdcard/w.xml')
     return ET.fromstring(adb('exec-out', 'cat', '/sdcard/w.xml'))
 def nodes(): return list(ui().iter('node'))
+DIAC = re.compile(r'[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]')
+
+def plain_ar(s):
+    """The book prints tashkeel and hamza forms the assertions should not have to spell out."""
+    s = DIAC.sub('', s or '')
+    for a, b in (('\u0623', '\u0627'), ('\u0625', '\u0627'), ('\u0622', '\u0627'), ('\u0671', '\u0627'),
+                 ('\u0649', '\u064A'), ('\u0629', '\u0647'), ('\u0624', '\u0648'), ('\u0626', '\u064A')):
+        s = s.replace(a, b)
+    return s
+
 def by_id(i): return [n for n in nodes() if n.get('resource-id') == i]
 def texts(): return [n.get('text') or '' for n in nodes()]
 def center(n):
@@ -68,6 +78,27 @@ sh('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1')
 go()
 wait(lambda: any('معاجم، كلها على جهازك' in t or ' معاجم' in t and 'مادة في' in t for t in texts()), 360, 'packs installed')
 shot('01-home')
+# The animated opening: its four phases as stills, in light and in dark, plus a cold-start recording.
+def cold_start(tag, night, phases):
+    sh('cmd', 'uimode', 'night', night); time.sleep(4)
+    for delay, name in phases:
+        sh('am', 'force-stop', PKG); time.sleep(1.5)
+        sh('am', 'start', '-n', PKG + '/.MainActivity'); time.sleep(delay)
+        shot(name)
+        wait(lambda: any('مادة في' in t for t in texts()), 240, 'home after ' + name)
+    rec = subprocess.Popen(['adb', 'shell', 'screenrecord', '--time-limit', '6', '/sdcard/%s.mp4' % tag],
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    time.sleep(1.0)
+    sh('am', 'force-stop', PKG); time.sleep(1.2)
+    sh('am', 'start', '-n', PKG + '/.MainActivity')
+    rec.wait(timeout=40)
+    time.sleep(1)
+    adb('pull', '/sdcard/%s.mp4' % tag, 'screenshots/%s.mp4' % tag)
+    assert os.path.exists('screenshots/%s.mp4' % tag), 'recording pulled: ' + tag
+
+cold_start('splash-light', 'no', ((0.30, '49-splash-1-book'), (0.75, '50-splash-2-roots'), (1.05, '51-splash-3-stars'), (1.45, '52-splash-4-pulse')))
+cold_start('splash-dark', 'yes', ((0.30, '53-splash-dark-1-book'), (0.75, '54-splash-dark-2-roots'), (1.05, '55-splash-dark-3-stars'), (1.45, '56-splash-dark-4-pulse')))
+sh('cmd', 'uimode', 'night', 'no'); time.sleep(3)
 no_indic_digits()
 go(tab='search'); time.sleep(3.5); shot('01b-search-empty')
 go(tab='home'); time.sleep(2); sh('input', 'swipe', '540', '1700', '540', '700', '300'); time.sleep(1.5); shot('01c-home-scrolled')
@@ -322,7 +353,8 @@ shot('44-citation-proverb')
 sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('صوف')
 ts = [t for t in texts() if t]
-seen = [n for n in ('الأزهري', 'الفراء', 'ابن سيده', 'الأصمعي', 'الجوهري', 'ابن الأعرابي', 'اللحياني') if any(n in t for t in ts)]
+seen = [n for n in ('الأزهري', 'الفراء', 'ابن سيده', 'الأصمعي', 'الجوهري', 'ابن الأعرابي', 'اللحياني', 'سيبويه')
+        if any(plain_ar(n) in plain_ar(t) for t in ts)]
 assert len(seen) >= 3, ('several scholars on one screen', seen, ts[:8])
 shot('45-scholar-names')
 
@@ -455,7 +487,8 @@ shot('44-citation-proverb')
 sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('صوف')
 ts = [t for t in texts() if t]
-seen = [n for n in ('الأزهري', 'الفراء', 'ابن سيده', 'الأصمعي', 'الجوهري', 'ابن الأعرابي', 'اللحياني') if any(n in t for t in ts)]
+seen = [n for n in ('الأزهري', 'الفراء', 'ابن سيده', 'الأصمعي', 'الجوهري', 'ابن الأعرابي', 'اللحياني', 'سيبويه')
+        if any(plain_ar(n) in plain_ar(t) for t in ts)]
 assert len(seen) >= 3, ('several scholars on one screen', seen, ts[:8])
 shot('45-scholar-names')
 
