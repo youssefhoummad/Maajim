@@ -31,7 +31,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -47,9 +49,16 @@ import androidx.compose.ui.unit.sp
 
 private val BadgeColors = listOf(Petrol, PetrolDark, Color(0xFF7A6440), Color(0xFF4E5B58))
 
-/** Vector book badge carrying the dictionary's real title. Not a cover image. */
+/** The dictionary's supplied cover art when it has one, otherwise a vector badge with its title. */
 @Composable
 fun BookBadge(title: String, index: Int, w: Dp = 52.dp, h: Dp = 70.dp) {
+    val cover = coverResForTitle(title)
+    if (cover != null) {
+        Box(Modifier.size(w, h).clip(RoundedCornerShape(8.dp)).background(BadgeColors[index % BadgeColors.size]), contentAlignment = Alignment.Center) {
+            Image(painterResource(cover), contentDescription = title, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+        }
+        return
+    }
     Box(Modifier.size(w, h).clip(RoundedCornerShape(8.dp)).background(BadgeColors[index % BadgeColors.size]).padding(3.dp)
         .border(1.dp, Gold.copy(alpha = 0.85f), RoundedCornerShape(6.dp)).padding(3.dp), contentAlignment = Alignment.Center) {
         Text(title, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 12.sp, lineHeight = 15.sp, color = Ivory, textAlign = TextAlign.Center, maxLines = 4, overflow = TextOverflow.Ellipsis)

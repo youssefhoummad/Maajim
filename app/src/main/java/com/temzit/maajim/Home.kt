@@ -16,7 +16,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -46,8 +48,8 @@ fun HomeTab(vm: MainViewModel) {
             }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            BigCard("معاجم الألفاظ", "ابحث عن الكلمة في المعاجم الأصلية", Modifier.weight(1f).testTag("card_words"), { BookGlyph(it, MaterialTheme.colorScheme.primary) }) { vm.tab = Tab.SEARCH }
-            BigCard("معاجم المعاني", "تصفّح الألفاظ بحسب المعنى والموضوع", Modifier.weight(1f).testTag("card_meanings"), { QuillIcon(it, MaterialTheme.colorScheme.primary) }) { vm.tab = Tab.MEANINGS }
+            BigCard("معاجم الألفاظ", "ابحث عن الكلمة في المعاجم الأصلية", Modifier.weight(1f).testTag("card_words"), { CoverIcon(R.drawable.ic_cat_words, it) }) { vm.tab = Tab.SEARCH }
+            BigCard("معاجم المعاني", "تصفّح الألفاظ بحسب المعنى والموضوع", Modifier.weight(1f).testTag("card_meanings"), { CoverIcon(R.drawable.ic_cat_meanings, it) }) { vm.tab = Tab.MEANINGS }
         }
         Spacer(Modifier.height(28.dp))
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
@@ -70,6 +72,12 @@ fun HomeTab(vm: MainViewModel) {
         }
         Spacer(Modifier.height(24.dp))
     }
+}
+
+/** Supplied category icon (book with a sprout, book with a star network), drawn whole at its own 3:4 shape. */
+@Composable
+fun CoverIcon(res: Int, modifier: Modifier) {
+    Image(painterResource(res), contentDescription = null, contentScale = ContentScale.Fit, modifier = modifier)
 }
 
 /** Quill in an inkwell, drawn as simple vector strokes. */
@@ -95,7 +103,7 @@ private fun BigCard(title: String, sub: String, modifier: Modifier, glyph: @Comp
     Card(onClick = onClick, shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)), modifier = modifier) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
-            glyph(Modifier.size(28.dp))
+            glyph(Modifier.size(width = 34.dp, height = 46.dp))
             Spacer(Modifier.height(8.dp))
             Text(title, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurface)
             Spacer(Modifier.height(4.dp))
@@ -104,11 +112,22 @@ private fun BigCard(title: String, sub: String, modifier: Modifier, glyph: @Comp
     }
 }
 
-/** A dictionary shown as a typographic card (title, author). No cover art: sources have none. */
+/**
+ * A dictionary card: the supplied cover art when the pack has one, otherwise the typographic
+ * card (title, author). The cover is drawn whole - 104x139 dp is the cover's own 3:4 shape -
+ * with no crop, no recolour and no text on top.
+ */
 @Composable
 fun DictCard(p: PackInfo, index: Int, onClick: () -> Unit) {
     val colors = listOf(Petrol, PetrolDark, MutedGold, MutedTeal)
     val c = colors[index % colors.size]
+    val cover = coverRes(p.id)
+    if (cover != null) {
+        Card(onClick = onClick, shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = PetrolDark), modifier = Modifier.width(104.dp).height(139.dp).testTag("dict_" + p.id)) {
+            Image(painterResource(cover), contentDescription = p.title, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+        }
+        return
+    }
     Card(onClick = onClick, shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = c), modifier = Modifier.width(104.dp).height(132.dp).testTag("dict_" + p.id)) {
         Box(Modifier.fillMaxSize().padding(6.dp).border(1.dp, Gold.copy(alpha = 0.8f), RoundedCornerShape(10.dp)).padding(8.dp), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
@@ -147,8 +166,10 @@ fun AvailablePacks(vm: MainViewModel) {
             Text("معاجم الألفاظ المتاحة", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
             words.forEachIndexed { i, p ->
                 Row(Modifier.fillMaxWidth().clickable { vm.togglePack(p.id) }.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(width = 34.dp, height = 44.dp).clip(RoundedCornerShape(6.dp)).background(listOf(Petrol, PetrolDark, MutedGold, MutedTeal)[i % 4]), contentAlignment = Alignment.Center) {
-                        Text(p.title.removePrefix("ال").take(1), fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, color = Ivory, fontSize = 18.sp)
+                    val cover = coverRes(p.id)
+                    Box(Modifier.size(width = 33.dp, height = 44.dp).clip(RoundedCornerShape(6.dp)).background(listOf(Petrol, PetrolDark, MutedGold, MutedTeal)[i % 4]), contentAlignment = Alignment.Center) {
+                        if (cover != null) Image(painterResource(cover), contentDescription = p.title, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                        else Text(p.title.removePrefix("ال").take(1), fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, color = Ivory, fontSize = 18.sp)
                     }
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
