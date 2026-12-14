@@ -12,6 +12,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -271,34 +276,80 @@ fun HadithBlock(text: AnnotatedString, label: String, fam: FontFamily, size: Tex
 @Composable
 fun PoetryBlock(block: Citations.Block, fam: FontFamily, size: TextUnit, lineHeight: TextUnit, terms: List<String>, hl: Color) {
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val measurer = rememberTextMeasurer()
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = if (dark) Color(0xFF1E2320) else Color(0xFFF3F1EA),
         shadowElevation = 2.dp,
         modifier = Modifier.fillMaxWidth().testTag("cite_poetry"),
     ) {
-        Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
-            block.verses.forEachIndexed { i, v ->
-                if (i > 0) Spacer(Modifier.height(10.dp))
-                // A hemistich is long: the صدر takes its own line, right-aligned, the عجز the next, left-aligned.
+        BoxWithConstraints(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
+            val gapPx = with(LocalDensity.current) { 28.dp.toPx() }
+            val widthPx = with(LocalDensity.current) { maxWidth.toPx() }
+            Column {
+                block.verses.forEachIndexed { i, v ->
+                    if (i > 0) Spacer(Modifier.height(10.dp))
+                    // A bayt is one line of print: the صدر to the right and the عجز to the left of it,
+                    // on the same line, whenever the pair fits the card. Only a pair that does not fit
+                    // drops to two lines, صدر right-aligned then عجز left-aligned.
+                    val fits = remember(v.sadr, v.ajuz, size, lineHeight, fam, widthPx) {
+                        val st = TextStyle(fontFamily = fam, fontSize = size, lineHeight = lineHeight)
+                        measurer.measure(AnnotatedString(v.sadr), st).size.width +
+                            measurer.measure(AnnotatedString(v.ajuz), st).size.width + gapPx <= widthPx
+                    }
+                    if (fits) {
+                        Row(
+                            Modifier.fillMaxWidth().testTag("poetry_line"),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            if (rtl) {
+                                Text(
+                                    highlight(v.sadr, terms, hl), fontFamily = fam, fontSize = size,
+                                    lineHeight = lineHeight, maxLines = 1, softWrap = false,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    highlight(v.ajuz, terms, hl), fontFamily = fam, fontSize = size,
+                                    lineHeight = lineHeight, maxLines = 1, softWrap = false,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                            } else {
+                                Text(
+                                    highlight(v.ajuz, terms, hl), fontFamily = fam, fontSize = size,
+                                    lineHeight = lineHeight, maxLines = 1, softWrap = false,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    highlight(v.sadr, terms, hl), fontFamily = fam, fontSize = size,
+                                    lineHeight = lineHeight, maxLines = 1, softWrap = false,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+                        }
+                    } else {
+                        Column(Modifier.fillMaxWidth().testTag("poetry_stack")) {
+                            Text(
+                                highlight(v.sadr, terms, hl), fontFamily = fam, fontSize = size, lineHeight = lineHeight,
+                                textAlign = TextAlign.Start, color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                highlight(v.ajuz, terms, hl), fontFamily = fam, fontSize = size, lineHeight = lineHeight,
+                                textAlign = TextAlign.End, color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
                 Text(
-                    highlight(v.sadr, terms, hl), fontFamily = fam, fontSize = size, lineHeight = lineHeight,
-                    textAlign = TextAlign.Start, color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    highlight(v.ajuz, terms, hl), fontFamily = fam, fontSize = size, lineHeight = lineHeight,
-                    textAlign = TextAlign.End, color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.fillMaxWidth(),
+                    block.poet, fontFamily = NaskhFamily, fontSize = 12.sp,
+                    color = if (dark) Color(0xFFD8B979) else Color(0xFF9A7B3F),
+                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
                 )
             }
-            Spacer(Modifier.height(10.dp))
-            Text(
-                block.poet, fontFamily = NaskhFamily, fontSize = 12.sp,
-                color = if (dark) Color(0xFFD8B979) else Color(0xFF9A7B3F),
-                textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
-            )
         }
     }
 }
