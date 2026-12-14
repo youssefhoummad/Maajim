@@ -70,6 +70,12 @@ wait(lambda: any('معاجم، كلها على جهازك' in t or ' معاجم'
 shot('01-home')
 no_indic_digits()
 go(tab='search'); time.sleep(3.5); shot('01b-search-empty')
+# The library grid, at the emulator's own density (xxhdpi) and at xxxhdpi: each row shows a
+# cover thumbnail next to its dictionary title, so the shot proves the cover/title pairing.
+sh('input', 'swipe', '540', '1700', '540', '900', '300'); time.sleep(1.5); shot('31-library-xxhdpi')
+sh('wm', 'density', '640'); time.sleep(4); go(tab='search'); time.sleep(3)
+sh('input', 'swipe', '540', '1700', '540', '900', '300'); time.sleep(1.5); shot('32-library-xxxhdpi')
+sh('wm', 'density', '420'); time.sleep(4); go(tab='search'); time.sleep(2)
 go(tab='home'); time.sleep(2); sh('input', 'swipe', '540', '1700', '540', '700', '300'); time.sleep(1.5); shot('01c-home-scrolled')
 assert by_id('dict_mukhassas'), 'thematic dictionaries get their own row on home'
 go(tab='home')
@@ -268,6 +274,7 @@ sh('input', 'keyevent', '4'); time.sleep(1); sh('input', 'keyevent', '4'); time.
 go(browse='sihah'); wait(lambda: by_id('browse_item'), 60, 'dark book'); time.sleep(2); shot('23-dark-book')
 # A portrait tablet-sized viewport exercises the wide reading layout on the same emulator.
 sh('wm', 'size', '1200x1920'); sh('wm', 'density', '160'); time.sleep(4)
+go(tab='search'); time.sleep(3); shot('33-library-mdpi')
 go(browse='sihah'); wait(lambda: by_id('running_head'), 45, 'tablet running headword')
 wait(lambda: by_id('book_scrollbar'), 30, 'tablet scrollbar')
 wait(lambda: any('المادة ' in t and ' من ' in t for t in texts()), 30, 'tablet reading position')
