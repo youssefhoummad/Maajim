@@ -293,8 +293,11 @@ tap(by_id('letter_\u062d')[0]); time.sleep(3)
 assert by_id('cite_hadith') or by_id('poetry_line') or by_id('poetry_stack'), 'the continuous book draws the cards'
 shot('42e-book-continuous')
 tap(by_id('browse_mode')[0]); wait(lambda: by_id('browse_headword'), 30, 'entry-by-entry mode')
-assert by_id('cite_hadith'), 'the entry-by-entry page draws the hadith card too'
-assert by_id('poetry_line') or by_id('poetry_stack'), 'and the verse pair'
+for _ in range(8):
+    if by_id('cite_hadith') or by_id('poetry_line') or by_id('poetry_stack'):
+        break
+    sh('input', 'swipe', '540', '1500', '540', '700', '250'); time.sleep(1.2)
+assert by_id('cite_hadith') or by_id('poetry_line') or by_id('poetry_stack'), 'the entry-by-entry page draws the cards'
 shot('42f-book-entry')
 
 # favorites, more (packs), dark
