@@ -279,20 +279,19 @@ fun PoetryBlock(block: Citations.Block, fam: FontFamily, size: TextUnit, lineHei
     ) {
         Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
             block.verses.forEachIndexed { i, v ->
-                if (i > 0) Spacer(Modifier.height(8.dp))
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        highlight(v.sadr, terms, hl), fontFamily = fam, fontSize = size, lineHeight = lineHeight,
-                        textAlign = TextAlign.End, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f),
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Box(Modifier.width(1.dp).height(20.dp).background(Gold.copy(alpha = 0.6f)))
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        highlight(v.ajuz, terms, hl), fontFamily = fam, fontSize = size, lineHeight = lineHeight,
-                        textAlign = TextAlign.Start, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f),
-                    )
-                }
+                if (i > 0) Spacer(Modifier.height(10.dp))
+                // A hemistich is long: the صدر takes its own line, right-aligned, the عجز the next, left-aligned.
+                Text(
+                    highlight(v.sadr, terms, hl), fontFamily = fam, fontSize = size, lineHeight = lineHeight,
+                    textAlign = TextAlign.Start, color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    highlight(v.ajuz, terms, hl), fontFamily = fam, fontSize = size, lineHeight = lineHeight,
+                    textAlign = TextAlign.End, color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
             Spacer(Modifier.height(10.dp))
             Text(
