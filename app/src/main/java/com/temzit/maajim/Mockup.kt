@@ -134,7 +134,7 @@ fun SearchTab(vm: MainViewModel, onInstall: () -> Unit) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val labels = listOf("جميع المعاجم" to "seg_all", "معاجم الألفاظ" to "seg_words", "معاجم المعاني" to "seg_meanings")
             labels.forEachIndexed { i, (l, tag) ->
-                FilterChip(selected = vm.scope == i, onClick = { vm.scope = i; vm.resultFilter = null }, label = { Text(l, Modifier.fillMaxWidth(), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelMedium, maxLines = 1) }, modifier = Modifier.weight(1f).testTag(tag), shape = RoundedCornerShape(22.dp))
+                FilterChip(selected = vm.scope == i, onClick = { vm.setScope(i) }, label = { Text(l, Modifier.fillMaxWidth(), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelMedium, maxLines = 1) }, modifier = Modifier.weight(1f).testTag(tag), shape = RoundedCornerShape(22.dp))
             }
         }
         if (vm.showLevels) Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

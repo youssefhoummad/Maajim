@@ -176,18 +176,37 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun onMode(text: Boolean) { textMode = text; scheduleSearch(0) }
     fun togglePack(id: String) { packFilter = if (id in packFilter) packFilter - id else packFilter + id; scheduleSearch(0) }
 
+    /** The three chips above the results: all dictionaries, the word ones, or the thematic ones. */
+    fun setScope(i: Int) {
+        scope = i
+        resultFilter = null
+        if (query.isNotBlank()) scheduleSearch(0)
+    }
+
+    /** Packs the current scope allows, before the per-book filter. */
+    fun packsInScope(): List<PackInfo> = packs.filter { p ->
+        (packFilter.isEmpty() || p.id in packFilter) && when (scope) {
+            1 -> p.kind != "thematic"
+            2 -> p.kind == "thematic"
+            else -> true
+        }
+    }
+
     fun scheduleSearch(wait: Long) {
         job?.cancel()
         if (query.isBlank()) { results = emptyList(); meaningHits = emptyList(); searched = false; searching = false; suggestions = emptyList(); return }
         job = viewModelScope.launch {
             delay(wait); searching = true
-            val q = query; val lv = level; val tm = textMode
-            val sel = packs.filter { packFilter.isEmpty() || it.id in packFilter }
-            val r = withContext(Dispatchers.IO) { SearchEngine.search(store, sel, q, lv, tm) }
+            val q = query; val lv = level; val tm = textMode; val sc = scope
+            val allowed = packsInScope()
+            // text mode reads every allowed pack; otherwise the word dictionaries carry the hits and
+            // the thematic ones are searched by meaning, so each scope only searches what it shows
+            val sel = if (tm) allowed else allowed.filter { it.kind != "thematic" }
+            val r = if (sel.isEmpty()) emptyList() else withContext(Dispatchers.IO) { SearchEngine.search(store, sel, q, lv, tm) }
             results = r; searched = true; searching = false
-            val tp = packs.filter { it.kind == "thematic" && (packFilter.isEmpty() || it.id in packFilter) }
+            val tp = allowed.filter { it.kind == "thematic" }
             meaningHits = if (tm || tp.isEmpty()) emptyList() else withContext(Dispatchers.IO) { SearchEngine.meaning(store, tp, q) }
-            suggestions = if (tm || !showSuggest) emptyList() else withContext(Dispatchers.IO) { SearchEngine.suggest(store, sel, q) }
+            suggestions = if (tm || !showSuggest || sel.isEmpty()) emptyList() else withContext(Dispatchers.IO) { SearchEngine.suggest(store, sel, q) }
         }
     }
 

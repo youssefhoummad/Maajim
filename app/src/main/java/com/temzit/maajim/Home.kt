@@ -163,8 +163,8 @@ fun SuggestionsCard(vm: MainViewModel) {
  */
 @Composable
 fun AvailablePacks(vm: MainViewModel) {
-    val words = vm.packs.filter { it.kind != "thematic" }
-    val themes = vm.packs.filter { it.kind == "thematic" }
+    val words = if (vm.scope == 2) emptyList() else vm.packs.filter { it.kind != "thematic" }
+    val themes = if (vm.scope == 1) emptyList() else vm.packs.filter { it.kind == "thematic" }
     if (words.isEmpty() && themes.isEmpty()) return
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), shape = RoundedCornerShape(16.dp),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)), modifier = Modifier.fillMaxWidth()) {

@@ -298,4 +298,36 @@ tap(by_id('open_mukhassas')[0]); time.sleep(3)
 wait(lambda: by_id('running_head'), 60, 'المخصص opens from the available list')
 shot('35-opened-from-list')
 sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset')
+# The three scope chips above the results must change the list and the results, not just highlight.
+sh('wm', 'size', '1080x2200'); sh('wm', 'density', '420'); time.sleep(4)
+sh('am', 'force-stop', PKG); time.sleep(1); go(tab='search'); time.sleep(3.5)
+tap(by_id('seg_meanings')[0]); time.sleep(2.5)
+assert by_id('group_meanings') and not by_id('group_words'), 'available list follows معاجم المعاني'
+shot('36-scope-meanings-list')
+tap(by_id('seg_words')[0]); time.sleep(2.5)
+assert by_id('group_words') and not by_id('group_meanings'), 'available list follows معاجم الألفاظ'
+shot('37-scope-words-list')
+tap(by_id('seg_all')[0]); time.sleep(2.5)
+assert by_id('group_words') and by_id('group_meanings'), 'available list shows both groups for جميع المعاجم'
+shot('38-scope-all-list')
+WORD_TITLES = ['لسان العرب', 'الصحاح', 'مقاييس اللغة', 'القاموس المحيط', 'المعجم الوسيط']
+THEME_TITLES = ['المخصص', 'فقه اللغة وسر العربية']
+go(tab='search', q='كتب', level='ortho'); time.sleep(4)
+tap(by_id('seg_meanings')[0]); time.sleep(3)
+ts = [t for t in texts() if t]
+assert any('في: معاجم المعاني' in t for t in ts), ('results header follows the scope', ts[:6])
+leaked = [t for t in ts if t in WORD_TITLES]
+assert not leaked, ('word dictionaries shown under معاجم المعاني', leaked[:3])
+shot('39-scope-meanings-results')
+tap(by_id('seg_words')[0]); time.sleep(3)
+ts = [t for t in texts() if t]
+assert any('في: معاجم الألفاظ' in t for t in ts), ('results header follows the scope', ts[:6])
+leaked = [t for t in ts if t in THEME_TITLES]
+assert not leaked, ('thematic books shown under معاجم الألفاظ', leaked[:3])
+shot('40-scope-words-results')
+tap(by_id('seg_all')[0]); time.sleep(2.5)
+ts = [t for t in texts() if t]
+assert any('في: جميع المعاجم' in t for t in ts), ('results header follows the scope', ts[:6])
+shot('41-scope-all-results')
+sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset')
 print('PASS')
