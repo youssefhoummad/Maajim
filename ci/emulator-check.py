@@ -285,4 +285,17 @@ for dens, name in ((420, '31-library-xxhdpi'), (640, '32-library-xxxhdpi'), (160
     go(tab='search'); time.sleep(3.5)
     shot(name)
 sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset')
+# The available-dictionaries list carries the thematic books too, and each row opens its book.
+sh('wm', 'size', '1080x2200'); sh('wm', 'density', '420'); time.sleep(4)
+sh('am', 'force-stop', PKG); time.sleep(1); go(tab='search'); time.sleep(3.5)
+for _ in range(4):
+    if by_id('open_mukhassas'): break
+    sh('input', 'swipe', '540', '1800', '540', '900', '300'); time.sleep(1.5)
+assert by_id('open_mukhassas'), 'المخصص is listed in the available dictionaries'
+assert by_id('open_fiqhlugha'), 'فقه اللغة is listed in the available dictionaries'
+shot('34-list-all-packs')
+tap(by_id('open_mukhassas')[0]); time.sleep(3)
+wait(lambda: by_id('running_head'), 60, 'المخصص opens from the available list')
+shot('35-opened-from-list')
+sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset')
 print('PASS')

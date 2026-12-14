@@ -4,6 +4,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -156,30 +157,45 @@ fun SuggestionsCard(vm: MainViewModel) {
     }
 }
 
-/** Word dictionaries listed under an empty search box. Tapping one limits the search to it. */
+/**
+ * Every installed dictionary under an empty search box, word dictionaries first and the thematic ones
+ * after them. Tapping a row limits the search to that book; the arrow opens the book itself.
+ */
 @Composable
 fun AvailablePacks(vm: MainViewModel) {
     val words = vm.packs.filter { it.kind != "thematic" }
-    if (words.isEmpty()) return
+    val themes = vm.packs.filter { it.kind == "thematic" }
+    if (words.isEmpty() && themes.isEmpty()) return
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), shape = RoundedCornerShape(16.dp),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(vertical = 8.dp)) {
-            Text("معاجم الألفاظ المتاحة", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
-            words.forEachIndexed { i, p ->
-                Row(Modifier.fillMaxWidth().clickable { vm.togglePack(p.id) }.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    val cover = coverRes(p.id)
-                    Box(Modifier.size(width = 40.dp, height = 53.dp).clip(RoundedCornerShape(6.dp)).background(listOf(Petrol, PetrolDark, MutedGold, MutedTeal)[i % 4]), contentAlignment = Alignment.Center) {
-                        if (cover != null) Image(painterResource(cover), contentDescription = p.title, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
-                        else Text(p.title.removePrefix("ال").take(1), fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, color = Ivory, fontSize = 18.sp)
+            Text("المعاجم المتاحة", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+            var row = 0
+            for ((label, group) in listOf("معاجم الألفاظ" to words, "معاجم المعاني" to themes)) {
+                if (group.isEmpty()) continue
+                Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = if (row == 0) 2.dp else 10.dp, bottom = 2.dp).testTag("group_" + if (label == "معاجم الألفاظ") "words" else "meanings"))
+                group.forEachIndexed { i, p ->
+                    Row(Modifier.fillMaxWidth().clickable { vm.togglePack(p.id) }.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        val cover = coverRes(p.id)
+                        Box(Modifier.size(width = 40.dp, height = 53.dp).clip(RoundedCornerShape(6.dp)).background(listOf(Petrol, PetrolDark, MutedGold, MutedTeal)[row % 4]), contentAlignment = Alignment.Center) {
+                            if (cover != null) Image(painterResource(cover), contentDescription = p.title, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                            else Text(p.title.removePrefix("ال").take(1), fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, color = Ivory, fontSize = 18.sp)
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(p.title, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 19.sp)
+                            Text(p.author, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        if (p.id in vm.packFilter) Icon(Icons.Default.Check, "محدد", tint = MaterialTheme.colorScheme.primary)
+                        IconButton(onClick = { if (p.kind == "thematic") vm.browseThematic(p.id) else vm.browse(p.id) },
+                            modifier = Modifier.size(36.dp).testTag("open_" + p.id)) {
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "فتح " + p.title, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(22.dp))
+                        }
                     }
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(p.title, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 19.sp)
-                        Text(p.author, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    if (p.id in vm.packFilter) Icon(Icons.Default.Check, "محدد", tint = MaterialTheme.colorScheme.primary)
+                    row++
+                    if (i < group.lastIndex) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
                 }
-                if (i < words.lastIndex) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
             }
         }
     }
