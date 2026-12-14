@@ -168,7 +168,7 @@ fun AvailablePacks(vm: MainViewModel) {
             words.forEachIndexed { i, p ->
                 Row(Modifier.fillMaxWidth().clickable { vm.togglePack(p.id) }.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     val cover = coverRes(p.id)
-                    Box(Modifier.size(width = 33.dp, height = 44.dp).clip(RoundedCornerShape(6.dp)).background(listOf(Petrol, PetrolDark, MutedGold, MutedTeal)[i % 4]), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(width = 40.dp, height = 53.dp).clip(RoundedCornerShape(6.dp)).background(listOf(Petrol, PetrolDark, MutedGold, MutedTeal)[i % 4]), contentAlignment = Alignment.Center) {
                         if (cover != null) Image(painterResource(cover), contentDescription = p.title, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
                         else Text(p.title.removePrefix("ال").take(1), fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, color = Ivory, fontSize = 18.sp)
                     }

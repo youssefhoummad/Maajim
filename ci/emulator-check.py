@@ -280,8 +280,9 @@ sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset')
 sh('wm', 'size', '1080x2200')
 for dens, name in ((420, '31-library-xxhdpi'), (640, '32-library-xxxhdpi'), (160, '33-library-mdpi')):
     sh('wm', 'density', str(dens)); time.sleep(4)
-    go(tab='search'); time.sleep(3)
-    sh('input', 'swipe', '540', '1700', '540', '900', '300'); time.sleep(1.5)
+    # restart the app so the library list opens with an empty search box instead of the last query
+    sh('am', 'force-stop', PKG); time.sleep(1)
+    go(tab='search'); time.sleep(3.5)
     shot(name)
 sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset')
 print('PASS')
