@@ -68,15 +68,27 @@ sh('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1')
 go()
 wait(lambda: any('معاجم، كلها على جهازك' in t or ' معاجم' in t and 'مادة في' in t for t in texts()), 360, 'packs installed')
 shot('01-home')
-# Cold start at two densities: the platform splash, then the app the moment the packs are ready.
-for dens, name in ((420, '46-splash-xxhdpi'), (160, '47-splash-mdpi')):
-    sh('wm', 'density', str(dens)); time.sleep(3)
-    sh('am', 'force-stop', PKG); time.sleep(1.5)
+# The animated opening: its four phases as stills, in light and in dark, plus a cold-start recording.
+def cold_start(tag, night, phases):
+    sh('cmd', 'uimode', 'night', night); time.sleep(4)
+    for delay, name in phases:
+        sh('am', 'force-stop', PKG); time.sleep(1.5)
+        sh('am', 'start', '-n', PKG + '/.MainActivity'); time.sleep(delay)
+        shot(name)
+        wait(lambda: any('مادة في' in t for t in texts()), 240, 'home after ' + name)
+    rec = subprocess.Popen(['adb', 'shell', 'screenrecord', '--time-limit', '6', '/sdcard/%s.mp4' % tag],
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    time.sleep(1.0)
+    sh('am', 'force-stop', PKG); time.sleep(1.2)
     sh('am', 'start', '-n', PKG + '/.MainActivity')
-    time.sleep(0.7)
-    shot(name)
-    wait(lambda: any('مادة في' in t for t in texts()), 240, 'home after the splash ' + name)
-sh('wm', 'density', '420'); time.sleep(2)
+    rec.wait(timeout=40)
+    time.sleep(1)
+    adb('pull', '/sdcard/%s.mp4' % tag, 'screenshots/%s.mp4' % tag)
+    assert os.path.exists('screenshots/%s.mp4' % tag), 'recording pulled: ' + tag
+
+cold_start('splash-light', 'no', ((0.30, '49-splash-1-book'), (0.75, '50-splash-2-roots'), (1.05, '51-splash-3-stars'), (1.45, '52-splash-4-pulse')))
+cold_start('splash-dark', 'yes', ((0.30, '53-splash-dark-1-book'), (0.75, '54-splash-dark-2-roots'), (1.05, '55-splash-dark-3-stars'), (1.45, '56-splash-dark-4-pulse')))
+sh('cmd', 'uimode', 'night', 'no'); time.sleep(3)
 no_indic_digits()
 go(tab='search'); time.sleep(3.5); shot('01b-search-empty')
 go(tab='home'); time.sleep(2); sh('input', 'swipe', '540', '1700', '540', '700', '300'); time.sleep(1.5); shot('01c-home-scrolled')

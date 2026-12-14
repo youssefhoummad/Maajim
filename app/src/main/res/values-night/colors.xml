@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The opening's dark ground: the system splash sits behind it in the same colour. -->
+    <color name="splash_bg">#0E1214</color>
+</resources>

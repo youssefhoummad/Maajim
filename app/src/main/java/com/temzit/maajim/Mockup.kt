@@ -91,19 +91,6 @@ fun BookGlyph(modifier: Modifier, color: Color = Gold) {
 }
 
 @Composable
-fun Preparing() {
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(32.dp)) {
-            BookGlyph(Modifier.size(150.dp, 110.dp))
-            Spacer(Modifier.height(10.dp))
-            Text("معاجم", fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 40.sp, color = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.height(18.dp))
-            Text("جارٍ تجهيز المعاجم…", color = MaterialTheme.colorScheme.onSurfaceVariant, fontFamily = PlexFamily, fontSize = 16.sp)
-            Spacer(Modifier.height(24.dp))
-            LinearProgressIndicator(Modifier.width(120.dp).testTag("splash_bar"), color = Gold, trackColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
-        }
-    }
-}
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable

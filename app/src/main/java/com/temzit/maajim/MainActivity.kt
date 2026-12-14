@@ -44,25 +44,33 @@ class MainActivity : ComponentActivity() {
         // second splash drawn by the app on top of it.
         val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
-        splash.setKeepOnScreenCondition { !vm.ready }
-        enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
+        // The system splash is only the ground colour behind the app's own animated opening: it
+        // leaves on the first frame, so there is no white flash and no visible second splash.
+        splash.setKeepOnScreenCondition { false }
+        enableEdgeToEdge(statusBarStyle = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT))
         applyIntent(intent)
         setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                val dark = when (vm.themeMode) { "dark" -> true; "light" -> false; else -> androidx.compose.foundation.isSystemInDarkTheme() }
                 MaajimTheme(vm.themeMode) {
                     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { vm.install(it) }
                     val onInstall = { picker.launch(arrayOf("*/*")) }
                     val onShare = { text: String ->
                         startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
                     }
-                    BackHandler(enabled = vm.entry != null || vm.tab != Tab.HOME) {
-                        if (vm.entry != null) vm.closeEntry() else if (vm.tab == Tab.MEANINGS && vm.mGroup != null) vm.pickGroup(null)
-                        else if (vm.tab == Tab.HISTORY) vm.tab = Tab.SEARCH else if (vm.tab in listOf(Tab.PACKS, Tab.ABOUT, Tab.PRIVACY)) vm.tab = Tab.MORE else vm.tab = Tab.HOME
-                    }
-                    Column(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }.background(MaterialTheme.colorScheme.background)) {
-                        Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(headerBg()))
-                        Box(Modifier.weight(1f)) {
-                            if (vm.installing && vm.packs.isEmpty()) Preparing() else if (vm.entry != null) EntryScreen(vm, onShare) else HomeScreen(vm, onInstall)
+                    var animDone by remember { mutableStateOf(false) }
+                    if (!animDone || !vm.ready) {
+                        AnimatedSplash(if (dark) SplashArt.dark else SplashArt.ivory) { animDone = true }
+                    } else {
+                        BackHandler(enabled = vm.entry != null || vm.tab != Tab.HOME) {
+                            if (vm.entry != null) vm.closeEntry() else if (vm.tab == Tab.MEANINGS && vm.mGroup != null) vm.pickGroup(null)
+                            else if (vm.tab == Tab.HISTORY) vm.tab = Tab.SEARCH else if (vm.tab in listOf(Tab.PACKS, Tab.ABOUT, Tab.PRIVACY)) vm.tab = Tab.MORE else vm.tab = Tab.HOME
+                        }
+                        Column(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }.background(MaterialTheme.colorScheme.background)) {
+                            Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(headerBg()))
+                            Box(Modifier.weight(1f)) {
+                                if (vm.entry != null) EntryScreen(vm, onShare) else HomeScreen(vm, onInstall)
+                            }
                         }
                     }
                 }
