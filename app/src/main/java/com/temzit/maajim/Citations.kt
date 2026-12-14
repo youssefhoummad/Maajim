@@ -194,45 +194,56 @@ object Citations {
     }
 }
 
-/** Quranic shāhid: gold side frame, mushaf face, the opener kept as a small label above the words. */
+/** Small opener that sits above a citation card, as in the model he sent. */
+@Composable
+private fun CiteLabel(label: String, color: Color) {
+    if (label.isEmpty()) return
+    Text(
+        label, fontFamily = NaskhFamily, fontSize = 12.sp, color = color,
+        textAlign = TextAlign.Start, modifier = Modifier.fillMaxWidth().padding(start = 6.dp, bottom = 6.dp),
+    )
+}
+
+/** Quranic shāhid: cream card, gold bar down its right edge, the words between ﴿ ﴾ in the mushaf face. */
 @Composable
 fun QuranBlock(text: AnnotatedString, label: String, size: TextUnit, lineHeight: TextUnit) {
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = if (dark) Color(0xFF1C1A14) else Color(0xFFFCF7EC),
-        modifier = Modifier.fillMaxWidth().testTag("cite_quran"),
-    ) {
-        Row(Modifier.height(IntrinsicSize.Min)) {
-            Box(Modifier.width(4.dp).fillMaxHeight().background(Gold))
-            Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 10.dp)) {
-                if (label.isNotEmpty()) {
-                    Text(label, fontFamily = NaskhFamily, fontSize = 11.sp, color = Gold)
-                    Spacer(Modifier.height(4.dp))
+    Column(Modifier.fillMaxWidth()) {
+        CiteLabel(label, if (dark) Color(0xFFD8B979) else Color(0xFF9A7B3F))
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = if (dark) Color(0xFF231E15) else Color(0xFFF8EFDD),
+            shadowElevation = 2.dp,
+            modifier = Modifier.fillMaxWidth().testTag("cite_quran"),
+        ) {
+            Row(Modifier.height(IntrinsicSize.Min)) {
+                Box(Modifier.width(6.dp).fillMaxHeight().background(if (dark) Color(0xFFD8B979) else Color(0xFFC9A227)))
+                Box(Modifier.weight(1f).padding(horizontal = 18.dp, vertical = 18.dp)) {
+                    Text(
+                        "\uFD3F " + text.text + " \uFD3E",
+                        fontFamily = NaskhFamily, fontSize = (size.value * 1.14f).sp,
+                        lineHeight = (lineHeight.value * 1.12f).sp, textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.fillMaxWidth(),
+                    )
                 }
-                Text(
-                    text, fontFamily = NaskhFamily, fontSize = (size.value * 1.06f).sp,
-                    lineHeight = (lineHeight.value * 1.1f).sp, textAlign = TextAlign.Justify,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
             }
         }
     }
 }
 
-/** Prophetic shāhid: muted emerald card with a حديث badge. */
+/** Prophetic shāhid: the same card shape in muted emerald, with a حديث badge. */
 @Composable
 fun HadithBlock(text: AnnotatedString, label: String, fam: FontFamily, size: TextUnit, lineHeight: TextUnit) {
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val bg = if (dark) Color(0xFF16241D) else Color(0xFFE9F1EA)
-    val line = if (dark) Color(0xFF3D5B4B) else Color(0xFFA9C4B1)
+    val bg = if (dark) Color(0xFF18251E) else Color(0xFFEAF2EC)
     val ink = if (dark) Color(0xFF9FD3B4) else Color(0xFF2F6B4F)
-    Surface(
-        shape = RoundedCornerShape(14.dp), color = bg, border = BorderStroke(1.dp, line),
-        modifier = Modifier.fillMaxWidth().testTag("cite_hadith"),
-    ) {
-        Column(Modifier.padding(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.fillMaxWidth()) {
+        CiteLabel(label, ink)
+        Surface(
+            shape = RoundedCornerShape(20.dp), color = bg, shadowElevation = 2.dp,
+            modifier = Modifier.fillMaxWidth().testTag("cite_hadith"),
+        ) {
+            Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
                 Surface(shape = RoundedCornerShape(8.dp), color = ink) {
                     Text(
                         "حديث", fontFamily = NaskhFamily, fontSize = 11.sp,
@@ -240,75 +251,73 @@ fun HadithBlock(text: AnnotatedString, label: String, fam: FontFamily, size: Tex
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                     )
                 }
-                if (label.isNotEmpty()) {
-                    Spacer(Modifier.width(8.dp))
-                    Text(label, fontFamily = NaskhFamily, fontSize = 11.sp, color = ink)
-                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text, fontFamily = fam, fontSize = size, lineHeight = lineHeight,
+                    textAlign = TextAlign.Justify, color = MaterialTheme.colorScheme.onSurface,
+                )
             }
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text, fontFamily = fam, fontSize = size, lineHeight = lineHeight,
-                textAlign = TextAlign.Justify, color = MaterialTheme.colorScheme.onSurface,
-            )
         }
     }
 }
 
-/** Poetic shāhid: صدر and عجز side by side, the poet's name beneath. */
+/** Poetic shāhid: the same card, صدر and عجز side by side, the poet's name beneath. */
 @Composable
 fun PoetryBlock(block: Citations.Block, fam: FontFamily, size: TextUnit, lineHeight: TextUnit, terms: List<String>, hl: Color) {
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     Surface(
-        shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+        shape = RoundedCornerShape(20.dp),
+        color = if (dark) Color(0xFF1E2320) else Color(0xFFF3F1EA),
+        shadowElevation = 2.dp,
         modifier = Modifier.fillMaxWidth().testTag("cite_poetry"),
     ) {
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+        Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
             block.verses.forEachIndexed { i, v ->
-                if (i > 0) Spacer(Modifier.height(6.dp))
+                if (i > 0) Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         highlight(v.sadr, terms, hl), fontFamily = fam, fontSize = size, lineHeight = lineHeight,
                         textAlign = TextAlign.End, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f),
                     )
-                    Spacer(Modifier.width(8.dp))
-                    Box(Modifier.width(1.dp).height(18.dp).background(Gold.copy(alpha = 0.55f)))
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Box(Modifier.width(1.dp).height(20.dp).background(Gold.copy(alpha = 0.6f)))
+                    Spacer(Modifier.width(10.dp))
                     Text(
                         highlight(v.ajuz, terms, hl), fontFamily = fam, fontSize = size, lineHeight = lineHeight,
                         textAlign = TextAlign.Start, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f),
                     )
                 }
             }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(10.dp))
             Text(
-                block.poet, fontFamily = NaskhFamily, fontSize = 12.sp, color = MaterialTheme.colorScheme.secondary,
+                block.poet, fontFamily = NaskhFamily, fontSize = 12.sp,
+                color = if (dark) Color(0xFFD8B979) else Color(0xFF9A7B3F),
                 textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
             )
         }
     }
 }
 
-/** Proverbial shāhid: a thin gold outline and a مثل mark, lighter than the other three. */
+/** Proverbial shāhid: the same card, uncoloured, with a مثل mark. */
 @Composable
 fun ProverbBlock(text: AnnotatedString, label: String, fam: FontFamily, size: TextUnit, lineHeight: TextUnit) {
-    Surface(
-        shape = RoundedCornerShape(12.dp), color = Color.Transparent,
-        border = BorderStroke(1.dp, Gold.copy(alpha = 0.45f)),
-        modifier = Modifier.fillMaxWidth().testTag("cite_proverb"),
-    ) {
-        Column(Modifier.padding(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("مثل", fontFamily = NaskhFamily, fontSize = 11.sp, color = Gold)
-                if (label.isNotEmpty()) {
-                    Spacer(Modifier.width(8.dp))
-                    Text(label, fontFamily = NaskhFamily, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    Column(Modifier.fillMaxWidth()) {
+        CiteLabel(label, if (dark) Color(0xFFD8B979) else Color(0xFF9A7B3F))
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = if (dark) Color(0xFF1B201D) else Color(0xFFF7F5EF),
+            border = BorderStroke(1.dp, Gold.copy(alpha = 0.45f)),
+            modifier = Modifier.fillMaxWidth().testTag("cite_proverb"),
+        ) {
+            Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
+                Text("مثل", fontFamily = NaskhFamily, fontSize = 11.sp, color = if (dark) Color(0xFFD8B979) else Color(0xFF9A7B3F))
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text, fontFamily = fam, fontSize = size, lineHeight = lineHeight,
+                    textAlign = TextAlign.Justify, color = MaterialTheme.colorScheme.onSurface,
+                )
             }
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text, fontFamily = fam, fontSize = size, lineHeight = lineHeight,
-                textAlign = TextAlign.Justify, color = MaterialTheme.colorScheme.onSurface,
-            )
         }
     }
 }
