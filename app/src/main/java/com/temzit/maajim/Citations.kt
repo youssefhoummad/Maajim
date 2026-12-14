@@ -231,31 +231,37 @@ fun QuranBlock(text: AnnotatedString, label: String, size: TextUnit, lineHeight:
     }
 }
 
-/** Prophetic shāhid: the same card shape in muted emerald, with a حديث badge. */
+/** Prophetic shāhid: the same card shape in pale emerald with a deep emerald edge bar and a حديث badge. */
 @Composable
 fun HadithBlock(text: AnnotatedString, label: String, fam: FontFamily, size: TextUnit, lineHeight: TextUnit) {
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val bg = if (dark) Color(0xFF18251E) else Color(0xFFEAF2EC)
-    val ink = if (dark) Color(0xFF9FD3B4) else Color(0xFF2F6B4F)
+    val bg = if (dark) Color(0xFF1A2620) else Color(0xFFEDF2EF)
+    val bar = if (dark) Color(0xFF7FC0A0) else Color(0xFF1F5B41)
+    val ink = if (dark) Color(0xFF9FD3B4) else Color(0xFF1F5B41)
     Column(Modifier.fillMaxWidth()) {
         CiteLabel(label, ink)
         Surface(
             shape = RoundedCornerShape(20.dp), color = bg, shadowElevation = 2.dp,
             modifier = Modifier.fillMaxWidth().testTag("cite_hadith"),
         ) {
-            Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
-                Surface(shape = RoundedCornerShape(8.dp), color = ink) {
+            Row(Modifier.height(IntrinsicSize.Min)) {
+                Box(Modifier.width(6.dp).fillMaxHeight().background(bar))
+                Column(Modifier.weight(1f).padding(horizontal = 18.dp, vertical = 16.dp)) {
+                    Surface(shape = RoundedCornerShape(8.dp), color = bar) {
+                        Text(
+                            "حديث", fontFamily = NaskhFamily, fontSize = 11.sp,
+                            color = if (dark) Color(0xFF10221A) else Color.White,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
                     Text(
-                        "حديث", fontFamily = NaskhFamily, fontSize = 11.sp,
-                        color = if (dark) Color(0xFF10221A) else Color.White,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                        "\u00AB " + text.text + " \u00BB",
+                        fontFamily = fam, fontSize = size, lineHeight = lineHeight,
+                        textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text, fontFamily = fam, fontSize = size, lineHeight = lineHeight,
-                    textAlign = TextAlign.Justify, color = MaterialTheme.colorScheme.onSurface,
-                )
             }
         }
     }
