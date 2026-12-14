@@ -131,17 +131,18 @@ object SplashArt {
         clamp01((t - 0.800f) / 0.200f),
     )
 
-    /** Draw a path up to [fraction] of its length: the stroke-by-stroke effect. */
-    fun DrawScope.strokePart(p: Path, fraction: Float, color: Color, width: Float) {
-        if (fraction <= 0f) return
-        val measure = PathMeasure()
-        measure.setPath(p, false)
-        val len = measure.length
-        if (len <= 0f) return
-        val dest = Path()
-        if (fraction >= 1f) dest.addPath(p) else measure.getSegment(0f, len * fraction, dest, true)
-        drawPath(dest, color, style = Stroke(width = width, cap = StrokeCap.Round, join = StrokeJoin.Round))
-    }
+}
+
+/** Draw a path up to [fraction] of its length: the stroke-by-stroke effect. */
+private fun DrawScope.strokePart(p: Path, fraction: Float, color: Color, width: Float) {
+    if (fraction <= 0f) return
+    val measure = PathMeasure()
+    measure.setPath(p, false)
+    val len = measure.length
+    if (len <= 0f) return
+    val dest = Path()
+    if (fraction >= 1f) dest.addPath(p) else measure.getSegment(0f, len * fraction, dest, true)
+    drawPath(dest, color, style = Stroke(width = width, cap = StrokeCap.Round, join = StrokeJoin.Round))
 }
 
 /**
@@ -189,17 +190,17 @@ fun AnimatedSplash(theme: SplashArt.Theme, onFinished: () -> Unit) {
                         )
                     }
                     scale(scaleX = s, scaleY = s, pivot = Offset.Zero) {
-                        for (q in bookPaths) SplashArt.strokePart(q, p[0], theme.emerald, w)
-                        for (q in rootPaths) SplashArt.strokePart(q, p[1], theme.emerald, w)
-                        for (q in tipPaths) SplashArt.strokePart(q, p[2], theme.gold, w)
-                        for ((q, gold) in linePaths) SplashArt.strokePart(q, p[3], if (gold) theme.gold else theme.emerald, w)
+                        for (q in bookPaths) strokePart(q, p[0], theme.emerald, w)
+                        for (q in rootPaths) strokePart(q, p[1], theme.emerald, w)
+                        for (q in tipPaths) strokePart(q, p[2], theme.gold, w)
+                        for ((q, gold) in linePaths) strokePart(q, p[3], if (gold) theme.gold else theme.emerald, w)
                         for ((star, q) in starPaths) {
                             val local = SplashArt.starProgress(t, star.delay)
                             if (local <= 0f) continue
                             val grow = SplashArt.springStar(local)
                             val twinkle = 1f + 0.06f * sin((t - star.delay) * 9f)
                             scale(grow * twinkle, grow * twinkle, pivot = Offset(star.cx, star.cy)) {
-                                SplashArt.strokePart(q, local, if (star.gold) theme.gold else theme.emerald, w)
+                                strokePart(q, local, if (star.gold) theme.gold else theme.emerald, w)
                             }
                         }
                     }

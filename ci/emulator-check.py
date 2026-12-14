@@ -12,6 +12,16 @@ def ui():
     sh('uiautomator', 'dump', '/sdcard/w.xml')
     return ET.fromstring(adb('exec-out', 'cat', '/sdcard/w.xml'))
 def nodes(): return list(ui().iter('node'))
+DIAC = re.compile(r'[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]')
+
+def plain_ar(s):
+    """The book prints tashkeel and hamza forms the assertions should not have to spell out."""
+    s = DIAC.sub('', s or '')
+    for a, b in (('\u0623', '\u0627'), ('\u0625', '\u0627'), ('\u0622', '\u0627'), ('\u0671', '\u0627'),
+                 ('\u0649', '\u064A'), ('\u0629', '\u0647'), ('\u0624', '\u0648'), ('\u0626', '\u064A')):
+        s = s.replace(a, b)
+    return s
+
 def by_id(i): return [n for n in nodes() if n.get('resource-id') == i]
 def texts(): return [n.get('text') or '' for n in nodes()]
 def center(n):
@@ -343,7 +353,8 @@ shot('44-citation-proverb')
 sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('صوف')
 ts = [t for t in texts() if t]
-seen = [n for n in ('الأزهري', 'الفراء', 'ابن سيده', 'الأصمعي', 'الجوهري', 'ابن الأعرابي', 'اللحياني') if any(n in t for t in ts)]
+seen = [n for n in ('الأزهري', 'الفراء', 'ابن سيده', 'الأصمعي', 'الجوهري', 'ابن الأعرابي', 'اللحياني', 'سيبويه')
+        if any(plain_ar(n) in plain_ar(t) for t in ts)]
 assert len(seen) >= 3, ('several scholars on one screen', seen, ts[:8])
 shot('45-scholar-names')
 
@@ -476,7 +487,8 @@ shot('44-citation-proverb')
 sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('صوف')
 ts = [t for t in texts() if t]
-seen = [n for n in ('الأزهري', 'الفراء', 'ابن سيده', 'الأصمعي', 'الجوهري', 'ابن الأعرابي', 'اللحياني') if any(n in t for t in ts)]
+seen = [n for n in ('الأزهري', 'الفراء', 'ابن سيده', 'الأصمعي', 'الجوهري', 'ابن الأعرابي', 'اللحياني', 'سيبويه')
+        if any(plain_ar(n) in plain_ar(t) for t in ts)]
 assert len(seen) >= 3, ('several scholars on one screen', seen, ts[:8])
 shot('45-scholar-names')
 

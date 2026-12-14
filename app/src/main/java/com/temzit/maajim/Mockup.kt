@@ -90,8 +90,6 @@ fun BookGlyph(modifier: Modifier, color: Color = Gold) {
     }
 }
 
-@Composable
-
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SearchTab(vm: MainViewModel, onInstall: () -> Unit) {
