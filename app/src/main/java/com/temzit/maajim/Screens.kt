@@ -200,6 +200,7 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
     var showCompare by remember(e.packId, e.entryId) { mutableStateOf(false) }
     val body = remember(e, vm.showTashkeel) { if (vm.showTashkeel) e.body else Normalizer.plain(e.body) }
     val paragraphs = remember(body) { body.split('\n').map { it.trim() }.filter { it.isNotEmpty() } }
+    val blocks = remember(body, e.packId) { if (e.packId == "lisan") Citations.parseBody(body) else emptyList<Citations.Block>() }
     val terms = remember(vm.query, vm.textMode, e) {
         if (vm.query.isBlank()) emptyList() else Normalizer.norm(vm.query).split(Regex("\\s+")).filter { it.length >= 2 }
     }
@@ -267,17 +268,34 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
                         Column {
                             SelectionContainer {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                for ((pi, p) in paragraphs.withIndex()) {
-                                    val plain = Normalizer.plain(p)
-                                    val isQuote = listOf("قال الشاعر", "وقال الشاعر", "قال الراجز", "وقال الراجز", "وأنشد", "وأنشدني").any { plain.startsWith(Normalizer.plain(it)) }
-                                    val annotated = highlight(p, terms, hl).let { if (pi == 0) leadHeadword(p, e.headword, it, MaterialTheme.colorScheme.primary) else it }
-                                    if (isQuote) Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth().testTag("quote")) {
-                                        Row(Modifier.padding(12.dp)) {
-                                            Box(Modifier.width(4.dp).height(36.dp).background(Gold))
-                                            Spacer(Modifier.width(10.dp))
-                                            Text(annotated, fontFamily = fam, fontSize = vm.entrySize.sp, lineHeight = (vm.entrySize * vm.lineSpacing).sp, textAlign = TextAlign.Justify, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                                if (e.packId == "lisan") {
+                                    var lead = true
+                                    for (b in blocks) {
+                                        when (b.kind) {
+                                            Citations.Kind.QURAN -> QuranBlock(highlight(b.text, terms, hl), b.label, vm.entrySize.sp, (vm.entrySize * vm.lineSpacing).sp)
+                                            Citations.Kind.HADITH -> HadithBlock(highlight(b.text, terms, hl), b.label, fam, vm.entrySize.sp, (vm.entrySize * vm.lineSpacing).sp)
+                                            Citations.Kind.PROVERB -> ProverbBlock(highlight(b.text, terms, hl), b.label, fam, vm.entrySize.sp, (vm.entrySize * vm.lineSpacing).sp)
+                                            Citations.Kind.POETRY -> PoetryBlock(b, fam, vm.entrySize.sp, (vm.entrySize * vm.lineSpacing).sp, terms, hl)
+                                            else -> {
+                                                val annotated = highlight(b.text, terms, hl).let { if (lead) leadHeadword(b.text, e.headword, it, MaterialTheme.colorScheme.primary) else it }
+                                                Text(annotated, fontFamily = fam, fontSize = vm.entrySize.sp, lineHeight = (vm.entrySize * vm.lineSpacing).sp, textAlign = TextAlign.Justify, color = MaterialTheme.colorScheme.onSurface)
+                                                lead = false
+                                            }
                                         }
-                                    } else Text(annotated, fontFamily = fam, fontSize = vm.entrySize.sp, lineHeight = (vm.entrySize * vm.lineSpacing).sp, textAlign = TextAlign.Justify, color = MaterialTheme.colorScheme.onSurface)
+                                    }
+                                } else {
+                                    for ((pi, p) in paragraphs.withIndex()) {
+                                        val plain = Normalizer.plain(p)
+                                        val isQuote = listOf("قال الشاعر", "وقال الشاعر", "قال الراجز", "وقال الراجز", "وأنشد", "وأنشدني").any { plain.startsWith(Normalizer.plain(it)) }
+                                        val annotated = highlight(p, terms, hl).let { if (pi == 0) leadHeadword(p, e.headword, it, MaterialTheme.colorScheme.primary) else it }
+                                        if (isQuote) Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth().testTag("quote")) {
+                                            Row(Modifier.padding(12.dp)) {
+                                                Box(Modifier.width(4.dp).height(36.dp).background(Gold))
+                                                Spacer(Modifier.width(10.dp))
+                                                Text(annotated, fontFamily = fam, fontSize = vm.entrySize.sp, lineHeight = (vm.entrySize * vm.lineSpacing).sp, textAlign = TextAlign.Justify, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                                            }
+                                        } else Text(annotated, fontFamily = fam, fontSize = vm.entrySize.sp, lineHeight = (vm.entrySize * vm.lineSpacing).sp, textAlign = TextAlign.Justify, color = MaterialTheme.colorScheme.onSurface)
+                                    }
                                 }
                             }
                             }

@@ -274,6 +274,35 @@ wait(lambda: by_id('book_scrollbar'), 30, 'tablet scrollbar')
 wait(lambda: any('المادة ' in t and ' من ' in t for t in texts()), 30, 'tablet reading position')
 shot('25-tablet-dark'); no_indic_digits()
 sh('cmd', 'uimode', 'night', 'no'); time.sleep(3); shot('26-tablet-light')
+# Shāhid recognition inside real لسان العرب entries: Quran frame, hadith card, verse columns, proverb.
+def open_lisan(q):
+    go(tab='search', q=q, level='ortho'); time.sleep(4)
+    chips = [n for n in nodes() if (n.get('text') or '') == 'لسان العرب']
+    if chips: tap(chips[0]); time.sleep(2.5)
+    hits = by_id('hit')
+    assert hits, ('no hits for ' + q, [t for t in texts()][:8])
+    tap(hits[0]); wait(lambda: by_id('entry_body'), 25, 'entry ' + q)
+    assert any('لسان العرب' in t for t in texts()), ('entry opened in لسان العرب', [t for t in texts()][:6])
+
+sh('wm', 'size', '1080x2200'); sh('wm', 'density', '420'); time.sleep(3)
+sh('am', 'force-stop', PKG); time.sleep(1)
+open_lisan('كوب')
+assert by_id('cite_poetry'), 'the verse is drawn as صدر and عجز'
+assert by_id('cite_quran'), 'the Quran quote is drawn in its gold frame'
+shot('42-citations-quran-poetry')
+for _ in range(10):
+    if by_id('cite_hadith'): break
+    sh('input', 'swipe', '540', '1500', '540', '700', '400'); time.sleep(1.2)
+assert by_id('cite_hadith'), 'the hadith is drawn as its own card'
+shot('43-citation-hadith')
+sh('am', 'force-stop', PKG); time.sleep(1)
+open_lisan('نوط')
+for _ in range(10):
+    if by_id('cite_proverb'): break
+    sh('input', 'swipe', '540', '1500', '540', '700', '400'); time.sleep(1.2)
+assert by_id('cite_proverb'), 'the proverb is drawn'
+shot('44-citation-proverb')
+
 sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset')
 # ---- screenshots of the library list, which needs the keyboard out of the way ----
 def ime_off():
@@ -357,6 +386,35 @@ tap(by_id('seg_all')[0]); time.sleep(2.5)
 ts = [t for t in texts() if t]
 assert any('في: جميع المعاجم' in t for t in ts), ('results header follows the scope', ts[:6])
 shot('41-scope-all-results')
+# Shāhid recognition inside real لسان العرب entries: Quran frame, hadith card, verse columns, proverb.
+def open_lisan(q):
+    go(tab='search', q=q, level='ortho'); time.sleep(4)
+    chips = [n for n in nodes() if (n.get('text') or '') == 'لسان العرب']
+    if chips: tap(chips[0]); time.sleep(2.5)
+    hits = by_id('hit')
+    assert hits, ('no hits for ' + q, [t for t in texts()][:8])
+    tap(hits[0]); wait(lambda: by_id('entry_body'), 25, 'entry ' + q)
+    assert any('لسان العرب' in t for t in texts()), ('entry opened in لسان العرب', [t for t in texts()][:6])
+
+sh('wm', 'size', '1080x2200'); sh('wm', 'density', '420'); time.sleep(3)
+sh('am', 'force-stop', PKG); time.sleep(1)
+open_lisan('كوب')
+assert by_id('cite_poetry'), 'the verse is drawn as صدر and عجز'
+assert by_id('cite_quran'), 'the Quran quote is drawn in its gold frame'
+shot('42-citations-quran-poetry')
+for _ in range(10):
+    if by_id('cite_hadith'): break
+    sh('input', 'swipe', '540', '1500', '540', '700', '400'); time.sleep(1.2)
+assert by_id('cite_hadith'), 'the hadith is drawn as its own card'
+shot('43-citation-hadith')
+sh('am', 'force-stop', PKG); time.sleep(1)
+open_lisan('نوط')
+for _ in range(10):
+    if by_id('cite_proverb'): break
+    sh('input', 'swipe', '540', '1500', '540', '700', '400'); time.sleep(1.2)
+assert by_id('cite_proverb'), 'the proverb is drawn'
+shot('44-citation-proverb')
+
 sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset')
 ime_on(IME_IDS)
 print('PASS')
