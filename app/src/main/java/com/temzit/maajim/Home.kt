@@ -115,7 +115,8 @@ private fun BigCard(title: String, sub: String, modifier: Modifier, glyph: @Comp
 /**
  * A dictionary card: the supplied cover art when the pack has one, otherwise the typographic
  * card (title, author). The cover is drawn whole - 104x139 dp is the cover's own 3:4 shape -
- * with no crop, no recolour and no text on top.
+ * with no crop, no recolour and no text on top. Corners are a slight 4 dp so the card reads
+ * as a book rather than a rounded tile.
  */
 @Composable
 fun DictCard(p: PackInfo, index: Int, onClick: () -> Unit) {
@@ -123,13 +124,13 @@ fun DictCard(p: PackInfo, index: Int, onClick: () -> Unit) {
     val c = colors[index % colors.size]
     val cover = coverRes(p.id)
     if (cover != null) {
-        Card(onClick = onClick, shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = PetrolDark), modifier = Modifier.width(104.dp).height(139.dp).testTag("dict_" + p.id)) {
+        Card(onClick = onClick, shape = RoundedCornerShape(4.dp), colors = CardDefaults.cardColors(containerColor = PetrolDark), modifier = Modifier.width(104.dp).height(139.dp).testTag("dict_" + p.id)) {
             Image(painterResource(cover), contentDescription = p.title, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
         }
         return
     }
-    Card(onClick = onClick, shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = c), modifier = Modifier.width(104.dp).height(132.dp).testTag("dict_" + p.id)) {
-        Box(Modifier.fillMaxSize().padding(6.dp).border(1.dp, Gold.copy(alpha = 0.8f), RoundedCornerShape(10.dp)).padding(8.dp), contentAlignment = Alignment.Center) {
+    Card(onClick = onClick, shape = RoundedCornerShape(4.dp), colors = CardDefaults.cardColors(containerColor = c), modifier = Modifier.width(104.dp).height(132.dp).testTag("dict_" + p.id)) {
+        Box(Modifier.fillMaxSize().padding(6.dp).border(1.dp, Gold.copy(alpha = 0.8f), RoundedCornerShape(3.dp)).padding(8.dp), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                 Text(p.title, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 18.sp, lineHeight = 24.sp, color = Ivory, textAlign = TextAlign.Center, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(6.dp))
