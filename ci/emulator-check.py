@@ -282,15 +282,15 @@ for dens, name in ((420, '31-library-xxhdpi'), (640, '32-library-xxxhdpi'), (160
     sh('wm', 'density', str(dens)); time.sleep(4)
     # restart the app so the library list opens with an empty search box instead of the last query
     sh('am', 'force-stop', PKG); time.sleep(1)
-    go(tab='search'); time.sleep(3.5)
+    go(tab='search'); time.sleep(3.5); hide_ime(); time.sleep(1.5)
     shot(name)
 sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset')
 # The available-dictionaries list carries the thematic books too, and each row opens its book.
 sh('wm', 'size', '1080x2200'); sh('wm', 'density', '420'); time.sleep(4)
-sh('am', 'force-stop', PKG); time.sleep(1); go(tab='search'); time.sleep(3.5)
-for _ in range(4):
+sh('am', 'force-stop', PKG); time.sleep(1); go(tab='search'); time.sleep(3.5); hide_ime(); time.sleep(1.5)
+for _ in range(5):
     if by_id('open_mukhassas'): break
-    sh('input', 'swipe', '540', '1800', '540', '900', '300'); time.sleep(1.5)
+    sh('input', 'swipe', '540', '1700', '540', '800', '600'); time.sleep(1.8)
 assert by_id('open_mukhassas'), 'المخصص is listed in the available dictionaries'
 assert by_id('open_fiqhlugha'), 'فقه اللغة is listed in the available dictionaries'
 shot('34-list-all-packs')
@@ -300,7 +300,7 @@ shot('35-opened-from-list')
 sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset')
 # The three scope chips above the results must change the list and the results, not just highlight.
 sh('wm', 'size', '1080x2200'); sh('wm', 'density', '420'); time.sleep(4)
-sh('am', 'force-stop', PKG); time.sleep(1); go(tab='search'); time.sleep(3.5)
+sh('am', 'force-stop', PKG); time.sleep(1); go(tab='search'); time.sleep(3.5); hide_ime(); time.sleep(1.5)
 tap(by_id('seg_meanings')[0]); time.sleep(2.5)
 assert by_id('group_meanings') and not by_id('group_words'), 'available list follows معاجم المعاني'
 shot('36-scope-meanings-list')
