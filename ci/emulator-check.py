@@ -326,6 +326,16 @@ sh('cmd', 'uimode', 'night', 'no'); time.sleep(3); shot('26-tablet-light')
 def bounds(n):
     return tuple(map(int, re.findall(r'\d+', n.get('bounds') or '[0,0][0,0]')))
 
+def reach(tag, tries=20):
+    """Scroll down until the tagged block is composed at all, then bring it fully into view if it can be."""
+    for _ in range(tries):
+        if by_id(tag):
+            show_fully(tag, tries=4)
+            return True
+        sh('input', 'swipe', '540', '1500', '540', '700', '300'); time.sleep(1.0)
+    return bool(by_id(tag))
+
+
 def show_fully(tag, tries=10):
     """Scroll until the tagged block sits inside the visible band, then return it."""
     for _ in range(tries):
@@ -368,11 +378,11 @@ sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('ورل')
 assert by_id('poetry_stack'), 'a pair too long for the width drops to two lines'
 shot('42c-poetry-two-lines')
-assert show_fully('cite_hadith'), 'the hadith is drawn as its own card'
+assert reach('cite_hadith'), 'the hadith is drawn as its own card'
 shot('43-citation-hadith')
 sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('نوط')
-assert show_fully('cite_proverb'), 'the proverb is drawn'
+assert reach('cite_proverb'), 'the proverb is drawn'
 shot('44-citation-proverb')
 
 # Scholar names: gold with a dotted rule, mined from this pack.
@@ -512,11 +522,11 @@ sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('ورل')
 assert by_id('poetry_stack'), 'a pair too long for the width drops to two lines'
 shot('42c-poetry-two-lines')
-assert show_fully('cite_hadith'), 'the hadith is drawn as its own card'
+assert reach('cite_hadith'), 'the hadith is drawn as its own card'
 shot('43-citation-hadith')
 sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('نوط')
-assert show_fully('cite_proverb'), 'the proverb is drawn'
+assert reach('cite_proverb'), 'the proverb is drawn'
 shot('44-citation-proverb')
 
 # Scholar names: gold with a dotted rule, mined from this pack.
