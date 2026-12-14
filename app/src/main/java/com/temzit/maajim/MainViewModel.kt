@@ -177,7 +177,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun togglePack(id: String) { packFilter = if (id in packFilter) packFilter - id else packFilter + id; scheduleSearch(0) }
 
     /** The three chips above the results: all dictionaries, the word ones, or the thematic ones. */
-    fun setScope(i: Int) {
+    fun chooseScope(i: Int) {
         scope = i
         resultFilter = null
         if (query.isNotBlank()) scheduleSearch(0)
