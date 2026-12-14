@@ -637,7 +637,6 @@ fun ContinuousBook(vm: MainViewModel, modifier: Modifier) {
                 }
             }
         }
-    }
     if (cols > 1) {
         val total = state.layoutInfo.totalItemsCount
         val firstIdx = state.layoutInfo.visibleItemsInfo.firstOrNull()?.index ?: 0
