@@ -390,6 +390,11 @@ assert aj, 'the verse عجز is on the page'
 assert not any(plain_ar('ثعلب') in plain_ar(t) for t in aj), ('the عجز stops before the commentary', aj[:2])
 shot('42h-verse-end-abab')
 
+# The mushaf face on a long ayah: the line box and the braces have to hold up.
+sh('am', 'force-stop', PKG); time.sleep(1)
+open_lisan('فضل')
+assert by_id('cite_quran'), 'a long ayah is drawn in the mushaf face'
+shot('42d-quran-long-ayah')
 # The fit rule both ways: a pair with room to spare stays on one line, a long one stacks.
 sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('ثقر')
@@ -534,6 +539,11 @@ assert by_id('cite_quran'), 'the Quran quote is drawn in its card'
 shot('42-citations-quran-poetry')
 assert reach('cite_hadith'), 'the hadith is drawn as its own card'
 shot('43-citation-hadith')
+# The mushaf face on a long ayah: the line box and the braces have to hold up.
+sh('am', 'force-stop', PKG); time.sleep(1)
+open_lisan('فضل')
+assert by_id('cite_quran'), 'a long ayah is drawn in the mushaf face'
+shot('42d-quran-long-ayah')
 # The fit rule both ways: a pair with room to spare stays on one line, a long one stacks.
 sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('ثقر')

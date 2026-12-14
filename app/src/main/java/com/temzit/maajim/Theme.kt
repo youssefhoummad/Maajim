@@ -23,6 +23,12 @@ val Brown = Color(0xFF49392D) // kept for legacy references; avoid in new UI
 val PlexFamily = FontFamily(Font(R.font.plex_regular, FontWeight.Normal), Font(R.font.plex_medium, FontWeight.Medium), Font(R.font.plex_bold, FontWeight.Bold))
 val AmiriFamily = FontFamily(Font(R.font.amiri_regular, FontWeight.Normal), Font(R.font.amiri_bold, FontWeight.Bold))
 val NaskhFamily = FontFamily(Font(R.font.noto_naskh, FontWeight.Normal), Font(R.font.noto_naskh, FontWeight.Bold))
+
+/** The Madinah mushaf hand (KFGQPC Uthman Taha Naskh, shipped unmodified), for the Quran card only.
+ *  Its line box is 1.68em - ascent 2300 / descent 1150 at 2048 units - so the card sets its own
+ *  line height from the font rather than reusing the entry text's. */
+val QuranFamily = FontFamily(Font(R.font.uthman_taha_naskh, FontWeight.Normal))
+val QuranLineBox = 1.70f
 /** The device's own font, for the النظام choice. */
 val SystemFamily = FontFamily.Default
 

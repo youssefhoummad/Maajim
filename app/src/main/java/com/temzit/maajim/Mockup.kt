@@ -500,6 +500,14 @@ fun AboutScreen(vm: MainViewModel) {
         Text("المصادر والتراخيص", style = MaterialTheme.typography.titleMedium)
         Text("نصوص معاجم الألفاظ من مجموعة mysamai/m3ajim (الترخيص CC BY-NC 4.0). نصّا «المخصص» و«فقه اللغة» من مشروع OpenITI (الترخيص CC BY-NC-SA 4.0). الاستخدام غير تجاري مع نسبة العمل لأصحابه. كل مادة تُنسب إلى المعجم الذي جاءت منه فقط.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text("الخطوط: Noto Naskh Arabic وAmiri (SIL OFL)، IBM Plex Sans Arabic (SIL OFL).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("خط المصحف: KFGQPC Uthman Taha Naskh (الإصدار 2.0) من مجمع الملك فهد لطباعة المصحف الشريف، يُضمَّن كما هو دون تعديل ولا بيع، ويُستعمل في بطاقة الآية وحدها.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        val kfgqpc = remember(ctx) {
+            runCatching {
+                ctx.resources.openRawResource(R.raw.kfgqpc_uthman_taha_naskh_license).bufferedReader().use { it.readText() }
+            }.getOrDefault("")
+        }
+        if (kfgqpc.isNotEmpty()) Text(kfgqpc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

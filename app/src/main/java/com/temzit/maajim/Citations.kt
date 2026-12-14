@@ -275,8 +275,8 @@ fun QuranBlock(text: AnnotatedString, label: String, size: TextUnit, lineHeight:
                 Box(Modifier.weight(1f).padding(horizontal = 18.dp, vertical = 18.dp)) {
                     Text(
                         "\uFD3F " + text.text + " \uFD3E",
-                        fontFamily = NaskhFamily, fontSize = (size.value * 1.14f).sp,
-                        lineHeight = (lineHeight.value * 1.12f).sp, textAlign = TextAlign.Center,
+                        fontFamily = QuranFamily, fontSize = (size.value * 1.20f).sp,
+                        lineHeight = (size.value * 1.20f * QuranLineBox).sp, textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.fillMaxWidth(),
                     )
                 }
