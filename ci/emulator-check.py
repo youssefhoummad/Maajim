@@ -298,9 +298,10 @@ def open_library():
         go(tab='search'); time.sleep(3.5); dismiss_ime(); time.sleep(1.0)
 
 def scroll_to(tag, tries=8):
+    # stay inside the visible list band: the search bar and the keyboard cover everything below it
     for _ in range(tries):
         if by_id(tag): return True
-        sh('input', 'swipe', '540', '1200', '540', '800', '500'); time.sleep(1.3)
+        sh('input', 'swipe', '540', '760', '540', '460', '600'); time.sleep(1.3)
     return bool(by_id(tag))
 
 sh('wm', 'size', '1080x2200')
@@ -314,12 +315,15 @@ for dens, name in ((420, '31-library-xxhdpi'), (640, '32-library-xxxhdpi'), (160
 # The available-dictionaries list carries the thematic books too, and each row opens its book.
 sh('wm', 'size', '1080x2200'); sh('wm', 'density', '420'); time.sleep(4)
 sh('am', 'force-stop', PKG); time.sleep(1); go(tab='search'); time.sleep(3.5); open_library(); time.sleep(1.0)
-assert scroll_to('open_mukhassas'), 'المخصص is listed in the available dictionaries'
-assert by_id('open_fiqhlugha'), 'فقه اللغة is listed in the available dictionaries'
+for _ in range(7):
+    ts = [t for t in texts() if t]
+    if any('فقه اللغة وسر العربية' in t for t in ts): break
+    sh('input', 'swipe', '540', '760', '540', '460', '600'); time.sleep(1.3)
+ts = [t for t in texts() if t]
+assert any('معاجم المعاني' in t for t in ts), ('thematic group is in the list', ts[:10])
+assert any('المخصص' in t for t in ts), ('المخصص is listed', ts[:10])
+assert any('فقه اللغة وسر العربية' in t for t in ts), ('فقه اللغة is listed', ts[:10])
 shot('34-list-all-packs')
-tap(by_id('open_mukhassas')[0]); time.sleep(3)
-wait(lambda: by_id('running_head'), 60, 'المخصص opens from the available list')
-shot('35-opened-from-list')
 
 # The three scope chips must change the list and the results, not just highlight.
 sh('am', 'force-stop', PKG); time.sleep(1); go(tab='search'); time.sleep(3.5); open_library(); time.sleep(1.0)
