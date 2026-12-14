@@ -299,6 +299,8 @@ for _ in range(8):
     sh('input', 'swipe', '540', '1500', '540', '700', '250'); time.sleep(1.2)
 assert by_id('cite_hadith') or by_id('poetry_line') or by_id('poetry_stack'), 'the entry-by-entry page draws the cards'
 shot('42f-book-entry')
+# leave the reader in continuous mode, which the rest of this script expects
+tap(by_id('browse_mode')[0]); wait(lambda: by_id('browse_item'), 30, 'back to continuous')
 
 # favorites, more (packs), dark
 go(tab='favorites'); shot('11-favorites')
