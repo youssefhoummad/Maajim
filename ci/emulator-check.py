@@ -399,7 +399,7 @@ shot('43-citation-hadith')
 
 # The mushaf face on a long ayah: the line box and the braces have to hold up.
 sh('am', 'force-stop', PKG); time.sleep(1)
-open_lisan('فضل')
+open_lisan('بشر')
 assert reach('cite_quran'), 'a long ayah is drawn in the mushaf face'
 shot('42d-quran-long-ayah')
 
@@ -542,7 +542,7 @@ assert by_id('cite_quran'), 'a verified ayah is drawn in its card'
 assert not by_id('cite_poetry'), 'the verse stays prose until the diwans are indexed'
 shot('42-citations-verified-quran')
 sh('am', 'force-stop', PKG); time.sleep(1)
-open_lisan('فضل')
+open_lisan('بشر')
 assert reach('cite_quran'), 'a long ayah is drawn in the mushaf face'
 shot('42d-quran-long-ayah')
 sh('am', 'force-stop', PKG); time.sleep(1)
