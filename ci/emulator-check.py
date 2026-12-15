@@ -423,10 +423,17 @@ open_lisan('ربب')
 # the body has to be on screen before the pixels mean anything: a white page would read as "no gold"
 wait(lambda: by_id('entry_body'), 25, 'entry body for ربب')
 time.sleep(2.5)
-on_screen = [t for t in texts() if 'ثعلب' in t]
 shot('45-scholar-names')
+# the attribution sits well down a long entry, so walk the page: a viewport shows only its top
 g = gold_pixels()
-assert g > 40, ('a confirmed name in attribution position is drawn gold', g, on_screen[:3])
+seen = [t for t in texts() if 'ثعلب' in t]
+for _ in range(6):
+    if g > 40:
+        break
+    sh('input', 'swipe', '540', '1600', '540', '700', '250'); time.sleep(1.2)
+    g = max(g, gold_pixels())
+    seen += [t for t in texts() if 'ثعلب' in t]
+assert g > 40, ('a confirmed name in attribution position is drawn gold', g, seen[:2])
 
 # ثعلب is a confirmed name, but on this page it is only the animal: nothing may be gold
 sh('am', 'force-stop', PKG); time.sleep(1)
