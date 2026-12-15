@@ -37,7 +37,7 @@ import androidx.compose.ui.unit.dp
 fun EntryBody(
     packId: String,
     body: String,
-    verified: Set<String>? = null,
+    verified: Map<String, Set<String>>? = null,
     headword: String?,
     terms: List<String>,
     hl: Color,

@@ -23,6 +23,12 @@ jobs:
           R=https://raw.githubusercontent.com/OpenITI
           curl -sSL --fail -o oi/mukh.txt "$R/0475AH/master/data/0458IbnSidaMursi/0458IbnSidaMursi.Mukhassas/0458IbnSidaMursi.Mukhassas.Shamela0003590-ara1"
           curl -sSL --fail -o oi/fiqh.txt "$R/0450AH/master/data/0429AbuMansurThacalibi/0429AbuMansurThacalibi.FiqhLugha/0429AbuMansurThacalibi.FiqhLugha.Shamela0011235-ara1.mARkdown"
+      - name: Fetch the citation corpora
+        run: |
+          mkdir -p tools/corpus/hadith
+          for e in bukhari muslim malik abudawud tirmidhi nasai ibnmajah; do
+            curl -sSL --fail -o "tools/corpus/hadith/$e.json" "https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/ara-$e.json"
+          done
       - run: pip install pyarrow
       - name: Build packs
         run: M3_SRC=src M3_OI=oi M3_OUT=packs/packs python3 tools/build_pack.py lisan sihah maqayis qamus mukhassas fiqhlugha wasit

@@ -367,8 +367,13 @@ open_lisan('كوب')
 # hadith and the proverb do not yet, so their words stay on the page as prose.
 assert by_id('cite_quran'), 'a verified ayah is drawn in its card'
 assert not by_id('cite_poetry'), 'the verse stays prose until the diwans are indexed'
-assert not by_id('cite_hadith'), 'the hadith stays prose until the collections are indexed'
 shot('42-citations-verified-quran')
+
+# A verified hadith is a card too: طيب carries «إن الإسلام بدأ غريبا», which is in the collections.
+sh('am', 'force-stop', PKG); time.sleep(1)
+open_lisan('طيب')
+assert reach('cite_hadith'), 'a verified hadith is drawn in its card'
+shot('43-citation-hadith')
 
 # The mushaf face on a long ayah: the line box and the braces have to hold up.
 sh('am', 'force-stop', PKG); time.sleep(1)
@@ -514,7 +519,6 @@ sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('كوب')
 assert by_id('cite_quran'), 'a verified ayah is drawn in its card'
 assert not by_id('cite_poetry'), 'the verse stays prose until the diwans are indexed'
-assert not by_id('cite_hadith'), 'the hadith stays prose until the collections are indexed'
 shot('42-citations-verified-quran')
 sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('فضل')

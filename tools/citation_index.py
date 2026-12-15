@@ -2,25 +2,34 @@
 
 Every candidate the display-time recogniser would draw is checked against a real corpus before it is
 allowed into the pack. A candidate that does not verify gets no row, so the app has nothing to tag and
-the words stay prose. Nothing is looked up on the phone: this runs once, in the build.
+the words stay prose. Nothing is looked up on the phone: this runs once, in the build, for every pack.
 
-Today: the Quran gate, against the Tanzil mushaf text (tools/corpus/quran-simple.txt), exact after
-normalising rasm and diacritics. Hadith and poetry gates come next; until they exist those kinds get
-no rows, so they cannot be tagged.
+Corpora
+  QURAN   tools/corpus/quran-simple.txt, the Tanzil simple text, one verse per line. A span must be in
+          the text; a one-word span must be a whole verse, so "الم" passes and a stray "من" does not.
+  HADITH  tools/corpus/hadith/*.json (fawazahmed0/hadith-api editions), fetched by the build, not
+          shipped. Bukhari, Muslim, Muwatta and the four Sunan.
+  Poetry, proverbs and scholar names are not indexed yet, so they get no rows and no cards.
 """
+import glob
+import json
 import os
 import re
 import sqlite3
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-MUSHAF = os.path.join(HERE, 'corpus', 'quran-simple.txt')
+QURAN_FILE = os.path.join(HERE, 'corpus', 'quran-simple.txt')
+HADITH_DIR = os.environ.get('M3_HADITH', os.path.join(HERE, 'corpus', 'hadith'))
+HADITH_EDITIONS = ('bukhari', 'muslim', 'malik', 'abudawud', 'tirmidhi', 'nasai', 'ibnmajah')
 
-# --- normalisation, identical in spirit to app/src/main/java/com/temzit/maajim/Normalizer.kt ----
+# --- normalisation, identical to app/src/main/java/com/temzit/maajim/Normalizer.kt ----------------
 DIAC = set(list(range(0x0610, 0x061B)) + list(range(0x064B, 0x0660)) + [0x0670] +
            list(range(0x06D6, 0x06DD)) + list(range(0x06DF, 0x06E9)) + list(range(0x06EA, 0x06EE)) + [0x0640])
 MAP = {'\u0623': '\u0627', '\u0625': '\u0627', '\u0622': '\u0627', '\u0671': '\u0627',
        '\u0649': '\u064a', '\u0629': '\u0647', '\u0624': '\u0648', '\u0626': '\u064a'}
+AR_DIGITS = {chr(0x0660 + i): str(i) for i in range(10)}
+AR_DIGITS.update({chr(0x06F0 + i): str(i) for i in range(10)})
 
 
 def app_norm(s):
@@ -29,19 +38,19 @@ def app_norm(s):
     for c in s:
         if ord(c) in DIAC:
             continue
-        out.append(MAP.get(c, c))
+        out.append(MAP.get(c, AR_DIGITS.get(c, c)))
     return re.sub(r'\s+', ' ', ''.join(out)).strip()
 
 
 def match_norm(s):
     """For corpus matching: letters and single spaces only."""
-    out = [c for c in app_norm(s) if 0x0621 <= ord(c) <= 0x064A or c == ' ']
-    return re.sub(r'\s+', ' ', ''.join(out)).strip()
+    return re.sub(r'\s+', ' ', ''.join(c for c in app_norm(s) if '\u0621' <= c <= '\u064a' or c == ' ')).strip()
 
 
-# --- the same openers and end marks the app uses, so the index covers exactly what it can tag ----
+# --- the same openers and end marks the app uses, so the index covers exactly what it can tag -------
 QURAN = re.compile(r"(?:و?منه قوله(?: تعالي| عز وجل)?|و?قوله تعالي|و?قوله عز وجل|و?قوله عز اسمه"
                    r"|و?في التنزيل(?: العزيز| الكريم| الحكيم)?|و?قال الله(?: تعالي| عز وجل)?|و?قال تعالي)\s*:")
+HADITH = re.compile(r"(?:و?في حديث [^:؛]{1,40}|و?في الحديث|و?حديث [^:؛]{1,40}|و?قال رسول الله|عن النبي)\s*:")
 STOPS = ["؛", ".", "*", " اي ", " يعني ", " قال ", " وقال ", " قال:", " وقال:", " قيل", " وقيل",
          " قوله:", " وقوله:", " قرا ", " الي "]
 MAX_QUOTE = 260
@@ -60,57 +69,96 @@ def first_stop(flat, frm):
     return best
 
 
-def quran_spans(body):
+def spans(body, opener):
     flat = app_norm(body)
-    for m in QURAN.finditer(flat):
+    for m in opener.finditer(flat):
         stop = first_stop(flat, m.end())
         if stop > m.end():
             yield flat[m.end():stop]
 
 
-def load_mushaf():
-    text = match_norm(open(MUSHAF, encoding='utf-8').read())
-    return ' ' + text + ' '
+# --- corpora ---------------------------------------------------------------------------------------
+def load_quran():
+    """(whole text, set of verses) with letters-only normalisation."""
+    verses = [match_norm(line) for line in open(QURAN_FILE, encoding='utf-8')]
+    verses = [v for v in verses if v]
+    return ' ' + '  '.join(verses) + ' ', set(verses)
 
 
-def verify(flat, mushaf):
-    """The verified form of this span: the whole span when the mushaf holds it, else its longest
-    leading run of words (4 or more) that does, so commentary bleeding into the span is cut off
-    rather than swallowing the verse."""
+def load_hadith():
+    """The collections as one letters-only string, or None when the build has not fetched them."""
+    parts = []
+    for e in HADITH_EDITIONS:
+        p = os.path.join(HADITH_DIR, e + '.json')
+        if not os.path.exists(p):
+            continue
+        for h in json.load(open(p, encoding='utf-8'))['hadiths']:
+            parts.append(match_norm(h['text']))
+    if not parts:
+        return None
+    return ' ' + '  '.join(parts) + ' '
+
+
+def verify(flat, corpus, verses=None, min_exact=2, min_prefix=4):
+    """The verified form of a span: the whole span when the corpus holds it, else its longest leading
+    run of words (min_prefix or more) that the corpus holds, so commentary that bled into the span is
+    cut off rather than swallowing the quote. A one-word span must be a whole verse."""
     q = match_norm(flat)
     w = q.split()
-    if len(w) >= 2 and (' ' + q + ' ') in mushaf:
+    if not w:
+        return None
+    if len(w) == 1:
+        return q if verses is not None and q in verses else None
+    if len(w) >= min_exact and (' ' + q + ' ') in corpus:
         return q
-    for n in range(min(len(w), 40), 3, -1):
+    for n in range(min(len(w), 40), min_prefix - 1, -1):
         p = ' '.join(w[:n])
-        if (' ' + p + ' ') in mushaf:
+        if (' ' + p + ' ') in corpus:
             return p
     return None
 
 
-def build(db_path, mushaf):
+def build(db_path, quran, hadith):
+    """Write the citation table for one pack. Returns (candidates, kept, dropped)."""
     db = sqlite3.connect(db_path)
     db.execute("DROP TABLE IF EXISTS citation")
     db.execute("CREATE TABLE citation(entry_id INTEGER NOT NULL, kind TEXT NOT NULL, text_norm TEXT NOT NULL)")
     db.execute("CREATE INDEX idx_citation ON citation(entry_id)")
     rows = []
     seen = dropped = 0
+    qtext, qverses = quran
     for eid, body in db.execute("SELECT id, body FROM entry"):
-        for raw in quran_spans(body):
+        for raw in spans(body, QURAN):
             seen += 1
-            q = verify(raw, mushaf)
-            if q:
-                rows.append((eid, 'QURAN', q))
+            v = verify(raw, qtext, verses=qverses)
+            if v:
+                rows.append((eid, 'QURAN', v))
             else:
                 dropped += 1
+        if hadith:
+            for raw in spans(body, HADITH):
+                seen += 1
+                v = verify(raw, hadith, min_exact=3, min_prefix=5)
+                if v:
+                    rows.append((eid, 'HADITH', v))
+                else:
+                    dropped += 1
     db.executemany("INSERT INTO citation VALUES (?,?,?)", rows)
     db.commit()
     db.close()
     return seen, len(rows), dropped
 
 
+def counts(db_path):
+    db = sqlite3.connect(db_path)
+    out = dict(db.execute("SELECT kind, count(*) FROM citation GROUP BY kind").fetchall())
+    db.close()
+    return out
+
+
 if __name__ == '__main__':
     target = sys.argv[1] if len(sys.argv) > 1 else '/tmp/lisanx/pack.db'
-    mushaf = load_mushaf()
-    seen, kept, dropped = build(target, mushaf)
-    print('%s: %d quran candidates, %d verified, %d dropped' % (target, seen, kept, dropped))
+    h = load_hadith()
+    print('hadith corpus:', 'loaded' if h else 'missing', (len(h) // 1024, 'KB') if h else '')
+    seen, kept, dropped = build(target, load_quran(), h)
+    print('%s: %d candidates, %d verified, %d dropped %s' % (target, seen, kept, dropped, counts(target)))

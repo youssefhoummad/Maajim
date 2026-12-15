@@ -9,3 +9,4 @@ fonts/
 *.maj
 __pycache__/
 .kotlin/
+tools/corpus/hadith/

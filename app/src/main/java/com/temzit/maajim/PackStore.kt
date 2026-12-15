@@ -47,15 +47,15 @@ class PackStore(private val ctx: Context) {
      * index returns an empty set, and then nothing on the page is tagged.
      */
     @Synchronized
-    fun citations(id: String, entryId: Long): Set<String> {
-        val d = db(id) ?: return emptySet()
+    fun citations(id: String, entryId: Long): Map<String, Set<String>> {
+        val d = db(id) ?: return emptyMap()
         return runCatching {
-            d.rawQuery("SELECT text_norm FROM citation WHERE entry_id=?", arrayOf(entryId.toString())).use { c ->
-                val s = HashSet<String>()
-                while (c.moveToNext()) s.add(c.getString(0))
-                s
+            d.rawQuery("SELECT kind, text_norm FROM citation WHERE entry_id=?", arrayOf(entryId.toString())).use { c ->
+                val m = HashMap<String, MutableSet<String>>()
+                while (c.moveToNext()) m.getOrPut(c.getString(0)) { HashSet() }.add(c.getString(1))
+                m as Map<String, Set<String>>
             }
-        }.getOrDefault(emptySet())
+        }.getOrDefault(emptyMap())
     }
 
     @Synchronized

@@ -203,7 +203,8 @@ object Citations {
         .replace(Regex(" +"), " ").trim()
 
     /** The longest indexed span this quote starts with, so the card holds the verse, not the gloss. */
-    private fun longestVerified(quote: String, verified: Set<String>): String? {
+    private fun longestVerified(quote: String, verified: Set<String>?): String? {
+        if (verified == null) return null
         val k = key(quote)
         var best: String? = null
         for (row in verified) {
@@ -225,14 +226,14 @@ object Citations {
     }
 
     /** A run of prose lines split into prose and the citations found in it. */
-    private fun scanText(text: String, verified: Set<String>?): List<Block> {
+    private fun scanText(text: String, verified: Map<String, Set<String>>?): List<Block> {
         val (norm, map) = Normalizer.normWithMap(text)
         val notes = noteRanges(text)
         val hits = ArrayList<Triple<Int, Int, Kind>>()
         for (m in QURAN.findAll(norm)) if (!inNote(notes, map[m.range.first])) hits.add(Triple(m.range.first, m.range.last + 1, Kind.QURAN))
-        // hadith and proverb cards stay off until their corpora are checked in the build too
+        for (m in HADITH.findAll(norm)) if (!inNote(notes, map[m.range.first])) hits.add(Triple(m.range.first, m.range.last + 1, Kind.HADITH))
+        // a proverb has no corpus behind it, so it is prose for good once the build gates the page
         if (verified == null) {
-            for (m in HADITH.findAll(norm)) if (!inNote(notes, map[m.range.first])) hits.add(Triple(m.range.first, m.range.last + 1, Kind.HADITH))
             for (m in PROVERB.findAll(norm)) if (!inNote(notes, map[m.range.first])) hits.add(Triple(m.range.first, m.range.last + 1, Kind.PROVERB))
         }
         if (hits.isEmpty()) return listOf(Block(Kind.PROSE, text = text))
@@ -250,7 +251,7 @@ object Citations {
             if (verified != null) {
                 // only what the build verified may be tagged, and only as far as it verified: the
                 // rest of the span is the book's own commentary and stays on the page as prose
-                val row = longestVerified(quote, verified) ?: continue
+                val row = longestVerified(quote, verified[kind.name]) ?: continue
                 stop = wordEnd(norm, he, row.count { it == ' ' } + 1, stop)
                 quote = clean(slice(text, map, he, stop))
             }
@@ -276,7 +277,7 @@ object Citations {
      * prose, and poetry cards stay off until the diwans are indexed. Null keeps every kind, for the
      * tests that pin the boundary rules.
      */
-    fun parseBody(body: String, verified: Set<String>? = null): List<Block> {
+    fun parseBody(body: String, verified: Map<String, Set<String>>? = null): List<Block> {
         val lines = body.split('\n').map { it.trim() }
         val out = ArrayList<Block>()
         var poet = ""
