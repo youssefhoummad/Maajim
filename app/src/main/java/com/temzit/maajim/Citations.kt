@@ -291,7 +291,7 @@ object Citations {
         while (i < lines.size) {
             val line = lines[i]
             if (line.isEmpty()) { i++; continue }
-            if (verified == null && isVerse(line)) {
+            if ((verified == null || verified.containsKey("POETRY")) && isVerse(line)) {
                 flush()
                 val verses = ArrayList<Verse>()
                 val rest = StringBuilder()
@@ -310,6 +310,11 @@ object Citations {
                     // two verses only share a card when nothing but the verse sits between them
                     if (verses.isNotEmpty() && rest.isNotBlank()) closeCard()
                     val (v, tail) = verseOf(lines[i])
+                    // a verse the build could not match in a diwan gets no card: its line stays prose
+                    if (verified != null && key(v.sadr + " " + v.ajuz) !in (verified["POETRY"] ?: emptySet())) {
+                        run.add(lines[i]); i++
+                        continue
+                    }
                     if (verses.isEmpty() && i > 0) poetOf(lines[i - 1])?.let { cardPoet = it; poet = it }
                     verses.add(v)
                     if (tail.isNotBlank()) { if (rest.isNotEmpty()) rest.append(' '); rest.append(tail) }

@@ -29,6 +29,7 @@ jobs:
           for e in bukhari muslim malik abudawud tirmidhi nasai ibnmajah; do
             curl -sSL --fail -o "tools/corpus/hadith/$e.json" "https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/ara-$e.json"
           done
+          curl -sSL --fail -o tools/corpus/apcd.parquet "https://huggingface.co/api/datasets/MagedSaeed/APCD_Plus/parquet/default/train/0.parquet"
       - run: pip install pyarrow
       - name: Build packs
         run: M3_SRC=src M3_OI=oi M3_OUT=packs/packs python3 tools/build_pack.py lisan sihah maqayis qamus mukhassas fiqhlugha wasit

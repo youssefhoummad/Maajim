@@ -22,6 +22,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 QURAN_FILE = os.path.join(HERE, 'corpus', 'quran-simple.txt')
 HADITH_DIR = os.environ.get('M3_HADITH', os.path.join(HERE, 'corpus', 'hadith'))
 HADITH_EDITIONS = ('bukhari', 'muslim', 'malik', 'abudawud', 'tirmidhi', 'nasai', 'ibnmajah')
+POETRY_FILE = os.environ.get('M3_POETRY', os.path.join(HERE, 'corpus', 'apcd.parquet'))
+HEMI = ' ... '
 
 # --- normalisation, identical to app/src/main/java/com/temzit/maajim/Normalizer.kt ----------------
 DIAC = set(list(range(0x0610, 0x061B)) + list(range(0x064B, 0x0660)) + [0x0670] +
@@ -44,6 +46,8 @@ def app_norm(s):
 
 def match_norm(s):
     """For corpus matching: letters and single spaces only."""
+    if not s:
+        return ''
     return re.sub(r'\s+', ' ', ''.join(c for c in app_norm(s) if '\u0621' <= c <= '\u064a' or c == ' ')).strip()
 
 
@@ -114,6 +118,7 @@ def load_hadith():
 
 _QURAN = None
 _HADITH = None
+_POETRY = None
 
 
 def quran_corpus():
@@ -130,6 +135,43 @@ def hadith_corpus():
         _HADITH = load_hadith()
         print('hadith corpus:', 'loaded' if _HADITH else 'missing')
     return _HADITH
+
+
+def verse_hash(a, b):
+    """64-bit key for a verse, from both hemistichs in either order. A verse is verified when the
+    corpus holds it; a hash is enough at this size (1.5M verses, collision odds far below the noise
+    in the OCR-free corpora themselves) and keeps the set small enough to hold in memory."""
+    import hashlib
+    x, y = match_norm(a), match_norm(b)
+    if not x or not y:
+        return None
+    k = min(x, y) + ' | ' + max(x, y)
+    return hashlib.blake2b(k.encode('utf-8'), digest_size=8).digest()
+
+
+def load_poetry():
+    """The verse corpus as a set of hashes, or None when the build has not fetched it."""
+    if not os.path.exists(POETRY_FILE):
+        return None
+    import pyarrow.parquet as pq
+    f = pq.ParquetFile(POETRY_FILE)
+    out = set()
+    for batch in f.iter_batches(batch_size=100000, columns=['left_hemistich', 'right_hemistich']):
+        left = batch.column(0).to_pylist()
+        right = batch.column(1).to_pylist()
+        for a, b in zip(left, right):
+            h = verse_hash(a, b)
+            if h:
+                out.add(h)
+    return out
+
+
+def poetry_corpus():
+    global _POETRY
+    if _POETRY is None:
+        _POETRY = load_poetry()
+        print('poetry corpus:', (str(len(_POETRY)) + ' verses') if _POETRY else 'missing')
+    return _POETRY
 
 
 def verify(flat, corpus, verses=None, min_exact=2, min_prefix=4):
@@ -151,7 +193,7 @@ def verify(flat, corpus, verses=None, min_exact=2, min_prefix=4):
     return None
 
 
-def build(db_path, quran, hadith):
+def build(db_path, quran, hadith, poetry=None):
     """Write the citation table for one pack. Returns (candidates, kept, dropped)."""
     db = sqlite3.connect(db_path)
     db.execute("DROP TABLE IF EXISTS citation")
@@ -174,6 +216,27 @@ def build(db_path, quran, hadith):
                 v = verify(raw, hadith, min_exact=3, min_prefix=5)
                 if v:
                     rows.append((eid, 'HADITH', v))
+                else:
+                    dropped += 1
+        if poetry:
+            for line in body.split('\n'):
+                line = app_norm(line)
+                if HEMI not in line:
+                    continue
+                sadr, ajuz = line.split(HEMI, 1)
+                seen += 1
+                # the book runs its gloss into the عجز, so try the verse as written and then with up to
+                # five trailing words taken off: what is left is the verse, the rest stays prose
+                words = match_norm(ajuz).split()
+                hit = None
+                for k in range(0, min(6, len(words))):
+                    cand = ' '.join(words[:len(words) - k]) if k else match_norm(ajuz)
+                    h = verse_hash(sadr, cand)
+                    if h and h in poetry:
+                        hit = match_norm(sadr) + ' ' + cand
+                        break
+                if hit:
+                    rows.append((eid, 'POETRY', hit))
                 else:
                     dropped += 1
     db.executemany("INSERT INTO citation VALUES (?,?,?)", rows)

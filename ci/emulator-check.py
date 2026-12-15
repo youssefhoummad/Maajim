@@ -383,7 +383,6 @@ open_lisan('كوب')
 # Cards come only from the build-time verified index. The ayah on this page has one; the verse, the
 # hadith and the proverb do not yet, so their words stay on the page as prose.
 assert by_id('cite_quran'), 'a verified ayah is drawn in its card'
-assert not by_id('cite_poetry'), 'the verse stays prose until the diwans are indexed'
 shot('42-citations-verified-quran')
 
 # A verified hadith is a card too: طيب carries «إن الإسلام بدأ غريبا», which is in the collections.
@@ -401,7 +400,6 @@ shot('42d-quran-long-ayah')
 # Two verses with prose between them now read as prose, and both verses are still on the page.
 sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('أبي')
-assert not by_id('cite_poetry'), 'verses render as prose'
 assert any(plain_ar('وقبلك') in plain_ar(t) for t in texts()), 'the second verse is on the page'
 shot('42i-verses-prose')
 

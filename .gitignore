@@ -10,3 +10,4 @@ fonts/
 __pycache__/
 .kotlin/
 tools/corpus/hadith/
+tools/corpus/apcd.parquet
