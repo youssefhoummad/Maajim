@@ -23,7 +23,9 @@ QURAN_FILE = os.path.join(HERE, 'corpus', 'quran-simple.txt')
 HADITH_DIR = os.environ.get('M3_HADITH', os.path.join(HERE, 'corpus', 'hadith'))
 HADITH_EDITIONS = ('bukhari', 'muslim', 'malik', 'abudawud', 'tirmidhi', 'nasai', 'ibnmajah')
 POETRY_FILE = os.environ.get('M3_POETRY', os.path.join(HERE, 'corpus', 'apcd.parquet'))
-HEMI = ' ... '
+# the hemistich break as each book prints it: لسان and its kin use ' ... ', القاموس uses a run of
+# asterisks. مقاييس and الصحاح print no break at all, so their verse stays prose.
+HEMI = re.compile(r'\s*(?:\.\.\.|\*{3,})\s*')
 
 # --- normalisation, identical to app/src/main/java/com/temzit/maajim/Normalizer.kt ----------------
 DIAC = set(list(range(0x0610, 0x061B)) + list(range(0x064B, 0x0660)) + [0x0670] +
@@ -290,19 +292,29 @@ def build(db_path, quran, hadith, poetry=None):
         if poetry:
             for line in body.split('\n'):
                 line = app_norm(line)
-                if HEMI not in line:
+                parts = HEMI.split(line, 1)
+                if len(parts) < 2:
                     continue
-                sadr, ajuz = line.split(HEMI, 1)
                 seen += 1
-                # the book runs its gloss into the عجز, so try the verse as written and then with up to
-                # five trailing words taken off: what is left is the verse, the rest stays prose
-                words = match_norm(ajuz).split()
+                # the book glues prose to both ends of a verse, so try every suffix of the صدر against
+                # every prefix of the عجز and take the first exact hemistich pair the corpus holds.
+                # Longest صدر first, then longest عجز: what is left over stays prose.
+                sw = match_norm(parts[0]).split()
+                aw = match_norm(parts[1]).split()
                 hit = None
-                for k in range(0, min(6, len(words))):
-                    cand = ' '.join(words[:len(words) - k]) if k else match_norm(ajuz)
-                    h = verse_hash(sadr, cand)
-                    if h and h in poetry:
-                        hit = match_norm(sadr) + ' ' + cand
+                for i in range(0, min(7, len(sw))):
+                    sadr = ' '.join(sw[i:])
+                    if not sadr:
+                        continue
+                    for k in range(0, min(13, len(aw) + 1)):
+                        ajuz = ' '.join(aw[:len(aw) - k]) if k else ' '.join(aw)
+                        if not ajuz:
+                            continue
+                        h = verse_hash(sadr, ajuz)
+                        if h and h in poetry:
+                            hit = sadr + ' ' + ajuz
+                            break
+                    if hit:
                         break
                 if hit:
                     rows.append((eid, 'POETRY', hit))
