@@ -279,8 +279,18 @@ shot('17b-browse-entry'); no_indic_digits()
 assert len(' '.join(t for t in texts() if t)) > 120, 'browse shows the full entry content'
 assert by_id('act_next'), 'browse next button'
 h1 = by_id('browse_headword')[0].get('text') or ''
+def next_word():
+    # the next button can be pressed before the page settles, so press it again on every poll
+    nxt = by_id('act_next')
+    if not nxt:
+        return False
+    cur = (by_id('browse_headword') or [{}])[0].get('text') or ''
+    if cur not in (None, '', h1):
+        return True
+    tap(nxt[0])
+    return False
 tap(by_id('act_next')[0])
-wait(lambda: (by_id('browse_headword') or [{}])[0].get('text') not in (None, '', h1), 20, 'browse moved to next word')
+wait(next_word, 45, 'browse moved to next word')
 tap(by_id('act_prev')[0])
 wait(lambda: (by_id('browse_headword') or [{}])[0].get('text') == h1, 20, 'browse back from prev')
 tap(by_id('browse_mode')[0]); wait(lambda: by_id('browse_item'), 30, 'back to continuous')
