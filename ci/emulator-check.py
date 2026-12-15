@@ -420,10 +420,13 @@ def gold_pixels(name='gold'):
 
 sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('ربب')
-time.sleep(1.5)
+# the body has to be on screen before the pixels mean anything: a white page would read as "no gold"
+wait(lambda: by_id('entry_body'), 25, 'entry body for ربب')
+time.sleep(2.5)
+on_screen = [t for t in texts() if 'ثعلب' in t]
 shot('45-scholar-names')
 g = gold_pixels()
-assert g > 40, ('a confirmed name in attribution position is drawn gold', g)
+assert g > 40, ('a confirmed name in attribution position is drawn gold', g, on_screen[:3])
 
 # ثعلب is a confirmed name, but on this page it is only the animal: nothing may be gold
 sh('am', 'force-stop', PKG); time.sleep(1)
@@ -431,7 +434,7 @@ open_lisan('ثعلب')
 time.sleep(1.5)
 shot('45b-ordinary-word-plain')
 g2 = gold_pixels()
-assert g2 < 20, ('the ordinary word is not drawn gold', g2)
+assert g2 < 20, ('the ordinary word is not drawn gold', g2, [t for t in texts() if 'ثعلب' in t][:3])
 
 # Poetry verifies the same way, and القاموس proves it from its own asterisk-marked lines: the verse
 # on this page is in the corpus, so it draws as a card instead of running on as prose.
