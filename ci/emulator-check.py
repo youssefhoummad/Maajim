@@ -291,7 +291,14 @@ assert by_id('act_next'), 'browse next button'
 h1 = by_id('browse_headword')[0].get('text') or ''
 # the next button sits at the bottom edge, so it has to be scrolled into the safe band first: a tap on
 # a node under the system nav bar lands on the nav bar and sends the app home
-show_fully('act_next', tries=6)
+for _ in range(6):
+    nxt = by_id('act_next')
+    if not nxt:
+        sh('input', 'swipe', '540', '1500', '540', '900', '300'); time.sleep(1.0); continue
+    _, ny1, _, ny2 = bounds(nxt[0])
+    if 260 < ny1 and ny2 < 1800:
+        break
+    sh('input', 'swipe', '540', '1500', '540', '900', '300'); time.sleep(1.0)
 assert by_id('act_next'), 'browse next button in view'
 tap(by_id('act_next')[0])
 wait(lambda: (by_id('browse_headword') or [{}])[0].get('text') not in (None, '', h1), 40, 'browse moved to next word')
