@@ -58,6 +58,8 @@ object Citations {
         "(?:و?منه قوله(?: تعالي| عز وجل)?|و?قوله تعالي|و?قوله عز وجل|و?قوله عز اسمه" +
             "|و?في التنزيل(?: العزيز| الكريم| الحكيم)?|و?قال الله(?: تعالي| عز وجل)?|و?قال تعالي)\\s*:"
     )
+    /** Weak openers: وفيه then a quote. Only used when the pack carries an index, which decides. */
+    private val WEAK_QURAN = Regex("(?:و?فيه|و?وفيها|و?فيهما|و?فيه ايضا)\\s*:")
     private val HADITH = Regex(
         "(?:و?في حديث [^:؛]{1,40}|و?في الحديث|و?حديث [^:؛]{1,40}|و?قال رسول الله|عن النبي)\\s*:"
     )
@@ -231,6 +233,11 @@ object Citations {
         val notes = noteRanges(text)
         val hits = ArrayList<Triple<Int, Int, Kind>>()
         for (m in QURAN.findAll(norm)) if (!inNote(notes, map[m.range.first])) hits.add(Triple(m.range.first, m.range.last + 1, Kind.QURAN))
+        // وفيه opens a quote as often as وفي التنزيل does. It is only a candidate: the entry's verified
+        // index still decides whether anything is drawn.
+        if (verified != null) {
+            for (m in WEAK_QURAN.findAll(norm)) if (!inNote(notes, map[m.range.first])) hits.add(Triple(m.range.first, m.range.last + 1, Kind.QURAN))
+        }
         for (m in HADITH.findAll(norm)) if (!inNote(notes, map[m.range.first])) hits.add(Triple(m.range.first, m.range.last + 1, Kind.HADITH))
         // a proverb has no corpus behind it, so it is prose for good once the build gates the page
         if (verified == null) {

@@ -54,6 +54,10 @@ def match_norm(s):
 # --- the same openers and end marks the app uses, so the index covers exactly what it can tag -------
 QURAN = re.compile(r"(?:و?منه قوله(?: تعالي| عز وجل)?|و?قوله تعالي|و?قوله عز وجل|و?قوله عز اسمه"
                    r"|و?في التنزيل(?: العزيز| الكريم| الحكيم)?|و?قال الله(?: تعالي| عز وجل)?|و?قال تعالي)\s*:")
+# Weak openers: the book says وفيه and then quotes. They are candidates only, and a weak candidate
+# must match the corpus exactly (four words, no partial cut), because there the corpus is the whole
+# evidence and the opener is not.
+WEAK_QURAN = re.compile(r"(?:و?فيه|و?وفيها|و?فيه ايضا|و?فيهما)\s*:")
 HADITH = re.compile(r"(?:و?في حديث [^:؛]{1,40}|و?في الحديث|و?حديث [^:؛]{1,40}|و?قال رسول الله|عن النبي)\s*:")
 STOPS = ["؛", ".", "*", " اي ", " يعني ", " قال ", " وقال ", " قال:", " وقال:", " قيل", " وقيل",
          " قوله:", " وقوله:", " قرا ", " الي "]
@@ -208,6 +212,14 @@ def build(db_path, quran, hadith, poetry=None):
             v = verify(raw, qtext, verses=qverses)
             if v:
                 rows.append((eid, 'QURAN', v))
+            else:
+                dropped += 1
+        for raw in spans(body, WEAK_QURAN):
+            seen += 1
+            q = match_norm(raw)
+            w = q.split()
+            if len(w) >= 4 and (' ' + q + ' ') in qtext:
+                rows.append((eid, 'QURAN', q))
             else:
                 dropped += 1
         if hadith:
