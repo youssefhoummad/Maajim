@@ -371,6 +371,16 @@ assert by_id('cite_quran'), 'the Quran quote is drawn in its card'
 shot('42-citations-quran-poetry')
 assert reach('cite_hadith'), 'the hadith is drawn as its own card'
 shot('43-citation-hadith')
+# A Quran card ends where the ayah ends: on the first مادة of حرف الألف the ayah is only "الم*",
+# and everything after it in the book is commentary that must stay outside the card.
+sh('am', 'force-stop', PKG); time.sleep(1)
+go(browse='lisan'); wait(lambda: by_id('browse_item'), 60, 'continuous book')
+tap(by_id('letter_\u0627')[0]); time.sleep(3)
+qs = [t for t in texts() if t.strip().startswith('\ufd3f')]
+assert qs, 'the Quran card is drawn on the first مادة of حرف الألف'
+assert len(qs[0]) < 14, ('the Quran card stops at the book\'s asterisk', qs[:3])
+shot('42g-quran-end-alf')
+
 # The fit rule both ways: a pair with room to spare stays on one line, a long one stacks.
 sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('ثقر')

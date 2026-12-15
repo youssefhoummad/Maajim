@@ -66,7 +66,29 @@ object Citations {
     private val POET_TAIL = Regex("(?:و?قال|و?انشد|و?انشدني)\\s+([^:؛]{2,60}):\\s*$")
     private val VERB_TAIL = Regex("^(?:يصف|يمدح|يهجو|يذم|يرثي|يعاتب|يذكر|يقول|ينشد|يرجز)")
 
-    private val STOPS = listOf("؛", ".", " اي ", " قال ", " وقال ", " الي ", " *", "* ")
+    /** Where a quote ends. The book marks it itself: the asterisk after the ayah ("الم*"), the gloss
+     *  أي, a full stop or a semicolon, or the next attribution. A bare asterisk counts because the
+     *  printed book writes "الم*" with no space before it. */
+    private val STOPS = listOf(
+        "؛", ".", "*",
+        " اي ", " يعني ",                    // the gloss
+        " قال ", " وقال ", " قال:", " وقال:",  // an attribution, named or not
+        " قيل", " وقيل",                     // "it was said" - commentary, not the book's text
+        " قوله:", " وقوله:",                 // the next quote starts
+        " قرا ",                            // a reading note (qira'a)
+        " الي ",
+    )
+
+    /** A verb that hands the floor to a named authority - "قال الأزهري", "وروى الأزهري عن" - is the
+     *  end of the quote even when the sentence runs on. Only a verb followed by a name we know counts,
+     *  so an ayah that happens to contain وذكر or قال is not cut. */
+    private val ATTR: Regex by lazy {
+        val names = (Scholars.everywhere + Scholars.attributionOnly).joinToString("|") { Regex.escape(it) }
+        Regex("(?:و?قال|و?روي|و?حكي|و?ذكر|و?اخبر|و?انشد|و?سئل|و?اجاب|و?حدث|و?زعم)\\s+(?:$names)")
+    }
+
+    /** No end mark at all: stop the card here rather than run on into ابن منظور's commentary. */
+    private const val MAX_QUOTE = 260
 
     private fun noteRanges(line: String): List<IntRange> {
         val out = ArrayList<IntRange>()
@@ -90,12 +112,18 @@ object Citations {
 
     private fun clean(s: String) = s.trim().trim(',', '،', '.', '؛', ':', ' ')
 
-    private fun firstStop(norm: String, from: Int): Int {
+    private fun firstStop(norm: String, from: Int, hardEnd: Int = Int.MAX_VALUE): Int {
         val flat = norm.replace('\n', ' ')
-        var best = flat.length
+        var best = minOf(flat.length, hardEnd)
         for (s in STOPS) {
             val i = flat.indexOf(s, from)
             if (i in from until best) best = i
+        }
+        val attr = ATTR.find(flat, from)
+        if (attr != null && attr.range.first in from until best) best = attr.range.first
+        if (best - from > MAX_QUOTE) {
+            val cut = flat.lastIndexOf(' ', from + MAX_QUOTE)
+            if (cut > from) best = cut
         }
         return best
     }
@@ -145,9 +173,12 @@ object Citations {
         hits.sortBy { it.first }
         val out = ArrayList<Block>()
         var cursor = 0
-        for ((hs, he, kind) in hits) {
+        for (i in hits.indices) {
+            val (hs, he, kind) = hits[i]
             if (hs < cursor) continue
-            val stop = firstStop(norm, he)
+            // the next opener is a hard wall: a quote never runs past the next citation
+            val nextStart = if (i + 1 < hits.size) hits[i + 1].first else norm.length
+            val stop = firstStop(norm, he, nextStart)
             if (stop <= he) continue
             if (hs > cursor) {
                 val before = slice(text, map, cursor, hs)

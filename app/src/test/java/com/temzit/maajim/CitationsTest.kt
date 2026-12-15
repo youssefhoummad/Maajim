@@ -17,6 +17,43 @@ class CitationsTest {
         assertTrue(norm(q[0].label).contains(norm("التنزيل")))
     }
 
+    @Test fun quranQuoteStopsAtTheBooksAsterisk() {
+        // حرف الألف, first entry, as the book prints it: only "الم*" is Quran, the rest is commentary.
+        val body = "قَوْلُهُ تَعَالَى: الم*، أَنَّ الأَلِفَ اسْمٌ مِنْ أَسْمَاءِ اللَّهِ تَعَالَى وَتَقَدَّسَ، " +
+            "وَاللَّهُ أَعْلَمُ بِمَا أَرَادَ، وَالأَلِفُ اللَّيِّنَةُ لَا صَرْفَ لَهَا"
+        val q = Citations.parseBody(body).filter { it.kind == Citations.Kind.QURAN }
+        assertEquals(1, q.size)
+        assertEquals(norm("الم"), norm(q[0].text))
+    }
+
+    @Test fun quranQuoteStopsAtTheNextAttribution() {
+        val body = "وَفِي التَّنْزِيلِ: وَالْعَصْرِ إِنَّ الإِنْسَانَ لَفِي خُسْرٍ " +
+            "وَرَوَى الأَزْهَرِي عَن أَبِي الْعَبَّاسِ أَنَّ الأَلِفَ اسْمٌ"
+        val q = Citations.parseBody(body).filter { it.kind == Citations.Kind.QURAN }
+        assertEquals(1, q.size)
+        assertTrue(norm(q[0].text).contains(norm("خُسْرٍ")))
+        assertTrue(!norm(q[0].text).contains(norm("الأزهري")))
+    }
+
+    @Test fun quranQuoteStopsAtTheNextOpener() {
+        val body = "وَفِي التَّنْزِيلِ: وَالْعَصْرِ إِنَّ الإِنْسَانَ لَفِي خُسْرٍ\n" +
+            "وَفِي الْحَدِيثِ:\nإِنَّ اللَّهَ حَرَّم الخَمْرَ؛ قَالَ ابْنُ الأَثير: هِيَ النَّرْدُ"
+        val blocks = Citations.parseBody(body)
+        val q = blocks.filter { it.kind == Citations.Kind.QURAN }
+        val h = blocks.filter { it.kind == Citations.Kind.HADITH }
+        assertEquals(1, q.size)
+        assertEquals(1, h.size)
+        assertTrue(!norm(q[0].text).contains(norm("حرم")))
+        assertTrue(norm(h[0].text).contains(norm("حَرَّم")))
+    }
+
+    @Test fun aQuoteWithNoEndMarkIsCutShort() {
+        val long = "وَالْكَلِمَةُ ".repeat(60)
+        val q = Citations.parseBody("وَفِي التَّنْزِيلِ: " + long).filter { it.kind == Citations.Kind.QURAN }
+        assertEquals(1, q.size)
+        assertTrue("quote must not swallow the paragraph", norm(q[0].text).length <= 300)
+    }
+
     @Test fun hadithOpenerAtEndOfLineStillFindsItsText() {
         val body = "وَفِي الْحَدِيثِ:\nإِنَّ اللَّهَ حَرَّم الخَمْرَ والكُوبةَ؛ قَالَ ابْنُ الأَثير: هِيَ النَّرْدُ"
         val h = Citations.parseBody(body).filter { it.kind == Citations.Kind.HADITH }
