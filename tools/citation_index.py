@@ -78,10 +78,23 @@ def spans(body, opener):
 
 
 # --- corpora ---------------------------------------------------------------------------------------
+BASMALA = match_norm('بسم الله الرحمن الرحيم')
+
+
 def load_quran():
-    """(whole text, set of verses) with letters-only normalisation."""
-    verses = [match_norm(line) for line in open(QURAN_FILE, encoding='utf-8')]
-    verses = [v for v in verses if v]
+    """(whole text, set of verses) with letters-only normalisation. Tanzil writes the basmala and the
+    first verse of a sura on one line, so the basmala is split off and both halves are kept: otherwise
+    a one-word verse like الم would never stand alone as a whole verse."""
+    verses = []
+    for line in open(QURAN_FILE, encoding='utf-8'):
+        v = match_norm(line)
+        if not v:
+            continue
+        if v.startswith(BASMALA + ' '):
+            verses.append(BASMALA)
+            v = v[len(BASMALA) + 1:]
+        if v:
+            verses.append(v)
     return ' ' + '  '.join(verses) + ' ', set(verses)
 
 
@@ -97,6 +110,26 @@ def load_hadith():
     if not parts:
         return None
     return ' ' + '  '.join(parts) + ' '
+
+
+_QURAN = None
+_HADITH = None
+
+
+def quran_corpus():
+    """Loaded once per build, not once per pack."""
+    global _QURAN
+    if _QURAN is None:
+        _QURAN = load_quran()
+    return _QURAN
+
+
+def hadith_corpus():
+    global _HADITH
+    if _HADITH is None:
+        _HADITH = load_hadith()
+        print('hadith corpus:', 'loaded' if _HADITH else 'missing')
+    return _HADITH
 
 
 def verify(flat, corpus, verses=None, min_exact=2, min_prefix=4):

@@ -144,6 +144,22 @@ class CitationsTest {
         assertTrue(blocks.none { it.kind == Citations.Kind.PROVERB })
     }
 
+    @Test fun theSameVerseLettersWithoutAnOpenerStayProse() {
+        // الم is a whole verse, but here the letters are ordinary dictionary prose and no opener
+        // introduces them, so nothing may be tagged: the opener is the evidence of citation.
+        val body = "الم: الألف واللام والميم حروف هجاء، والميم من الحروف الشفوية"
+        val set = mapOf("QURAN" to setOf(Citations.key("الم")))
+        assertTrue(Citations.parseBody(body, set).none { it.kind == Citations.Kind.QURAN })
+    }
+
+    @Test fun theOpenerMakesItACitationAndTheCardStopsAtTheAyah() {
+        val body = "وَفِي التَّنْزِيلِ: الم* أَي حروف الهجاء"
+        val set = mapOf("QURAN" to setOf(Citations.key("الم")))
+        val q = Citations.parseBody(body, set).filter { it.kind == Citations.Kind.QURAN }
+        assertEquals(1, q.size)
+        assertEquals(norm("الم"), norm(q[0].text).trim())
+    }
+
     @Test fun proverbIsRecognised() {
         val body = "وَفِي الْمَثَلِ: عاطٍ بِغَيْرِ أَنْوَاطٍ أَي يَتَناوَلُ وَلَيْسَ هُنَاكَ شَيْءٌ"
         val pr = Citations.parseBody(body).filter { it.kind == Citations.Kind.PROVERB }

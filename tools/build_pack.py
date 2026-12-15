@@ -93,8 +93,8 @@ def finish(db, pid, p, n, nforms, path, lic=LICENSE, cite=None, kind=None):
     # checked against its corpus here, and only the verified ones reach the pack. A pack with no
     # candidate gets an empty table, so nothing in it can be tagged.
     import citation_index
-    seen, kept, dropped = citation_index.build(path, citation_index.load_mushaf())
-    print(pid, 'citations:', seen, 'candidates,', kept, 'verified,', dropped, 'dropped')
+    seen, kept, dropped = citation_index.build(path, citation_index.quran_corpus(), citation_index.hadith_corpus())
+    print(pid, 'citations:', seen, 'candidates,', kept, 'verified,', dropped, 'dropped', citation_index.counts(path))
     db.execute('VACUUM'); db.close()
     out = f'{OUT}/{pid}.maj'
     with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
