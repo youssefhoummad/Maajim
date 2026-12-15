@@ -226,6 +226,34 @@ def quran_runs(flat, qtext, qverses):
         yield run
 
 
+def hadith_runs(flat, htext):
+    """One «وفي الحديث» can cover a run of consecutive hadith text the same way one opener covers a
+    run of verses: what follows a verified piece, with nothing but the stop mark between, joins it."""
+    for m in HADITH.finditer(flat):
+        start = m.end()
+        stop = first_stop(flat, start)
+        if stop <= start:
+            continue
+        v = verify(flat[start:stop], htext, min_exact=3, min_prefix=5)
+        if not v:
+            continue
+        run = v
+        cur = stop
+        while True:
+            nxt = cur + 1
+            while nxt < len(flat) and flat[nxt] in ' .؛،:':
+                nxt += 1
+            end = first_stop(flat, nxt)
+            if end <= nxt:
+                break
+            w = match_norm(flat[nxt:end]).split()
+            if len(w) < 3 or (' ' + ' '.join(w) + ' ') not in htext:
+                break
+            run = run + ' ' + ' '.join(w)
+            cur = end
+        yield run
+
+
 def build(db_path, quran, hadith, poetry=None):
     """Write the citation table for one pack. Returns (candidates, kept, dropped)."""
     db = sqlite3.connect(db_path)
@@ -254,11 +282,11 @@ def build(db_path, quran, hadith, poetry=None):
         if hadith:
             for raw in spans(body, HADITH):
                 seen += 1
-                v = verify(raw, hadith, min_exact=3, min_prefix=5)
-                if v:
-                    rows.append((eid, 'HADITH', v))
-                else:
-                    dropped += 1
+                if verify(raw, hadith, min_exact=3, min_prefix=5):
+                    continue          # counted with its run below
+                dropped += 1
+            for run in hadith_runs(app_norm(body), hadith):
+                rows.append((eid, 'HADITH', run))
         if poetry:
             for line in body.split('\n'):
                 line = app_norm(line)
