@@ -636,6 +636,7 @@ fun ContinuousBook(vm: MainViewModel, modifier: Modifier) {
                     .testTag("browse_item"), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     EntryBody(
                         packId = vm.browsePack ?: "", body = body, headword = r.headword,
+                        verified = remember(vm.browsePack, r.id) { vm.store.citations(vm.browsePack ?: "", r.id) },
                         terms = emptyList(), hl = MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f),
                         fam = entryFontOf(vm.entryFont, vm.customFont),
                         size = vm.entrySize.sp, lineHeight = (vm.entrySize * vm.lineSpacing).sp,

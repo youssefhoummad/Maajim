@@ -36,7 +36,17 @@ def wait(cond, secs=60, what='condition'):
         r = cond()
         if r: return r
         time.sleep(2)
-    shot('timeout-' + re.sub(r'\W+', '_', what)); raise AssertionError('timeout: ' + what)
+    shot('timeout-' + re.sub(r'\W+', '_', what))
+    # a killed app looks like a missing view; the logcat tail says whether it crashed and where
+    try:
+        import subprocess
+        out = subprocess.run(['adb', 'logcat', '-d', '-t', '400'], capture_output=True, text=True).stdout
+        lines = [l for l in out.splitlines() if 'temzit' in l or 'FATAL' in l or 'AndroidRuntime' in l]
+        print('--- logcat tail ---')
+        print('\n'.join(lines[-40:]))
+    except Exception as e:
+        print('logcat unavailable:', e)
+    raise AssertionError('timeout: ' + what)
 def dump_diag(name):
     os.makedirs('screenshots', exist_ok=True)
     try:
