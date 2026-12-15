@@ -60,7 +60,10 @@ fun EntryBody(
             // entry still reads as plain text rather than showing nothing
             val blocks = remember(body, verified) {
                 runCatching { Citations.parseBody(body, verified) }
-                    .getOrElse { listOf(Citations.Block(Citations.Kind.PROSE, text = body)) }
+                    .getOrElse { t ->
+                        android.util.Log.e("Citations", "parse failed, showing plain text", t)
+                        listOf(Citations.Block(Citations.Kind.PROSE, text = body))
+                    }
             }
             var lead = true
             for ((bi, b) in blocks.withIndex()) {
