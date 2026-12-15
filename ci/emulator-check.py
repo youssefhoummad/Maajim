@@ -370,6 +370,9 @@ def show_fully(tag, tries=10):
 # Shāhid recognition inside real لسان العرب entries: Quran frame, hadith card, verse columns, proverb.
 def open_lisan(q, pack='لسان العرب'):
     go(tab='search', q=q, level='ortho'); time.sleep(4)
+    # a pack filter from an earlier step survives into this search, so clear it first
+    allchip = [n for n in nodes() if (n.get('text') or '').strip() == 'الكل']
+    if allchip: tap(allchip[0]); time.sleep(2)
     chips = [n for n in nodes() if (n.get('text') or '') == pack]
     if chips: tap(chips[0]); time.sleep(2.5)
     hits = by_id('hit')
@@ -528,6 +531,9 @@ def show_fully(tag, tries=10):
 # Shāhid recognition inside real لسان العرب entries: Quran frame, hadith card, verse columns, proverb.
 def open_lisan(q, pack='لسان العرب'):
     go(tab='search', q=q, level='ortho'); time.sleep(4)
+    # a pack filter from an earlier step survives into this search, so clear it first
+    allchip = [n for n in nodes() if (n.get('text') or '').strip() == 'الكل']
+    if allchip: tap(allchip[0]); time.sleep(2)
     chips = [n for n in nodes() if (n.get('text') or '') == pack]
     if chips: tap(chips[0]); time.sleep(2.5)
     hits = by_id('hit')
