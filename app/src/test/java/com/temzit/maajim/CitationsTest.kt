@@ -106,6 +106,20 @@ class CitationsTest {
         assertTrue(norm(p[0].poet).contains(norm("عدي")))
     }
 
+    @Test fun aVerseWithTheBooksProseGluedOnIsStillACard() {
+        // القاموس marks the break with asterisks and runs its own words into both ends of the verse
+        val body = "قَالَ جُبَيْهَاءُ الأَشْجَعِيُّ:\n" +
+            "وَعَدْت وَكَانَ الخُلْفُ مِنْكَ سَجِيَّةً **** مَوَاعِيدَ عُرْقُوبٍ أَخَاهُ بِيَثْرَبِ وَشَرُّ مَا"
+        val row = Citations.key("وعدت وكان الخلف منك سجية مواعيد عرقوب أخاه بيثرب")
+        val blocks = Citations.parseBody(body, mapOf("POETRY" to setOf(row)))
+        val p = blocks.filter { it.kind == Citations.Kind.POETRY }
+        assertEquals(1, p.size)
+        assertEquals(Citations.key("وعدت وكان الخلف منك سجية"), Citations.key(p[0].verses[0].sadr))
+        assertEquals(Citations.key("مواعيد عرقوب أخاه بيثرب"), Citations.key(p[0].verses[0].ajuz))
+        // what the card does not hold is the book's prose and stays on the page
+        assertTrue(blocks.any { it.kind == Citations.Kind.PROSE && Citations.key(it.text).contains("وشر ما") })
+    }
+
     @Test fun consecutiveVersesShareOneBlockAndOnePoet() {
         val body = "قَالَ الرَّاجِزُ:\nأَوَّلُ ... الثَّانِي\nثَالِثٌ ... رَابِعٌ"
         val p = Citations.parseBody(body).filter { it.kind == Citations.Kind.POETRY }

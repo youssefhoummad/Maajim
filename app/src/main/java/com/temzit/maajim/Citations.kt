@@ -50,8 +50,9 @@ object Citations {
         val poet: String = "",
     )
 
-    /** Hemistich separator in the printed book: صدر ... عجز */
-    private const val HEMI = " ... "
+    /** Hemistich separator in the printed book: صدر ... عجز. القاموس prints a run of asterisks
+     *  instead, and its other asterisks are footnote marks, so three or more are the break. */
+    private val HEMI = Regex("""\s*(?:\.\.\.|\*{3,})\s*""")
 
     // Openers, written against the normalized text (no tashkeel, أ/إ/آ→ا, ى→ي, ة→ه).
     private val QURAN = Regex(
@@ -172,29 +173,59 @@ object Citations {
     }
 
     private fun isVerse(line: String): Boolean {
-        val idx = line.indexOf(HEMI)
-        if (idx < 0) return false
-        if (inNote(noteRanges(line), idx)) return false
-        return line.substring(0, idx).trim().isNotEmpty() && line.substring(idx + HEMI.length).trim().isNotEmpty()
+        val m = HEMI.find(line) ?: return false
+        if (inNote(noteRanges(line), m.range.first)) return false
+        return line.substring(0, m.range.first).trim().isNotEmpty() &&
+            line.substring(m.range.last + 1).trim().isNotEmpty()
     }
 
     /** The two hemistichs of a verse line, and whatever the book puts after the عجز on that same line -
      *  commentary, an attribution, another citation. The verse card holds the verse; the rest goes back
      *  to the page as prose, because the same end rules apply here as to the Quran card. */
     private fun verseOf(line: String): Pair<Verse, String> {
-        val idx = line.indexOf(HEMI)
-        if (idx < 0) return Verse(clean(line), "") to ""
+        val m = HEMI.find(line) ?: return Verse(clean(line), "") to ""
         val (norm, map) = Normalizer.normWithMap(line)
-        val h = norm.indexOf(HEMI)
-        if (h < 0) return Verse(clean(line.substring(0, idx)), clean(line.substring(idx + HEMI.length))) to ""
-        val start = h + HEMI.length
+        val hm = HEMI.find(norm)
+        if (hm == null) return Verse(clean(line.substring(0, m.range.first)), clean(line.substring(m.range.last + 1))) to ""
+        val h = hm.range.first
+        val start = hm.range.last + 1
         var end = firstStop(norm, start, stops = VERSE_STOPS)
         val past = start + (h * 8) / 10
         val gloss = VERSE_TAIL_START.find(norm, maxOf(start + 1, past))
         if (gloss != null && gloss.range.first in start until end) end = gloss.range.first
         val ajuz = clean(slice(line, map, start, end))
         val rest = if (end < norm.length) clean(slice(line, map, end, norm.length)) else ""
-        return Verse(clean(line.substring(0, idx)), ajuz) to rest
+        return Verse(clean(line.substring(0, m.range.first)), ajuz) to rest
+    }
+
+    /** A printed verse as the build verified it, plus the words the card does not hold. */
+    private data class PoetryHit(val before: String, val sadr: String, val ajuz: String, val after: String)
+
+    /** The book glues its own prose to both ends of a verse, and the build matched the verse with that
+     *  prose trimmed off. Try the same trims here so a verified verse is drawn as a card, and keep the
+     *  trimmed words so they can go back to the page where they belong. */
+    private fun poetryMatch(v: Verse, verified: Set<String>): PoetryHit? {
+        val sWords = v.sadr.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        val aWords = v.ajuz.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (sWords.isEmpty() || aWords.isEmpty()) return null
+        for (i in 0..minOf(6, sWords.size - 1)) {
+            val sadr = sWords.subList(i, sWords.size).joinToString(" ")
+            val sk = key(sadr)
+            if (sk.isEmpty()) continue
+            for (k in 0..minOf(12, aWords.size - 1)) {
+                val ajuz = aWords.subList(0, aWords.size - k).joinToString(" ")
+                val ak = key(ajuz)
+                if (ak.isEmpty()) continue
+                if ("$sk $ak" in verified) {
+                    return PoetryHit(
+                        before = sWords.subList(0, i).joinToString(" "),
+                        sadr = clean(sadr), ajuz = clean(ajuz),
+                        after = aWords.subList(aWords.size - k, aWords.size).joinToString(" "),
+                    )
+                }
+            }
+        }
+        return null
     }
 
     /** Letters only, so a quote matches however the book spaced or pointed it. */
@@ -332,13 +363,23 @@ object Citations {
                     if (verses.isNotEmpty() && rest.isNotBlank()) closeCard()
                     val (v, tail) = verseOf(lines[i])
                     // a verse the build could not match in a diwan gets no card: its line stays prose
-                    if (verified != null && key(v.sadr + " " + v.ajuz) !in (verified["POETRY"] ?: emptySet())) {
+                    val hit = if (verified == null) null else poetryMatch(v, verified["POETRY"] ?: emptySet())
+                    if (verified != null && hit == null) {
                         run.add(lines[i]); i++
                         continue
                     }
+                    val shown = if (hit != null) Verse(hit.sadr, hit.ajuz) else v
+                    // the words the card does not hold are the book's prose and stay on the page in
+                    // their place: before the card, or after it
+                    if (hit != null && hit.before.isNotBlank()) {
+                        if (verses.isNotEmpty()) closeCard()
+                        run.add(hit.before)
+                        flush()
+                    }
                     if (verses.isEmpty() && i > 0) poetOf(lines[i - 1])?.let { cardPoet = it; poet = it }
-                    verses.add(v)
-                    if (tail.isNotBlank()) { if (rest.isNotEmpty()) rest.append(' '); rest.append(tail) }
+                    verses.add(shown)
+                    val tailAll = listOf(hit?.after ?: "", tail).filter { it.isNotBlank() }.joinToString(" ")
+                    if (tailAll.isNotBlank()) { if (rest.isNotEmpty()) rest.append(' '); rest.append(tailAll) }
                     i++
                 }
                 closeCard()
