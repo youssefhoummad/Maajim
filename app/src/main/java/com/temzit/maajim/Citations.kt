@@ -79,6 +79,15 @@ object Citations {
         " الي ",
     )
 
+    /** The same marks, minus the ones a verse can contain: إلى and أي are ordinary words inside a
+     *  hemistich ("فأَصْفِغيه فاك أَيَّ صَفْغِ", "إِذْ صَعِدَ الدَّهْر إِلى عِفْراتِه"), so a verse only
+     *  ends at the asterisk, a full stop, a semicolon, an attribution or a new quote. */
+    private val VERSE_STOPS = listOf(
+        "؛", ".", "*",
+        " قال ", " وقال ", " قال:", " وقال:", " قيل", " وقيل",
+        " قوله:", " وقوله:", " قرا ",
+    )
+
     /** A verb that hands the floor to a named authority - "قال الأزهري", "وروى الأزهري عن" - is the
      *  end of the quote even when the sentence runs on. Only a verb followed by a name we know counts,
      *  so an ayah that happens to contain وذكر or قال is not cut. */
@@ -86,6 +95,12 @@ object Citations {
         val names = (Scholars.everywhere + Scholars.attributionOnly).joinToString("|") { Regex.escape(it) }
         Regex("(?:و?قال|و?روي|و?حكي|و?ذكر|و?اخبر|و?انشد|و?سئل|و?اجاب|و?حدث|و?زعم)\\s+(?:$names)")
     }
+
+    /** Inside a hemistich, once it is past the صدر's own length, a sentence that opens with a pronoun
+     *  or a "so it is" gloss is the book talking again, not the verse: "... والإباء فهو آب وإباء ...". */
+    private val VERSE_TAIL_START = Regex(
+        "\\s(?:فهو|فهي|فهم|فهما|وهو|وهي|وهم|وهما|وهذا|وهذه|وذلك|فذلك|لأنه|لأن)\\s"
+    )
 
     /** No end mark at all: stop the card here rather than run on into ابن منظور's commentary. */
     private const val MAX_QUOTE = 260
@@ -112,10 +127,15 @@ object Citations {
 
     private fun clean(s: String) = s.trim().trim(',', '،', '.', '؛', ':', ' ')
 
-    private fun firstStop(norm: String, from: Int, hardEnd: Int = Int.MAX_VALUE): Int {
+    private fun firstStop(
+        norm: String,
+        from: Int,
+        hardEnd: Int = Int.MAX_VALUE,
+        stops: List<String> = STOPS,
+    ): Int {
         val flat = norm.replace('\n', ' ')
         var best = minOf(flat.length, hardEnd)
-        for (s in STOPS) {
+        for (s in stops) {
             val i = flat.indexOf(s, from)
             if (i in from until best) best = i
         }
@@ -166,7 +186,10 @@ object Citations {
         val h = norm.indexOf(HEMI)
         if (h < 0) return Verse(clean(line.substring(0, idx)), clean(line.substring(idx + HEMI.length))) to ""
         val start = h + HEMI.length
-        val end = firstStop(norm, start)
+        var end = firstStop(norm, start, stops = VERSE_STOPS)
+        val past = start + (h * 8) / 10
+        val gloss = VERSE_TAIL_START.find(norm, maxOf(start + 1, past))
+        if (gloss != null && gloss.range.first in start until end) end = gloss.range.first
         val ajuz = clean(slice(line, map, start, end))
         val rest = if (end < norm.length) clean(slice(line, map, end, norm.length)) else ""
         return Verse(clean(line.substring(0, idx)), ajuz) to rest
@@ -225,19 +248,27 @@ object Citations {
                 flush()
                 val verses = ArrayList<Verse>()
                 val rest = StringBuilder()
-                var last = ""
+                var cardPoet = ""
+                fun closeCard() {
+                    if (verses.isEmpty()) return
+                    val name = cardPoet.ifEmpty { poet.ifEmpty { "شاعر مجهول" } }
+                    out.add(Block(Kind.POETRY, verses = ArrayList(verses), poet = name))
+                    verses.clear()
+                    cardPoet = ""
+                    // commentary that shared the verse's line is still the page's text, and may itself
+                    // open a citation (وفي الحديث ...), so it goes back through the scanner
+                    if (rest.isNotBlank()) { out.addAll(scanText(rest.toString())); rest.clear() }
+                }
                 while (i < lines.size && isVerse(lines[i])) {
+                    // two verses only share a card when nothing but the verse sits between them
+                    if (verses.isNotEmpty() && rest.isNotBlank()) closeCard()
                     val (v, tail) = verseOf(lines[i])
+                    if (verses.isEmpty() && i > 0) poetOf(lines[i - 1])?.let { cardPoet = it; poet = it }
                     verses.add(v)
                     if (tail.isNotBlank()) { if (rest.isNotEmpty()) rest.append(' '); rest.append(tail) }
-                    if (last.isEmpty() && i > 0) poetOf(lines[i - 1])?.let { last = it }
                     i++
                 }
-                if (last.isNotEmpty()) poet = last
-                out.add(Block(Kind.POETRY, verses = verses, poet = poet.ifEmpty { "شاعر مجهول" }))
-                // commentary that shared the verse's line is still the page's text, and may itself
-                // open a citation (وفي الحديث ...), so it goes back through the scanner
-                if (rest.isNotBlank()) out.addAll(scanText(rest.toString()))
+                closeCard()
                 continue
             }
             run.add(line)

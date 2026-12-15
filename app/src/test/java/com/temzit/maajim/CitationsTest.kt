@@ -17,6 +17,20 @@ class CitationsTest {
         assertTrue(norm(q[0].label).contains(norm("التنزيل")))
     }
 
+    @Test fun twoVersesWithProseBetweenThemAreTwoCards() {
+        // أبي, the entry he sent: a gloss and a new opener share the first verse's line, then a second
+        // verse follows. Prose between two verses closes the card; the second verse opens a new one.
+        val body = "أَنشد ابْنُ بَرِّيٍّ لِبِشْرِ بْنِ أَبي خَازِمٍ:\n" +
+            "يَراه الناسُ أَخضَر مِنْ بَعيدٍ، ... وتَمْنعُه المَرارةُ والإِبَاءُ فَهُوَ آبٍ وأَبيٌّ " +
+            "وأَبَيانٌ، بِالتَّحْرِيكِ؛ قَالَ أَبو المجشِّر، جَاهِلِيٌّ:\n" +
+            "وقَبْلك مَا هابَ الرِّجالُ ظُلامَتِي، ... وفَقَّأْتُ عَيْنَ الأَشْوَسِ الأَبَيَانِ"
+        val cards = Citations.parseBody(body).filter { it.kind == Citations.Kind.POETRY }
+        assertEquals(2, cards.size)
+        assertTrue(!norm(cards[0].verses[0].ajuz).contains(norm("فهو آب")))
+        assertTrue(norm(cards[0].verses[0].ajuz).contains(norm("والإباء")))
+        assertTrue(norm(cards[1].verses[0].sadr).contains(norm("وقبلك")))
+    }
+
     @Test fun verseCardHoldsTheVerseAndNotTheCommentary() {
         // أبب, first verse line, as the book prints it: the عجز runs straight on into قال ثعلب.
         val body = "جِذْمُنا قَيْسٌ، ونَجْدٌ دارُنا، ... ولَنا الأَبُّ بهِ والمَكْرَعُ قَالَ ثَعْلَبٌ: " +

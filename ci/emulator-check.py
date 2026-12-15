@@ -395,6 +395,16 @@ sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('فضل')
 assert by_id('cite_quran'), 'a long ayah is drawn in the mushaf face'
 shot('42d-quran-long-ayah')
+# Two verses with prose between them are two cards, not one: أبي carries a gloss and a new opener on
+# the first verse's line, then a second verse.
+sh('am', 'force-stop', PKG); time.sleep(1)
+open_lisan('أبي')
+aj = [t for t in texts() if plain_ar('وتمنعه المرارة والإباء') in plain_ar(t)]
+assert aj, 'the first عجز is on the page'
+assert not any(plain_ar('فهو') in plain_ar(t) for t in aj), ('the عجز ends with the verse', aj[:2])
+assert any(plain_ar('وقبلك') in plain_ar(t) for t in texts()), 'the second verse opens its own card'
+shot('42i-verses-split')
+
 # The fit rule both ways: a pair with room to spare stays on one line, a long one stacks.
 sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('ثقر')
