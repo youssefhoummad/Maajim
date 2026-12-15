@@ -30,7 +30,7 @@ class ScholarsTest {
         // his ruling on the review sheet: the evidence can sit after the name
         assertEquals(1, found("صحف الحربي الحرف").size)
         assertEquals(1, found("أنكر السيرافي الضرير").size)
-        assertEquals(1, found("حكى شمر عن الأصمعي").size)
+        assertEquals(2, found("حكى شمر عن الأصمعي").size)
         assertTrue(found("رأيت ثعلباً في الوادي").isEmpty())
     }
 

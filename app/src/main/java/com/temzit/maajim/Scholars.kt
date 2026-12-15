@@ -37,6 +37,19 @@ import androidx.compose.ui.unit.dp
  */
 object Scholars {
 
+    /** Every name the book hands a report to, whether or not he confirmed it. A quotation still ends
+     *  at an attribution even when the name itself stays plain on the page, so the citation stop rule
+     *  reads this list and not the one we are allowed to mark. */
+    val attributionNames = listOf(
+        "الازهري", "ابو اسحاق", "ابو اسحق", "الفراء", "سيبويه", "سيبوبه", "الزجاج", "ابن بري",
+        "اللحياني", "ابن سيده", "ابن الاعرابي", "ابو حنيفه", "الاصمعي", "الاصعمي", "ابو زيد",
+        "الجوهري", "ابو منصور", "ابن الاثير", "المبرد", "ابن بزرج", "ابو الهيثم", "ابو عبيده",
+        "ابو العباس", "ابو عبيد", "ابن شميل", "ابن دريد", "ابن جني", "ابن السكيت", "الكسائي",
+        "ابن كيسان", "الاخفش", "السيرافي", "الفارسي", "ابو عمرو", "ابن قتيبه", "الخطابي", "الحربي",
+        "عطاء", "كثير", "الحسن", "الليث", "ثعلب", "كراع", "شمر", "الخليل", "النضر", "يعقوب",
+        "ابو بكر", "ابو سعيد",
+    )
+
     // The fifteen names he confirmed against معجم المؤلفين. Nothing else is marked: the other
     // thirty-four he left blank, and his silence is the answer. Every one of these is also an
     // ordinary Arabic word or a name shared by several men, so the position rule still decides

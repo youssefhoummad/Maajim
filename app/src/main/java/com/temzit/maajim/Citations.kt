@@ -95,7 +95,7 @@ object Citations {
      *  end of the quote even when the sentence runs on. Only a verb followed by a name we know counts,
      *  so an ayah that happens to contain وذكر or قال is not cut. */
     private val ATTR: Regex by lazy {
-        val names = (Scholars.everywhere + Scholars.attributionOnly).joinToString("|") { Regex.escape(it) }
+        val names = Scholars.attributionNames.joinToString("|") { Regex.escape(it) }
         Regex("(?:و?قال|و?روي|و?حكي|و?ذكر|و?اخبر|و?انشد|و?سئل|و?اجاب|و?حدث|و?زعم)\\s+(?:$names)")
     }
 
