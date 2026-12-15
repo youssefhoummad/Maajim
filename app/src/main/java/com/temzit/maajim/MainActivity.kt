@@ -50,8 +50,10 @@ class MainActivity : ComponentActivity() {
                     val onShare = { text: String ->
                         startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))
                     }
-                    // The opening leaves the moment the packs are loaded: no fixed hold. Its four
-                    // phases run over 1.5s and it is what is on screen until the app is ready.
+                    // The opening runs its full 1.5s, and longer only while the packs are still loading:
+                    // an opening that flashes past in half a second reads as a bug, and the old fixed
+                    // hold held a static screen where this one holds a moving one.
+                    var opening by remember { mutableStateOf(true) }
                     BackHandler(enabled = vm.entry != null || vm.tab != Tab.HOME) {
                         if (vm.entry != null) vm.closeEntry() else if (vm.tab == Tab.MEANINGS && vm.mGroup != null) vm.pickGroup(null)
                         else if (vm.tab == Tab.HISTORY) vm.tab = Tab.SEARCH else if (vm.tab in listOf(Tab.PACKS, Tab.ABOUT, Tab.PRIVACY)) vm.tab = Tab.MORE else vm.tab = Tab.HOME
@@ -59,7 +61,7 @@ class MainActivity : ComponentActivity() {
                     Column(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }.background(MaterialTheme.colorScheme.background)) {
                         Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(headerBg()))
                         Box(Modifier.weight(1f)) {
-                            if (vm.installing && vm.packs.isEmpty()) SplashScreen() else if (vm.entry != null) EntryScreen(vm, onShare) else HomeScreen(vm, onInstall)
+                            if (opening || (vm.installing && vm.packs.isEmpty())) SplashScreen(onDone = { opening = false }) else if (vm.entry != null) EntryScreen(vm, onShare) else HomeScreen(vm, onInstall)
                         }
                     }
                 }

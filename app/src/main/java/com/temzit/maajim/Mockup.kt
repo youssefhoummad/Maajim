@@ -96,7 +96,7 @@ fun BookGlyph(modifier: Modifier, color: Color = Gold) {
 }
 
 @Composable
-fun SplashScreen() {
+fun SplashScreen(onDone: () -> Unit = {}) {
     // His four phases over 1.5s, and two paintings rather than one gradient tinted: the light splash
     // is cream with deep-petrol ink, the dark one is petrol with gold. Every mark below is a function
     // of one clock, so the phases flow into each other instead of cutting.
@@ -106,7 +106,10 @@ fun SplashScreen() {
     val bg = if (dark) Brush.verticalGradient(listOf(Color(0xFF06201E), Color(0xFF0B3B36), Color(0xFF0D2E2A)))
              else Brush.verticalGradient(listOf(Color(0xFFFDFBF4), Color(0xFFF6F2E6), Color(0xFFEFE8D7)))
     val clock = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { clock.animateTo(1f, tween(1500, easing = LinearEasing)) }
+    LaunchedEffect(Unit) {
+        clock.animateTo(1f, tween(1500, easing = LinearEasing))
+        onDone()
+    }
     Box(Modifier.fillMaxSize().background(bg).testTag("splash"), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val t = clock.value
