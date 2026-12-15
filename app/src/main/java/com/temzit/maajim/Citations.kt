@@ -517,7 +517,9 @@ fun HadithBlock(text: AnnotatedString, label: String, fam: FontFamily, size: Tex
     }
 }
 
-/** Poetic shāhid: the same card, صدر and عجز side by side, the poet's name beneath. */
+/** Poetic shāhid: the same card, صدر and عجز side by side. */
+private const val SHOW_POET = false
+
 @Composable
 fun PoetryBlock(block: Citations.Block, fam: FontFamily, size: TextUnit, lineHeight: TextUnit, terms: List<String>, hl: Color) {
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -589,7 +591,9 @@ fun PoetryBlock(block: Citations.Block, fam: FontFamily, size: TextUnit, lineHei
                     }
                 }
                 Spacer(Modifier.height(10.dp))
-                Text(
+                // His word for now: the poet's name stays off the card. The data is still in the pack
+                // and still read into Block.poet, so putting the label back is this one switch.
+                if (SHOW_POET) Text(
                     block.poet, fontFamily = NaskhFamily, fontSize = 12.sp,
                     color = if (dark) Color(0xFFD8B979) else Color(0xFF9A7B3F),
                     textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
