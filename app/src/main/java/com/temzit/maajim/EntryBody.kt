@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 fun EntryBody(
     packId: String,
     body: String,
+    verified: Set<String>? = null,
     headword: String?,
     terms: List<String>,
     hl: Color,
@@ -53,7 +54,7 @@ fun EntryBody(
         verticalArrangement = Arrangement.spacedBy(spacing),
     ) {
         if (packId == "lisan") {
-            val blocks = remember(body) { Citations.parseBody(body) }
+            val blocks = remember(body, verified) { Citations.parseBody(body, verified) }
             var lead = true
             for ((bi, b) in blocks.withIndex()) {
                 val last = bi == blocks.lastIndex

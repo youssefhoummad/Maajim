@@ -114,6 +114,28 @@ class CitationsTest {
         assertEquals("راجز", p[0].poet)
     }
 
+    @Test fun anUnverifiedQuranSpanStaysProse() {
+        val body = "وَفِي التَّنْزِيلِ: وَلَيَأْتِيَنَّهُمْ بَغْتَةً أَي فجأَةً؛ قَالَ يَزِيدُ:"
+        val blocks = Citations.parseBody(body, emptySet())
+        assertTrue(blocks.none { it.kind == Citations.Kind.QURAN })
+        assertTrue(blocks.any { it.kind == Citations.Kind.PROSE })
+    }
+
+    @Test fun aVerifiedSpanIsTaggedAndCutToWhatVerified() {
+        val body = "وَفِي التَّنْزِيلِ: وَلَيَأْتِيَنَّهُمْ بَغْتَةً أَي فجأَةً"
+        val set = setOf(Citations.key("وَلَيَأْتِيَنَّهُمْ بَغْتَةً"))
+        val q = Citations.parseBody(body, set).filter { it.kind == Citations.Kind.QURAN }
+        assertEquals(1, q.size)
+        assertEquals(norm("ولياتينهم بغتة"), norm(q[0].text))
+    }
+
+    @Test fun poetryStaysProseUntilTheDiwansAreIndexed() {
+        val body = "قَالَ الرَّاجِزُ:\nأَوَّلُ ... الثَّانِي\nثَالِثٌ ... رَابِعٌ"
+        val blocks = Citations.parseBody(body, emptySet())
+        assertTrue(blocks.none { it.kind == Citations.Kind.POETRY })
+        assertTrue(blocks.any { it.kind == Citations.Kind.PROSE })
+    }
+
     @Test fun proverbIsRecognised() {
         val body = "وَفِي الْمَثَلِ: عاطٍ بِغَيْرِ أَنْوَاطٍ أَي يَتَناوَلُ وَلَيْسَ هُنَاكَ شَيْءٌ"
         val pr = Citations.parseBody(body).filter { it.kind == Citations.Kind.PROVERB }

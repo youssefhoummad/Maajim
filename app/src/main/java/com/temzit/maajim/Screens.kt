@@ -267,7 +267,9 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
                             SelectionContainer {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 EntryBody(
-                                    packId = e.packId, body = body, headword = e.headword,
+                                    packId = e.packId, body = body,
+                                    verified = remember(e.packId, e.entryId) { vm.store.citations(e.packId, e.entryId) },
+                                    headword = e.headword,
                                     terms = terms, hl = hl, fam = fam,
                                     size = vm.entrySize.sp, lineHeight = (vm.entrySize * vm.lineSpacing).sp,
                                     leadColor = MaterialTheme.colorScheme.primary,

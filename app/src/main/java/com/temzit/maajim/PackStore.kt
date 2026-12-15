@@ -42,6 +42,22 @@ class PackStore(private val ctx: Context) {
         SQLiteDatabase.openDatabase(it.path, null, SQLiteDatabase.OPEN_READONLY).also { d -> open[id] = d }
     }
 
+    /**
+     * The verified citation spans for one entry, letters only. A pack built without the citation
+     * index returns an empty set, and then nothing on the page is tagged.
+     */
+    @Synchronized
+    fun citations(id: String, entryId: Long): Set<String> {
+        val d = db(id) ?: return emptySet()
+        return runCatching {
+            d.rawQuery("SELECT text_norm FROM citation WHERE entry_id=?", arrayOf(entryId.toString())).use { c ->
+                val s = HashSet<String>()
+                while (c.moveToNext()) s.add(c.getString(0))
+                s
+            }
+        }.getOrDefault(emptySet())
+    }
+
     @Synchronized
     fun install(input: InputStream): PackInfo {
         val tmp = File(dir, "install.tmp"); var manifest: String? = null; var haveDb = false
@@ -64,6 +80,22 @@ class PackStore(private val ctx: Context) {
         File(dir, "$id.json").writeText(manifest!!)
         return parse(j, target.length())
     }
+
+    private fun assetRev(asset: String): Int = runCatching {
+        ctx.assets.open(asset).use { ins ->
+            ZipInputStream(ins.buffered()).use { z ->
+                var rev = 1
+                while (true) {
+                    val e = z.nextEntry ?: break
+                    if (e.name == "manifest.json") { rev = JSONObject(z.readBytes().toString(Charsets.UTF_8)).optInt("rev", 1); break }
+                }
+                rev
+            }
+        }
+    }.getOrDefault(1)
+
+    private fun installedRev(id: String): Int =
+        runCatching { JSONObject(File(dir, "$id.json").readText()).optInt("rev", 1) }.getOrDefault(1)
 
     @Synchronized
     fun delete(id: String) {
@@ -90,7 +122,10 @@ class PackStore(private val ctx: Context) {
         val names = runCatching { ctx.assets.list("packs")?.toList() }.getOrNull().orEmpty().filter { it.endsWith(".maj") }
         for (n in names) {
             val id = n.removeSuffix(".maj")
-            if (id in have || id in declined) continue
+            if (id in declined) continue
+            // a pack whose bundled rev is newer than the installed one is replaced, so a build that
+            // changes the pack (the citation index, say) reaches a phone that already has it
+            if (id in have && assetRev("packs/$n") <= installedRev(id)) continue
             runCatching { ctx.assets.open("packs/$n").use { install(it) } }.onSuccess { done.add(it.id) }
         }
         val ext = ctx.getExternalFilesDir("packs")

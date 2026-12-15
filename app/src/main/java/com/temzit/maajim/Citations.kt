@@ -195,14 +195,46 @@ object Citations {
         return Verse(clean(line.substring(0, idx)), ajuz) to rest
     }
 
+    /** Letters only, so a quote matches however the book spaced or pointed it. */
+    fun key(s: String): String = Normalizer.norm(s)
+        .map { if (it == '\n' || it == '\t' || it == '\u00A0') ' ' else it }
+        .filter { it in '\u0621'..'\u064A' || it == ' ' }
+        .joinToString("")
+        .replace(Regex(" +"), " ").trim()
+
+    /** The longest indexed span this quote starts with, so the card holds the verse, not the gloss. */
+    private fun longestVerified(quote: String, verified: Set<String>): String? {
+        val k = key(quote)
+        var best: String? = null
+        for (row in verified) {
+            if (k == row || k.startsWith(row + " ")) if (best == null || row.length > best.length) best = row
+        }
+        return best
+    }
+
+    /** Where the first [words] words of the norm string end, never past [limit]. */
+    private fun wordEnd(norm: String, from: Int, words: Int, limit: Int): Int {
+        var i = from; var seen = 0; var inWord = false
+        while (i < limit) {
+            val space = norm[i] == ' ' || norm[i] == '\n'
+            if (!space && !inWord) { seen++; inWord = true } else if (space) inWord = false
+            if (seen > words) return i
+            i++
+        }
+        return limit
+    }
+
     /** A run of prose lines split into prose and the citations found in it. */
-    private fun scanText(text: String): List<Block> {
+    private fun scanText(text: String, verified: Set<String>?): List<Block> {
         val (norm, map) = Normalizer.normWithMap(text)
         val notes = noteRanges(text)
         val hits = ArrayList<Triple<Int, Int, Kind>>()
         for (m in QURAN.findAll(norm)) if (!inNote(notes, map[m.range.first])) hits.add(Triple(m.range.first, m.range.last + 1, Kind.QURAN))
-        for (m in HADITH.findAll(norm)) if (!inNote(notes, map[m.range.first])) hits.add(Triple(m.range.first, m.range.last + 1, Kind.HADITH))
-        for (m in PROVERB.findAll(norm)) if (!inNote(notes, map[m.range.first])) hits.add(Triple(m.range.first, m.range.last + 1, Kind.PROVERB))
+        // hadith and proverb cards stay off until their corpora are checked in the build too
+        if (verified == null) {
+            for (m in HADITH.findAll(norm)) if (!inNote(notes, map[m.range.first])) hits.add(Triple(m.range.first, m.range.last + 1, Kind.HADITH))
+            for (m in PROVERB.findAll(norm)) if (!inNote(notes, map[m.range.first])) hits.add(Triple(m.range.first, m.range.last + 1, Kind.PROVERB))
+        }
         if (hits.isEmpty()) return listOf(Block(Kind.PROSE, text = text))
         hits.sortBy { it.first }
         val out = ArrayList<Block>()
@@ -212,15 +244,23 @@ object Citations {
             if (hs < cursor) continue
             // the next opener is a hard wall: a quote never runs past the next citation
             val nextStart = if (i + 1 < hits.size) hits[i + 1].first else norm.length
-            val stop = firstStop(norm, he, nextStart)
+            var stop = firstStop(norm, he, nextStart)
             if (stop <= he) continue
+            var quote = clean(slice(text, map, he, stop))
+            if (verified != null) {
+                // only what the build verified may be tagged, and only as far as it verified: the
+                // rest of the span is the book's own commentary and stays on the page as prose
+                val row = longestVerified(quote, verified) ?: continue
+                stop = wordEnd(norm, he, row.count { it == ' ' } + 1, stop)
+                quote = clean(slice(text, map, he, stop))
+            }
+            if (quote.isEmpty()) continue
             if (hs > cursor) {
                 val before = slice(text, map, cursor, hs)
                 if (before.isNotBlank()) out.add(Block(Kind.PROSE, text = before))
             }
             val label = clean(slice(text, map, hs, he))
-            val quote = clean(slice(text, map, he, stop))
-            if (quote.isNotEmpty()) out.add(Block(kind, text = quote, label = label))
+            out.add(Block(kind, text = quote, label = label))
             cursor = stop
         }
         if (cursor < norm.length) {
@@ -230,21 +270,27 @@ object Citations {
         return out
     }
 
-    fun parseBody(body: String): List<Block> {
+    /**
+     * [verified] is this entry's build-time index: the only spans the build could match against a real
+     * corpus, letters only. With an index given, a candidate outside it gets no card and its words stay
+     * prose, and poetry cards stay off until the diwans are indexed. Null keeps every kind, for the
+     * tests that pin the boundary rules.
+     */
+    fun parseBody(body: String, verified: Set<String>? = null): List<Block> {
         val lines = body.split('\n').map { it.trim() }
         val out = ArrayList<Block>()
         var poet = ""
         var run = ArrayList<String>()
         fun flush() {
             if (run.isEmpty()) return
-            out.addAll(scanText(run.joinToString("\n")))
+            out.addAll(scanText(run.joinToString("\n"), verified))
             run = ArrayList()
         }
         var i = 0
         while (i < lines.size) {
             val line = lines[i]
             if (line.isEmpty()) { i++; continue }
-            if (isVerse(line)) {
+            if (verified == null && isVerse(line)) {
                 flush()
                 val verses = ArrayList<Verse>()
                 val rest = StringBuilder()
@@ -257,7 +303,7 @@ object Citations {
                     cardPoet = ""
                     // commentary that shared the verse's line is still the page's text, and may itself
                     // open a citation (وفي الحديث ...), so it goes back through the scanner
-                    if (rest.isNotBlank()) { out.addAll(scanText(rest.toString())); rest.clear() }
+                    if (rest.isNotBlank()) { out.addAll(scanText(rest.toString(), verified)); rest.clear() }
                 }
                 while (i < lines.size && isVerse(lines[i])) {
                     // two verses only share a card when nothing but the verse sits between them

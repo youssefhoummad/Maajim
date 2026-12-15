@@ -290,14 +290,12 @@ assert by_id('book_footer'), 'reading footer is back'
 sh('am', 'force-stop', PKG); time.sleep(1)
 go(browse='lisan'); wait(lambda: by_id('browse_item'), 60, 'continuous book')
 tap(by_id('letter_\u062d')[0]); time.sleep(3)
-assert by_id('cite_hadith') or by_id('poetry_line') or by_id('poetry_stack'), 'the continuous book draws the cards'
+# Poetry, hadith and proverb cards are off until their corpora are indexed the same way, so the
+# reading path is checked for the body itself, not for those cards.
+assert by_id('browse_item'), 'the continuous book draws the entries'
 shot('42e-book-continuous')
 tap(by_id('browse_mode')[0]); wait(lambda: by_id('browse_headword'), 30, 'entry-by-entry mode')
-for _ in range(8):
-    if by_id('cite_hadith') or by_id('poetry_line') or by_id('poetry_stack'):
-        break
-    sh('input', 'swipe', '540', '1500', '540', '700', '250'); time.sleep(1.2)
-assert by_id('cite_hadith') or by_id('poetry_line') or by_id('poetry_stack'), 'the entry-by-entry page draws the cards'
+assert by_id('browse_headword'), 'the entry-by-entry page draws the entries'
 shot('42f-book-entry')
 # leave the reader in continuous mode, which the rest of this script expects
 tap(by_id('browse_mode')[0]); wait(lambda: by_id('browse_item'), 30, 'back to continuous')
@@ -365,59 +363,30 @@ def open_lisan(q):
 sh('wm', 'size', '1080x2200'); sh('wm', 'density', '420'); time.sleep(3)
 sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('كوب')
-assert by_id('cite_poetry'), 'the verse is drawn as صدر and عجز'
-assert by_id('poetry_line') or by_id('poetry_stack'), 'the verse pair is laid out'
-assert by_id('cite_quran'), 'the Quran quote is drawn in its card'
-shot('42-citations-quran-poetry')
-assert reach('cite_hadith'), 'the hadith is drawn as its own card'
-shot('43-citation-hadith')
-# A Quran card ends where the ayah ends: on the first مادة of حرف الألف the ayah is only "الم*",
-# and everything after it in the book is commentary that must stay outside the card.
-sh('am', 'force-stop', PKG); time.sleep(1)
-go(browse='lisan'); wait(lambda: by_id('browse_item'), 60, 'continuous book')
-tap(by_id('letter_\u0627')[0]); time.sleep(3)
-qs = [t for t in texts() if t.strip().startswith('\ufd3f')]
-assert qs, 'the Quran card is drawn on the first مادة of حرف الألف'
-assert len(qs[0]) < 14, ('the Quran card stops at the book\'s asterisk', qs[:3])
-shot('42g-quran-end-alf')
-
-# A verse card is the verse and the poet: on أبب the عجز runs straight on into قال ثعلب in the book,
-# and that commentary must stay outside the card.
-sh('am', 'force-stop', PKG); time.sleep(1)
-open_lisan('أبب')
-aj = [t for t in texts() if plain_ar('ولنا الأب') in plain_ar(t)]
-assert aj, 'the verse عجز is on the page'
-assert not any(plain_ar('ثعلب') in plain_ar(t) for t in aj), ('the عجز stops before the commentary', aj[:2])
-shot('42h-verse-end-abab')
+# Cards come only from the build-time verified index. The ayah on this page has one; the verse, the
+# hadith and the proverb do not yet, so their words stay on the page as prose.
+assert by_id('cite_quran'), 'a verified ayah is drawn in its card'
+assert not by_id('cite_poetry'), 'the verse stays prose until the diwans are indexed'
+assert not by_id('cite_hadith'), 'the hadith stays prose until the collections are indexed'
+shot('42-citations-verified-quran')
 
 # The mushaf face on a long ayah: the line box and the braces have to hold up.
 sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('فضل')
 assert by_id('cite_quran'), 'a long ayah is drawn in the mushaf face'
 shot('42d-quran-long-ayah')
-# Two verses with prose between them are two cards, not one: أبي carries a gloss and a new opener on
-# the first verse's line, then a second verse.
+
+# Two verses with prose between them now read as prose, and both verses are still on the page.
 sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('أبي')
-aj = [t for t in texts() if plain_ar('وتمنعه المرارة والإباء') in plain_ar(t)]
-assert aj, 'the first عجز is on the page'
-assert not any(plain_ar('فهو') in plain_ar(t) for t in aj), ('the عجز ends with the verse', aj[:2])
-assert any(plain_ar('وقبلك') in plain_ar(t) for t in texts()), 'the second verse opens its own card'
-shot('42i-verses-split')
+assert not by_id('cite_poetry'), 'verses render as prose'
+assert any(plain_ar('وقبلك') in plain_ar(t) for t in texts()), 'the second verse is on the page'
+shot('42i-verses-prose')
 
-# The fit rule both ways: a pair with room to spare stays on one line, a long one stacks.
-sh('am', 'force-stop', PKG); time.sleep(1)
-open_lisan('ثقر')
-assert by_id('poetry_line'), 'a pair that fits the card sits on one line'
-shot('42b-poetry-one-line')
-sh('am', 'force-stop', PKG); time.sleep(1)
-open_lisan('ورل')
-assert by_id('poetry_stack'), 'a pair too long for the width drops to two lines'
-shot('42c-poetry-two-lines')
 sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('نوط')
-assert reach('cite_proverb'), 'the proverb is drawn'
-shot('44-citation-proverb')
+assert not by_id('cite_proverb'), 'the proverb renders as prose'
+shot('44-proverb-prose')
 
 # Scholar names: gold with a dotted rule, mined from this pack.
 sh('am', 'force-stop', PKG); time.sleep(1)
@@ -543,30 +512,18 @@ def open_lisan(q):
 sh('wm', 'size', '1080x2200'); sh('wm', 'density', '420'); time.sleep(3)
 sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('كوب')
-assert by_id('cite_poetry'), 'the verse is drawn as صدر and عجز'
-assert by_id('poetry_line') or by_id('poetry_stack'), 'the verse pair is laid out'
-assert by_id('cite_quran'), 'the Quran quote is drawn in its card'
-shot('42-citations-quran-poetry')
-assert reach('cite_hadith'), 'the hadith is drawn as its own card'
-shot('43-citation-hadith')
-# The mushaf face on a long ayah: the line box and the braces have to hold up.
+assert by_id('cite_quran'), 'a verified ayah is drawn in its card'
+assert not by_id('cite_poetry'), 'the verse stays prose until the diwans are indexed'
+assert not by_id('cite_hadith'), 'the hadith stays prose until the collections are indexed'
+shot('42-citations-verified-quran')
 sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('فضل')
 assert by_id('cite_quran'), 'a long ayah is drawn in the mushaf face'
 shot('42d-quran-long-ayah')
-# The fit rule both ways: a pair with room to spare stays on one line, a long one stacks.
-sh('am', 'force-stop', PKG); time.sleep(1)
-open_lisan('ثقر')
-assert by_id('poetry_line'), 'a pair that fits the card sits on one line'
-shot('42b-poetry-one-line')
-sh('am', 'force-stop', PKG); time.sleep(1)
-open_lisan('ورل')
-assert by_id('poetry_stack'), 'a pair too long for the width drops to two lines'
-shot('42c-poetry-two-lines')
 sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('نوط')
-assert reach('cite_proverb'), 'the proverb is drawn'
-shot('44-citation-proverb')
+assert not by_id('cite_proverb'), 'the proverb renders as prose'
+shot('44-proverb-prose')
 
 # Scholar names: gold with a dotted rule, mined from this pack.
 sh('am', 'force-stop', PKG); time.sleep(1)
