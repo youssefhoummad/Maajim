@@ -291,6 +291,9 @@ assert by_id('act_next'), 'browse next button'
 h1 = by_id('browse_headword')[0].get('text') or ''
 # the next button sits at the bottom edge, so it has to be scrolled into the safe band first: a tap on
 # a node under the system nav bar lands on the nav bar and sends the app home
+# the footer button sits under the system nav bar at the bottom edge, and a tap there goes home:
+# scroll the page up first so the button lands in the safe band
+sh('input', 'swipe', '540', '1600', '540', '900', '400'); time.sleep(1.2)
 assert by_id('act_next'), 'browse next button'
 def next_word():
     cur = (by_id('browse_headword') or [{}])[0].get('text') or ''
