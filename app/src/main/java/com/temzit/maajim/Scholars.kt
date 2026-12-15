@@ -153,7 +153,7 @@ object Scholars {
 @Composable
 fun ScholarText(
     text: String,
-    decided: Map<String, Set<Int>>? = null,
+    spans: List<IntRange>? = null,
     terms: List<String>,
     hl: Color,
     headword: String?,
@@ -163,13 +163,15 @@ fun ScholarText(
     lineHeight: TextUnit,
     tag: String? = null,
 ) {
-    val spans = remember(text, decided) { Scholars.spans(text, decided) }
+    // the caller resolves the names against the whole entry, because the pack's answer is per entry
+    // while this draws one paragraph of it; a paragraph with nothing in it gets no work at all
+    val marks = remember(text, spans) { spans ?: Scholars.spans(text) }
     val ann = remember(text, terms, headword) {
         val base = highlight(text, terms, hl)
         val withHead = if (headword != null) leadHeadword(text, headword, base, leadColor) else base
         buildAnnotatedString {
             append(withHead)
-            for (r in spans) {
+            for (r in marks) {
                 addStyle(
                     SpanStyle(color = Gold, fontWeight = FontWeight.Medium),
                     r.first.coerceIn(0, text.length),
@@ -195,7 +197,7 @@ fun ScholarText(
                     x += radius * 4.4f
                 }
             }
-            for (r in spans) {
+            for (r in marks) {
                 var lineTop = Float.NaN
                 var left = 0f; var right = 0f; var bottom = 0f
                 for (i in r) {

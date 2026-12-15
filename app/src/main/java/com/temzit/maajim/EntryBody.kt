@@ -68,10 +68,24 @@ fun EntryBody(
                         listOf(Citations.Block(Citations.Kind.PROSE, text = body))
                     }
             }
+            // the pack decides names per entry, so resolve them once against the whole body and then
+            // hand each paragraph only the marks that fall inside it
+            val allMarks = remember(body, scholars) { if (scholars == null) null else Scholars.spans(body, scholars) }
+            var cursor = 0
             var lead = true
             var tight = false
             for ((bi, b) in blocks.withIndex()) {
                 val last = bi == blocks.lastIndex
+                val at = if (allMarks == null || b.kind != Citations.Kind.PROSE) -1 else body.indexOf(b.text, cursor)
+                if (at >= 0) cursor = at + b.text.length
+                // the pack answered for this entry, so a paragraph it cannot be located in gets no
+                // marks rather than falling back to the old rule
+                val localMarks = when {
+                    allMarks == null -> null
+                    at < 0 -> emptyList()
+                    else -> allMarks.filter { it.first >= at && it.last < at + b.text.length }
+                        .map { (it.first - at)..(it.last - at) }
+                }
                 // a block with no letters is the book's punctuation left over after a card took the
                 // words: keep the mark, but do not let it take a paragraph's worth of air
                 val bare = b.kind == Citations.Kind.PROSE && b.text.none { it.isLetter() }
@@ -85,7 +99,7 @@ fun EntryBody(
                     else -> {
                         ScholarText(
                             text = b.text + if (trailingEllipsis && last) " \u2026" else "",
-                            decided = scholars,
+                            spans = localMarks,
                             terms = terms, hl = hl,
                             headword = if (lead) headword else null,
                             leadColor = leadColor, fam = fam, size = size, lineHeight = lineHeight,
