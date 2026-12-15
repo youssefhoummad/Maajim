@@ -155,28 +155,42 @@ def verse_hash(a, b):
     return hashlib.blake2b(k.encode('utf-8'), digest_size=8).digest()
 
 
+def _h64(s):
+    import hashlib
+    return int.from_bytes(hashlib.blake2b(s.encode('utf-8'), digest_size=8).digest(), 'big')
+
+
 def load_poetry():
-    """The verse corpus as a set of hashes, or None when the build has not fetched it."""
+    """The verse corpus as (hemistichs, verses), or None when the build has not fetched it.
+
+    Two sets, because a book prints a verse over however many lines its page allows and splits the
+    two halves wherever its column ends: a half is looked up on its own first, and only the halves
+    that are real hemistichs are then checked as a pair. Matching a printed line as one unit misses
+    every wrapped verse."""
     if not os.path.exists(POETRY_FILE):
         return None
     import pyarrow.parquet as pq
     f = pq.ParquetFile(POETRY_FILE)
-    out = set()
+    halves, verses = set(), set()
     for batch in f.iter_batches(batch_size=100000, columns=['left_hemistich', 'right_hemistich']):
         left = batch.column(0).to_pylist()
         right = batch.column(1).to_pylist()
         for a, b in zip(left, right):
-            h = verse_hash(a, b)
-            if h:
-                out.add(h)
-    return out
+            x, y = match_norm(a), match_norm(b)
+            if not x or not y:
+                continue
+            halves.add(_h64(x))
+            halves.add(_h64(y))
+            k = (x, y) if x <= y else (y, x)
+            verses.add(_h64(k[0] + ' | ' + k[1]))
+    return halves, verses
 
 
 def poetry_corpus():
     global _POETRY
     if _POETRY is None:
         _POETRY = load_poetry()
-        print('poetry corpus:', (str(len(_POETRY)) + ' verses') if _POETRY else 'missing')
+        print('poetry corpus:', (str(len(_POETRY[1])) + ' verses, ' + str(len(_POETRY[0])) + ' hemistichs') if _POETRY else 'missing')
     return _POETRY
 
 
@@ -290,32 +304,30 @@ def build(db_path, quran, hadith, poetry=None):
             for run in hadith_runs(app_norm(body), hadith):
                 rows.append((eid, 'HADITH', run))
         if poetry:
-            for line in body.split('\n'):
-                line = app_norm(line)
-                parts = HEMI.split(line, 1)
-                if len(parts) < 2:
-                    continue
+            halves, verses = poetry
+            flat = app_norm(body)
+            for m in HEMI.finditer(flat):
                 seen += 1
-                # the book glues prose to both ends of a verse, so try every suffix of the صدر against
-                # every prefix of the عجز and take the first exact hemistich pair the corpus holds.
-                # Longest صدر first, then longest عجز: what is left over stays prose.
-                sw = match_norm(parts[0]).split()
-                aw = match_norm(parts[1]).split()
+                # the book glues prose to both ends of a verse and wraps it across its column, so the
+                # صدر is the run of words that ends at the break and the عجز the run that starts
+                # after it. Take each run at every length, keep the ones the corpus knows as a real
+                # hemistich, then keep the pair the corpus holds. What is left over stays prose.
+                sw = match_norm(flat[max(0, m.start() - 200):m.start()]).split()
+                aw = match_norm(flat[m.end():m.end() + 200]).split()
                 hit = None
-                for i in range(0, min(7, len(sw))):
-                    sadr = ' '.join(sw[i:])
-                    if not sadr:
-                        continue
-                    for k in range(0, min(13, len(aw) + 1)):
-                        ajuz = ' '.join(aw[:len(aw) - k]) if k else ' '.join(aw)
-                        if not ajuz:
-                            continue
-                        h = verse_hash(sadr, ajuz)
-                        if h and h in poetry:
-                            hit = sadr + ' ' + ajuz
+                if len(sw) > 1 and len(aw) > 1:
+                    sadrs = [' '.join(sw[-n:]) for n in range(2, min(17, len(sw)) + 1)]
+                    ajuzs = [' '.join(aw[:n]) for n in range(2, min(17, len(aw)) + 1)]
+                    cand_s = [x for x in sadrs if _h64(x) in halves]
+                    cand_a = [x for x in ajuzs if _h64(x) in halves]
+                    for sd in cand_s:
+                        for az in cand_a:
+                            k = (sd, az) if sd <= az else (az, sd)
+                            if _h64(k[0] + ' | ' + k[1]) in verses:
+                                hit = sd + ' ' + az
+                                break
+                        if hit:
                             break
-                    if hit:
-                        break
                 if hit:
                     rows.append((eid, 'POETRY', hit))
                 else:
