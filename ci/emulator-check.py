@@ -428,13 +428,25 @@ shot('43-citation-hadith')
 
 # The narration on أبب is not in any of the seven collections: «أن عمر بن الخطاب رضي الله عنهما»
 # alone is in many hadiths, so the old gate drew a card on that fragment and stopped there. What does
-# not verify stays prose, and the whole narration stays on the page as prose.
+# not verify stays prose, and the whole narration stays on the page as prose. The narration sits below
+# the fold, so the page is walked: the card must not appear anywhere on it.
 sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('أبب')
-time.sleep(1.5)
+wait(lambda: by_id('entry_body'), 25, 'entry body for أبب')
+time.sleep(2.0)
+saw_card = bool(by_id('cite_hadith'))
+found = False
+for _ in range(8):
+    if not found and any('كلفنا' in t for t in texts()):
+        found = True
+    if not saw_card and by_id('cite_hadith'):
+        saw_card = True
+    if found and saw_card:
+        break
+    sh('input', 'swipe', '540', '1600', '540', '700', '250'); time.sleep(1.0)
 shot('43b-hadith-not-in-corpus')
-assert not by_id('cite_hadith'), ('a narration the corpus does not hold draws no card', texts()[:6])
-assert any('كلفنا' in t for t in texts()), ('the narration stays as prose', texts()[:6])
+assert not saw_card, ('a narration the corpus does not hold draws no card', texts()[:6])
+assert found, ('the narration stays as prose', texts()[:6])
 
 # A continuous-browse page with a hole in it: dump the tree and the screen so the block that holds the
 # space between an entry body and the next heading can be named instead of guessed. Diagnostic only:
