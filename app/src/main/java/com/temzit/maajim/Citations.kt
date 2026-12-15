@@ -156,9 +156,20 @@ object Citations {
         return line.substring(0, idx).trim().isNotEmpty() && line.substring(idx + HEMI.length).trim().isNotEmpty()
     }
 
-    private fun verseOf(line: String): Verse {
+    /** The two hemistichs of a verse line, and whatever the book puts after the عجز on that same line -
+     *  commentary, an attribution, another citation. The verse card holds the verse; the rest goes back
+     *  to the page as prose, because the same end rules apply here as to the Quran card. */
+    private fun verseOf(line: String): Pair<Verse, String> {
         val idx = line.indexOf(HEMI)
-        return Verse(clean(line.substring(0, idx)), clean(line.substring(idx + HEMI.length)))
+        if (idx < 0) return Verse(clean(line), "") to ""
+        val (norm, map) = Normalizer.normWithMap(line)
+        val h = norm.indexOf(HEMI)
+        if (h < 0) return Verse(clean(line.substring(0, idx)), clean(line.substring(idx + HEMI.length))) to ""
+        val start = h + HEMI.length
+        val end = firstStop(norm, start)
+        val ajuz = clean(slice(line, map, start, end))
+        val rest = if (end < norm.length) clean(slice(line, map, end, norm.length)) else ""
+        return Verse(clean(line.substring(0, idx)), ajuz) to rest
     }
 
     /** A run of prose lines split into prose and the citations found in it. */
@@ -213,14 +224,20 @@ object Citations {
             if (isVerse(line)) {
                 flush()
                 val verses = ArrayList<Verse>()
+                val rest = StringBuilder()
                 var last = ""
                 while (i < lines.size && isVerse(lines[i])) {
-                    verses.add(verseOf(lines[i]))
+                    val (v, tail) = verseOf(lines[i])
+                    verses.add(v)
+                    if (tail.isNotBlank()) { if (rest.isNotEmpty()) rest.append(' '); rest.append(tail) }
                     if (last.isEmpty() && i > 0) poetOf(lines[i - 1])?.let { last = it }
                     i++
                 }
                 if (last.isNotEmpty()) poet = last
                 out.add(Block(Kind.POETRY, verses = verses, poet = poet.ifEmpty { "شاعر مجهول" }))
+                // commentary that shared the verse's line is still the page's text, and may itself
+                // open a citation (وفي الحديث ...), so it goes back through the scanner
+                if (rest.isNotBlank()) out.addAll(scanText(rest.toString()))
                 continue
             }
             run.add(line)

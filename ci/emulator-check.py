@@ -381,6 +381,15 @@ assert qs, 'the Quran card is drawn on the first مادة of حرف الألف'
 assert len(qs[0]) < 14, ('the Quran card stops at the book\'s asterisk', qs[:3])
 shot('42g-quran-end-alf')
 
+# A verse card is the verse and the poet: on أبب the عجز runs straight on into قال ثعلب in the book,
+# and that commentary must stay outside the card.
+sh('am', 'force-stop', PKG); time.sleep(1)
+open_lisan('أبب')
+aj = [t for t in texts() if plain_ar('ولنا الأب') in plain_ar(t)]
+assert aj, 'the verse عجز is on the page'
+assert not any(plain_ar('ثعلب') in plain_ar(t) for t in aj), ('the عجز stops before the commentary', aj[:2])
+shot('42h-verse-end-abab')
+
 # The fit rule both ways: a pair with room to spare stays on one line, a long one stacks.
 sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('ثقر')

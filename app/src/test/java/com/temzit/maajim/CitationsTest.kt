@@ -17,6 +17,20 @@ class CitationsTest {
         assertTrue(norm(q[0].label).contains(norm("التنزيل")))
     }
 
+    @Test fun verseCardHoldsTheVerseAndNotTheCommentary() {
+        // أبب, first verse line, as the book prints it: the عجز runs straight on into قال ثعلب.
+        val body = "جِذْمُنا قَيْسٌ، ونَجْدٌ دارُنا، ... ولَنا الأَبُّ بهِ والمَكْرَعُ قَالَ ثَعْلَبٌ: " +
+            "الأَبُّ كُلُّ مَا أَخْرَجَتِ الأَرضُ مِنَ النَّباتِ. وَقَالَ عَطَاءٌ: كُلُّ شيءٍ يَنْبُتُ"
+        val blocks = Citations.parseBody(body)
+        val p = blocks.filter { it.kind == Citations.Kind.POETRY }
+        assertEquals(1, p.size)
+        assertEquals(1, p[0].verses.size)
+        assertTrue(norm(p[0].verses[0].ajuz).contains(norm("والمكرع")))
+        assertTrue("the عجز must stop before قال ثعلب", !norm(p[0].verses[0].ajuz).contains(norm("ثعلب")))
+        val prose = blocks.filter { it.kind == Citations.Kind.PROSE }.joinToString(" ") { it.text }
+        assertTrue("the commentary stays on the page", norm(prose).contains(norm("قال ثعلب")))
+    }
+
     @Test fun quranQuoteStopsAtTheBooksAsterisk() {
         // حرف الألف, first entry, as the book prints it: only "الم*" is Quran, the rest is commentary.
         val body = "قَوْلُهُ تَعَالَى: الم*، أَنَّ الأَلِفَ اسْمٌ مِنْ أَسْمَاءِ اللَّهِ تَعَالَى وَتَقَدَّسَ، " +
