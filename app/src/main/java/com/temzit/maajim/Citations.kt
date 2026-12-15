@@ -319,6 +319,41 @@ object Citations {
         return limit
     }
 
+    /** Where a narration ends: past its honourifics and commas, up to the sentence that is no longer
+     *  the report. «صلى الله عليه وسلم» and «رضي الله عنهما» stand inside the narration and never end
+     *  it; a full stop ends it only when what follows is a new opener, an attribution or a gloss. */
+    private val HONORIFIC = Regex(
+        "(?:صلي الله عليه وسلم|صلي الله عليه واله وسلم|رضي الله عنهم|رضي الله عنهما|رضي الله عنها|" +
+            "رضي الله عنه|عليهم السلام|عليه السلام|رحمهم الله|رحمه الله|عز وجل|جل وعلا|تعالي)")
+    private val SAY = Regex("^(?:و|ف|ثم)?(?:قال|قالت|قالوا|يقول|قلت|فقال|يقولون)\\s*:")
+    private val CONTINUE = setOf("و", "ثم", "ف", "حتي", "كان", "ان", "ما", "لا", "او", "رضي",
+        "صلي", "عز", "ولا", "وما")
+
+    private fun inHonorific(norm: String, pos: Int): Boolean {
+        val from = maxOf(0, pos - 30)
+        val to = minOf(norm.length, pos + 30)
+        for (m in HONORIFIC.findAll(norm.substring(from, to)))
+            if (from + m.range.first <= pos && pos < from + m.range.last + 1) return true
+        return false
+    }
+
+    private fun narrationEnd(norm: String, from: Int, limit: Int): Int {
+        var i = from
+        while (i < limit) {
+            val c = norm[i]
+            if (c == '.' || c == '؛') {
+                if (inHonorific(norm, i)) { i++; continue }
+                var j = i + 1
+                while (j < norm.length && norm[j] in " .؛،:\n") j++
+                val rest = norm.substring(j, minOf(norm.length, j + 40))
+                if (SAY.containsMatchIn(rest) || rest.substringBefore(' ') in CONTINUE) { i = j; continue }
+                return i
+            }
+            i++
+        }
+        return limit
+    }
+
     /** A run of prose lines split into prose and the citations found in it. */
     private fun scanText(text: String, verified: Map<String, Set<String>>?): List<Block> {
         val (norm, map) = Normalizer.normWithMap(text)
@@ -347,7 +382,8 @@ object Citations {
             if (hs < cursor) continue
             // the next opener is a hard wall: a quote never runs past the next citation
             val nextStart = if (i + 1 < hits.size) hits[i + 1].first else norm.length
-            var stop = firstStop(norm, he, nextStart)
+            var stop = if (kind == Kind.HADITH) narrationEnd(norm, he, nextStart)
+                       else firstStop(norm, he, nextStart)
             if (stop <= he) continue
             var quote = clean(slice(text, map, he, stop))
             if (verified != null) {

@@ -33,6 +33,12 @@ jobs:
           # second verse corpus (aldiwan-derived), pinned by URL so a build is reproducible
           curl -sSL --fail -o tools/corpus/aldiwan-1.parquet "https://huggingface.co/datasets/fuaf24/arabic-poetry-dataset/resolve/main/data/train-00000-of-00002.parquet"
           curl -sSL --fail -o tools/corpus/aldiwan-2.parquet "https://huggingface.co/datasets/fuaf24/arabic-poetry-dataset/resolve/main/data/train-00001-of-00002.parquet"
+          # the classical anthologies, from the OpenITI editions, each pinned by URL like the rest
+          OI=https://raw.githubusercontent.com/OpenITI
+          curl -sSL --fail -o tools/corpus/hamasa.txt "$OI/0425AH/master/data/0421IbnMuhammadMarzuqi/0421IbnMuhammadMarzuqi.SharhDiwanHamasa/0421IbnMuhammadMarzuqi.SharhDiwanHamasa.Shamela0026536-ara1.completed"
+          curl -sSL --fail -o tools/corpus/diwan-maani.txt "$OI/0400AH/master/data/0395AbuHilalCaskari/0395AbuHilalCaskari.DiwanMacani/0395AbuHilalCaskari.DiwanMacani.Shamela0006909-ara1.completed"
+          curl -sSL --fail -o tools/corpus/mufaddaliyyat.txt "$OI/0175AH/master/data/0168MufaddalDabbi/0168MufaddalDabbi.Mufaddaliyyat/0168MufaddalDabbi.Mufaddaliyyat.Shamela0006904-ara1.completed"
+          curl -sSL --fail -o tools/corpus/asmaciyyat.txt "$OI/0225AH/master/data/0216IbnQuraybAsmaci/0216IbnQuraybAsmaci.Asmaciyyat/0216IbnQuraybAsmaci.Asmaciyyat.Shamela0006905-ara1.mARkdown"
       - run: pip install pyarrow
       - name: Build packs
         run: M3_SRC=src M3_OI=oi M3_OUT=packs/packs python3 tools/build_pack.py lisan sihah maqayis qamus mukhassas fiqhlugha wasit

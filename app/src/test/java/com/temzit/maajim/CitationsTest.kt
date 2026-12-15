@@ -89,6 +89,18 @@ class CitationsTest {
         assertEquals(norm("إِنَّ اللَّهَ حَرَّم الخَمْرَ والكُوبةَ"), norm(h[0].text))
     }
 
+    @Test fun aNarrationRunsPastItsHonourificsAndItsOwnVerbs() {
+        // the أبب narration: the card used to stop at «قرأ» and would stop at the honourific in the
+        // isnad, leaving the rest of the report as prose under a card claiming to be a hadith
+        val body = "وَفِي حَدِيثِ أَنَسٍ: أَنَّ عُمَرَ بْنَ الْخَطَّابِ، رَضِيَ اللهُ عَنْهُمَا، قَرَأَ قَوْلَهُ، " +
+            "عَزَّ وَجَلَّ، وَفَاكِهَةً وَأَبًّا، وَقَالَ: فَمَا الأَبُّ، ثُمَّ قَالَ: مَا كَلَّفْنَا وَمَا أُمِرْنَا بِهَذَا. " +
+            "وَالأَبُّ: الْمَرْعَى."
+        val h = Citations.parseBody(body).filter { it.kind == Citations.Kind.HADITH }
+        assertEquals(1, h.size)
+        assertTrue(norm(h[0].text).contains(norm("ما كلفنا")))
+        assertTrue("the book's gloss is not part of the narration", !norm(h[0].text).contains(norm("المرعى")))
+    }
+
     @Test fun editorNotesAreNeverScanned() {
         val body = "وَفِي الْمَثَلِ[[. قوله [وفي الحديث إلخ] كذا بالأصل]]: عاطٍ بِغَيْرِ أَنْوَاطٍ"
         val blocks = Citations.parseBody(body)

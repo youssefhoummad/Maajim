@@ -28,6 +28,16 @@ POETRY_FILE = os.environ.get('M3_POETRY', os.path.join(HERE, 'corpus', 'apcd.par
 # line records which corpus verified it and a tag can be traced back to its evidence.
 POETRY_MORE = [('aldiwan-1', os.environ.get('M3_POETRY2', os.path.join(HERE, 'corpus', 'aldiwan-1.parquet'))),
                ('aldiwan-2', os.environ.get('M3_POETRY3', os.path.join(HERE, 'corpus', 'aldiwan-2.parquet')))]
+# The classical anthologies, as the OpenITI editions print them. Each is named on the row it verifies,
+# so a tag can still be traced to the book it was checked against. Measured before they were wired:
+# in لسان they add 211 (الحماسة), 68 (ديوان المعاني), 59 (المفضليات) and 35 (الأصمعيات) cards the
+# three big datasets did not cover, and 405 across the seven packs.
+POETRY_BOOKS = [
+    ('hamasa', os.environ.get('M3_HAMASA', os.path.join(HERE, 'corpus', 'hamasa.txt')), 'lines'),
+    ('diwan-maani', os.environ.get('M3_DIWAN_MAANI', os.path.join(HERE, 'corpus', 'diwan-maani.txt')), 'paren'),
+    ('mufaddaliyyat', os.environ.get('M3_MUFADDALIYYAT', os.path.join(HERE, 'corpus', 'mufaddaliyyat.txt')), 'paren'),
+    ('asmaciyyat', os.environ.get('M3_ASMACIYYAT', os.path.join(HERE, 'corpus', 'asmaciyyat.txt')), 'paren'),
+]
 # the hemistich break as each book prints it: لسان and its kin use ' ... ', القاموس uses a run of
 # asterisks. مقاييس and الصحاح print no break at all, so their verse stays prose.
 HEMI = re.compile(r'\s*(?:\.\.\.|\*{3,})\s*')
@@ -69,6 +79,56 @@ HADITH = re.compile(r"(?:و?في حديث [^:؛]{1,40}|و?في الحديث|و?�
 STOPS = ["؛", ".", "*", " اي ", " يعني ", " قال ", " وقال ", " قال:", " وقال:", " قيل", " وقيل",
          " قوله:", " وقوله:", " قرا ", " الي "]
 MAX_QUOTE = 260
+# A hadith is longer than a verse: the card holds the whole narration, so the cap is set where a long
+# narration still fits rather than where a quote usually stops.
+MAX_HADITH = 1200
+
+# --- where a narration ends ---------------------------------------------------------------------
+# «صلى الله عليه وسلم» and «رضي الله عنهما» stand inside the narration and never end it, and neither
+# does a comma. A full stop ends it only when what follows is no longer the same report: a new
+# opener, an attribution to a scholar, or the book glossing a word it just used («والأب: المرعى»).
+# Without this the card stopped at «قرأ» - a stop mark meant for a reading note - and left the rest of
+# the narration as prose under a card claiming to be a hadith.
+HONORIFIC = re.compile(
+    r'(?:صلي الله عليه وسلم|صلي الله عليه واله وسلم|رضي الله عنهم|رضي الله عنهما|رضي الله عنها|'
+    r'رضي الله عنه|عليهم السلام|عليه السلام|رحمهم الله|رحمه الله|عز وجل|جل وعلا|تعالي)')
+SAY = re.compile(r'^(?:و|ف|ثم)?(?:قال|قالت|قالوا|يقول|قلت|فقال|يقولون)\s*:')
+GLOSS = re.compile(r'^(?:و|ف)?(?:ال)?[^ :]{2,20}\s*:')
+CONTINUE = ('و', 'ثم', 'ف', 'حتي', 'كان', 'ان', 'ما', 'لا', 'او', 'رضي', 'صلي', 'عز', 'ولا', 'وما')
+
+
+def _in_honorific(flat, pos):
+    for m in HONORIFIC.finditer(flat, max(0, pos - 30), min(len(flat), pos + 30)):
+        if m.start() <= pos < m.end():
+            return True
+    return False
+
+
+def _sentence_start(flat, pos):
+    i = pos + 1
+    while i < len(flat) and flat[i] in ' .؛،:\n':
+        i += 1
+    return i
+
+
+def narration_end(flat, start, limit):
+    """The end of the quoted narration: past its honourifics and commas, up to the sentence that is
+    no longer the report."""
+    i = start
+    while i < limit:
+        if flat[i] in '.؛':
+            if _in_honorific(flat, i):
+                i += 1
+                continue
+            j = _sentence_start(flat, i)
+            rest = flat[j:j + 40]
+            first = rest.split(' ', 1)[0] if rest else ''
+            if SAY.match(rest) or first in CONTINUE:
+                i = j
+                continue
+            return i
+        i += 1
+    return limit
 
 
 def first_stop(flat, frm):
@@ -176,6 +236,32 @@ def _has(arr, h):
     return i < len(arr) and arr[i] == h
 
 
+def book_verses(path, style):
+    """The verses of an OpenITI edition of an anthology, as hemistich pairs.
+
+    'paren' is the anthology print: a bayt on its own line in parentheses, the two halves split by
+    ' ... '. 'lines' is شرح ديوان الحماسة, which prints the bayt on a plain line with the same break
+    and no parentheses, so only lines carrying the break give a pair."""
+    out = []
+    for line in open(path, encoding='utf-8'):
+        s = line.strip()
+        if not s.startswith('#') or s.startswith('#META') or s.startswith('###'):
+            continue
+        body = s.lstrip('#').strip()
+        if style == 'paren':
+            if not (body.startswith('(') and body.endswith(')')):
+                continue
+            body = body[1:-1]
+        parts = [p.strip() for p in HEMI.split(body) if p.strip()]
+        if len(parts) < 2:
+            continue
+        x = re.sub(r'^\d+\s*[-.]?\s*', '', match_norm(parts[0]))
+        y = re.sub(r'^\d+\s*[-.]?\s*', '', match_norm(parts[1]))
+        if x and y:
+            out.append((x, y))
+    return out
+
+
 def load_poetry():
     """The verse corpora as (hemistichs, [(source, verses), ...]), or None when none was fetched.
 
@@ -219,6 +305,16 @@ def load_poetry():
                     halves.add(_h64(y))
                     k = (x, y) if x <= y else (y, x)
                     verses.add(_h64(k[0] + ' | ' + k[1]))
+        per_source.append((name, _sorted(verses)))
+    for name, path, style in POETRY_BOOKS:
+        if not os.path.exists(path):
+            continue
+        verses = set()
+        for x, y in book_verses(path, style):
+            halves.add(_h64(x))
+            halves.add(_h64(y))
+            k = (x, y) if x <= y else (y, x)
+            verses.add(_h64(k[0] + ' | ' + k[1]))
         per_source.append((name, _sorted(verses)))
     if not per_source:
         return None
@@ -283,31 +379,21 @@ def quran_runs(flat, qtext, qverses):
 
 
 def hadith_runs(flat, htext):
-    """One «وفي الحديث» can cover a run of consecutive hadith text the same way one opener covers a
-    run of verses: what follows a verified piece, with nothing but the stop mark between, joins it."""
+    """The narration an opener introduces, whole.
+
+    The card is only drawn when the whole narration is in the corpus. A prefix is not enough: the
+    isnad phrase «أن عمر بن الخطاب رضي الله عنهما» sits inside many hadiths, so a prefix match drew a
+    card for a narration the collections do not hold. What does not verify stays prose."""
     for m in HADITH.finditer(flat):
         start = m.end()
-        stop = first_stop(flat, start)
-        if stop <= start:
+        end = narration_end(flat, start, min(len(flat), start + MAX_HADITH))
+        if end <= start:
             continue
-        v = verify(flat[start:stop], htext, min_exact=3, min_prefix=5)
-        if not v:
+        span = match_norm(flat[start:end])
+        if not span:
             continue
-        run = v
-        cur = stop
-        while True:
-            nxt = cur + 1
-            while nxt < len(flat) and flat[nxt] in ' .؛،:':
-                nxt += 1
-            end = first_stop(flat, nxt)
-            if end <= nxt:
-                break
-            w = match_norm(flat[nxt:end]).split()
-            if len(w) < 3 or (' ' + ' '.join(w) + ' ') not in htext:
-                break
-            run = run + ' ' + ' '.join(w)
-            cur = end
-        yield run
+        if (' ' + span + ' ') in htext:
+            yield span
 
 
 def build(db_path, quran, hadith, poetry=None):

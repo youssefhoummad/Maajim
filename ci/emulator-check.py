@@ -421,7 +421,20 @@ shot('42j-sihah-verified-quran')
 sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('طيب')
 assert reach('cite_hadith'), 'a verified hadith is drawn in its card'
+# the card holds the whole narration, not the first clause of it
+card = texts_in('cite_hadith')
+assert any('الغرباء' in t for t in card), ('the hadith card holds the whole narration', card[:3])
 shot('43-citation-hadith')
+
+# The narration on أبب is not in any of the seven collections: «أن عمر بن الخطاب رضي الله عنهما»
+# alone is in many hadiths, so the old gate drew a card on that fragment and stopped there. What does
+# not verify stays prose, and the whole narration stays on the page as prose.
+sh('am', 'force-stop', PKG); time.sleep(1)
+open_lisan('أبب')
+time.sleep(1.5)
+shot('43b-hadith-not-in-corpus')
+assert not by_id('cite_hadith'), ('a narration the corpus does not hold draws no card', texts()[:6])
+assert any('كلفنا' in t for t in texts()), ('the narration stays as prose', texts()[:6])
 
 # Scholar names: a confirmed name in attribution position is drawn gold, and the same word as
 # ordinary prose is not. This is the whole names feature in one assertion, on two known pages.
