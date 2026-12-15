@@ -16,6 +16,8 @@ data class PackInfo(
 /** Installed dictionary packs. A pack is a .maj file: a zip with pack.db (SQLite) and manifest.json. */
 class PackStore(private val ctx: Context) {
     private companion object {
+        /** Bumped whenever the bundled packs change in a way an installed copy must pick up. */
+        const val BundledPackRev = 2
         /** Bundled up to 0.1.14, no longer shipped: كتاب العين, معجم الغني, جمهرة اللغة. */
         val DroppedPacks = listOf("ayn", "ghani", "jamhara")
     }
@@ -81,19 +83,6 @@ class PackStore(private val ctx: Context) {
         return parse(j, target.length())
     }
 
-    private fun assetRev(asset: String): Int = runCatching {
-        ctx.assets.open(asset).use { ins ->
-            ZipInputStream(ins.buffered()).use { z ->
-                var rev = 1
-                while (true) {
-                    val e = z.nextEntry ?: break
-                    if (e.name == "manifest.json") { rev = JSONObject(z.readBytes().toString(Charsets.UTF_8)).optInt("rev", 1); break }
-                }
-                rev
-            }
-        }
-    }.getOrDefault(1)
-
     private fun installedRev(id: String): Int =
         runCatching { JSONObject(File(dir, "$id.json").readText()).optInt("rev", 1) }.getOrDefault(1)
 
@@ -123,9 +112,11 @@ class PackStore(private val ctx: Context) {
         for (n in names) {
             val id = n.removeSuffix(".maj")
             if (id in declined) continue
-            // a pack whose bundled rev is newer than the installed one is replaced, so a build that
-            // changes the pack (the citation index, say) reaches a phone that already has it
-            if (id in have && assetRev("packs/$n") <= installedRev(id)) continue
+            // a pack bundled at a newer rev replaces the installed one, so a build that changes the
+            // pack (the citation index, say) reaches a phone that already has it. The rev lives here,
+            // not in the asset: reading the manifest out of the .maj means decompressing the whole
+            // pack database first, which is not worth doing on every launch.
+            if (id in have && installedRev(id) >= BundledPackRev) continue
             runCatching { ctx.assets.open("packs/$n").use { install(it) } }.onSuccess { done.add(it.id) }
         }
         val ext = ctx.getExternalFilesDir("packs")
