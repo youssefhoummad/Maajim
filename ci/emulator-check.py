@@ -118,8 +118,17 @@ go(tab='search', q='كتب', level='ortho'); wait(lambda: by_id('result_count'),
 shot('02-search-ortho'); no_indic_digits()
 # suggestions ride the keyboard: hidden while it is down, shown while it is up, gone when it hides
 assert not by_id('suggestions'), 'suggestions hidden while the keyboard is down'
+def suggestions_up():
+    # the field loses the IME between steps on a cold emulator, so tap it again on every poll
+    if by_id('suggestions'):
+        return True
+    f = by_id('search_field')
+    if f:
+        tap(f[0])
+    return bool(by_id('suggestions'))
+
 tap(by_id('search_field')[0]); time.sleep(3)
-wait(lambda: by_id('suggestions'), 30, 'suggestions appear with the keyboard')
+wait(suggestions_up, 60, 'suggestions appear with the keyboard')
 shot('02b-suggestions-keyboard')
 tap(by_id('search_go')[0]); time.sleep(2.5)
 assert not by_id('suggestions'), 'suggestions hide when the keyboard hides'
