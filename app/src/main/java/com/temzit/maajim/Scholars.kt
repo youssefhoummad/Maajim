@@ -100,6 +100,18 @@ object Scholars {
     private fun words(s: String): List<String> =
         s.split(' ', '\n', '\t').map { w -> w.filter { it in '\u0621'..'\u064A' } }.filter { it.isNotEmpty() }
 
+    /** The word that owns the colon right before the name, when there is one: «ويقال: شمر عن ساقه». */
+    private fun colonGovernor(norm: String, start: Int): String {
+        var j = start - 1
+        while (j >= 0 && norm[j] == ' ') j--
+        if (j < 0 || norm[j] != ':') return ""
+        var k = j - 1
+        while (k >= 0 && norm[k] == ' ') k--
+        var m = k
+        while (m >= 0 && norm[m] in '\u0621'..'\u064A') m--
+        return norm.substring(m + 1, k + 1)
+    }
+
     /** Is this occurrence the man or the ordinary word? The sheet he ruled on set the shape: a name
      *  stands where the book hands a report to it, or where it is the subject of a reporting verb;
      *  the same string after a preposition is the common noun. A doubtful occurrence stays plain. */
@@ -109,6 +121,9 @@ object Scholars {
         val prev = before.lastOrNull() ?: ""
         val nxt = after.firstOrNull() ?: ""
         if (start == 0) return false    // the head of the entry is the lemma, the word itself
+        // «ويقال: شمر عن ساقه» is the book showing how the word is used, not citing the man
+        val gov = colonGovernor(norm, start).removePrefix("و")
+        if (gov in setOf("يقال", "يقول", "قالوا")) return false
         if (nxt == "بن" || nxt == "ابن") return true
         if (prev in reports) return true
         if (prev in subjects) return true

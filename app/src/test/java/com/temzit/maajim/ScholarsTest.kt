@@ -44,6 +44,14 @@ class ScholarsTest {
         assertTrue(Scholars.spans(t, emptyMap()).isEmpty())
     }
 
+    @Test fun theWordBeingUsedIsNotAName() {
+        // «ويقال: شمر عن ساقه» and «وهو يقول: شمر فإنك» are the verb, not the man
+        assertTrue(found("ويقال: شمر عن ساقه").isEmpty())
+        assertTrue(found("وهو يقول: شمر فإنك ماضي العزم").isEmpty())
+        // a colon after a report still hands the report to him
+        assertEquals(1, found("وقال: شمر عن ابن الأعرابي").size)
+    }
+
     @Test fun editorNotesAreNeverMarked() {
         val t = "قال ثعلب[[. قال ثعلب إلخ]]: كذا"
         assertEquals(listOf("ثعلب"), found(t))

@@ -67,6 +67,22 @@ def _words(s):
     return out
 
 
+def _colon_governor(norm, start):
+    """The word that owns the colon right before the name, when there is one."""
+    j = start - 1
+    while j >= 0 and norm[j] == ' ':
+        j -= 1
+    if j < 0 or norm[j] != ':':
+        return ''
+    k = j - 1
+    while k >= 0 and norm[k] == ' ':
+        k -= 1
+    m = k
+    while m >= 0 and '\u0621' <= norm[m] <= '\u064a':
+        m -= 1
+    return norm[m + 1:k + 1]
+
+
 def attributed(norm, start, end):
     before = _words(norm[:start])
     after = _words(norm[end:])
@@ -74,6 +90,12 @@ def attributed(norm, start, end):
     nxt = after[0] if after else ''
     if start == 0:
         return False        # the head of the entry is the lemma, which is the word itself
+    # «ويقال: شمر عن ساقه» - the book showing how the word is used, not handing it a report. The
+    # same shape in الصحاح, and in لسان twice («ويقال:», «وهو يقول:», «ولذلك قالوا:»); nothing else
+    # in any pack is a name behind one of these openers.
+    gov = _colon_governor(norm, start)
+    if (gov[1:] if gov.startswith('و') else gov) in ('يقال', 'يقول', 'قالوا'):
+        return False
     if nxt in ('بن', 'ابن'):
         return True
     if prev in REPORTS or prev in SUBJECTS:
