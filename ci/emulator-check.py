@@ -369,6 +369,8 @@ assert by_id('cite_poetry'), 'the verse is drawn as صدر and عجز'
 assert by_id('poetry_line') or by_id('poetry_stack'), 'the verse pair is laid out'
 assert by_id('cite_quran'), 'the Quran quote is drawn in its card'
 shot('42-citations-quran-poetry')
+assert reach('cite_hadith'), 'the hadith is drawn as its own card'
+shot('43-citation-hadith')
 # The fit rule both ways: a pair with room to spare stays on one line, a long one stacks.
 sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('ثقر')
@@ -378,8 +380,6 @@ sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('ورل')
 assert by_id('poetry_stack'), 'a pair too long for the width drops to two lines'
 shot('42c-poetry-two-lines')
-assert reach('cite_hadith'), 'the hadith is drawn as its own card'
-shot('43-citation-hadith')
 sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('نوط')
 assert reach('cite_proverb'), 'the proverb is drawn'
@@ -513,6 +513,8 @@ assert by_id('cite_poetry'), 'the verse is drawn as صدر and عجز'
 assert by_id('poetry_line') or by_id('poetry_stack'), 'the verse pair is laid out'
 assert by_id('cite_quran'), 'the Quran quote is drawn in its card'
 shot('42-citations-quran-poetry')
+assert reach('cite_hadith'), 'the hadith is drawn as its own card'
+shot('43-citation-hadith')
 # The fit rule both ways: a pair with room to spare stays on one line, a long one stacks.
 sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('ثقر')
@@ -522,8 +524,6 @@ sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('ورل')
 assert by_id('poetry_stack'), 'a pair too long for the width drops to two lines'
 shot('42c-poetry-two-lines')
-assert reach('cite_hadith'), 'the hadith is drawn as its own card'
-shot('43-citation-hadith')
 sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('نوط')
 assert reach('cite_proverb'), 'the proverb is drawn'
