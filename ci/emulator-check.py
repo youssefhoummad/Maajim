@@ -435,9 +435,10 @@ for _ in range(6):
     seen += [t for t in texts() if 'ثعلب' in t]
 assert g > 40, ('a confirmed name in attribution position is drawn gold', g, seen[:2])
 
-# ثعلب is a confirmed name, but on this page it is only the animal: nothing may be gold
+# the same word as ordinary vocabulary: هجرس is «ولد الثعلب», the animal, and nothing on the page
+# is a report from a man, so nothing may be gold
 sh('am', 'force-stop', PKG); time.sleep(1)
-open_lisan('ثعلب')
+open_lisan('هجرس')
 time.sleep(1.5)
 shot('45b-ordinary-word-plain')
 g2 = gold_pixels()
