@@ -269,8 +269,12 @@ object Citations {
                     taken.add(pos until end)
                     val a = at[pos]
                     val b = at[end - 1] + 1
-                    val sadr = if (parts.size > 1) parts[0].trim() else body.substring(a, b)
-                    val ajuz = if (parts.size > 1) parts[1].trim() else ""
+                    // draw the book's own pointed text, split where the stored halves split
+                    val orig = body.substring(a, b).trim()
+                    val ws = orig.split(Regex("\\s+")).filter { it.isNotEmpty() }
+                    val n = if (parts.size > 1) parts[0].split(" ").count { it.isNotEmpty() } else ws.size
+                    val sadr = ws.take(n).joinToString(" ")
+                    val ajuz = ws.drop(n).joinToString(" ")
                     out.add(Located(a, b, sadr, ajuz))
                     break
                 }
