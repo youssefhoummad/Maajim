@@ -16,6 +16,7 @@ import json
 import os
 import re
 import sqlite3
+from ast import literal_eval
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -23,6 +24,10 @@ QURAN_FILE = os.path.join(HERE, 'corpus', 'quran-simple.txt')
 HADITH_DIR = os.environ.get('M3_HADITH', os.path.join(HERE, 'corpus', 'hadith'))
 HADITH_EDITIONS = ('bukhari', 'muslim', 'malik', 'abudawud', 'tirmidhi', 'nasai', 'ibnmajah')
 POETRY_FILE = os.environ.get('M3_POETRY', os.path.join(HERE, 'corpus', 'apcd.parquet'))
+# A second, larger verse set from aldiwan, pinned by the build. Each source is named so a verified
+# line records which corpus verified it and a tag can be traced back to its evidence.
+POETRY_MORE = [('aldiwan-1', os.environ.get('M3_POETRY2', os.path.join(HERE, 'corpus', 'aldiwan-1.parquet'))),
+               ('aldiwan-2', os.environ.get('M3_POETRY3', os.path.join(HERE, 'corpus', 'aldiwan-2.parquet')))]
 # the hemistich break as each book prints it: لسان and its kin use ' ... ', القاموس uses a run of
 # asterisks. مقاييس and الصحاح print no break at all, so their verse stays prose.
 HEMI = re.compile(r'\s*(?:\.\.\.|\*{3,})\s*')
@@ -160,37 +165,72 @@ def _h64(s):
     return int.from_bytes(hashlib.blake2b(s.encode('utf-8'), digest_size=8).digest(), 'big')
 
 
-def load_poetry():
-    """The verse corpus as (hemistichs, verses), or None when the build has not fetched it.
+def _sorted(hashes):
+    from array import array
+    return array('Q', sorted(hashes))
 
-    Two sets, because a book prints a verse over however many lines its page allows and splits the
-    two halves wherever its column ends: a half is looked up on its own first, and only the halves
-    that are real hemistichs are then checked as a pair. Matching a printed line as one unit misses
-    every wrapped verse."""
-    if not os.path.exists(POETRY_FILE):
-        return None
+
+def _has(arr, h):
+    from bisect import bisect_left
+    i = bisect_left(arr, h)
+    return i < len(arr) and arr[i] == h
+
+
+def load_poetry():
+    """The verse corpora as (hemistichs, [(source, verses), ...]), or None when none was fetched.
+
+    Halves are indexed on their own, because a book wraps a verse wherever its column ends and
+    splits the two halves wherever it likes: a run of words that looks like a hemistich is looked up
+    first, and only real halves are then checked as a pair. Arrays of 64-bit hashes rather than sets,
+    to keep five million halves cheap to hold."""
     import pyarrow.parquet as pq
-    f = pq.ParquetFile(POETRY_FILE)
-    halves, verses = set(), set()
-    for batch in f.iter_batches(batch_size=100000, columns=['left_hemistich', 'right_hemistich']):
-        left = batch.column(0).to_pylist()
-        right = batch.column(1).to_pylist()
-        for a, b in zip(left, right):
-            x, y = match_norm(a), match_norm(b)
-            if not x or not y:
-                continue
-            halves.add(_h64(x))
-            halves.add(_h64(y))
-            k = (x, y) if x <= y else (y, x)
-            verses.add(_h64(k[0] + ' | ' + k[1]))
-    return halves, verses
+    files = [('apcd', POETRY_FILE)] + POETRY_MORE
+    halves, per_source = set(), []
+    for name, path in files:
+        if not os.path.exists(path):
+            continue
+        verses = set()
+        f = pq.ParquetFile(path)
+        cols = [c.name for c in f.schema_arrow]
+        if 'poem_verses' in cols:            # poem-level: a list of hemistichs, two per verse
+            for batch in f.iter_batches(batch_size=20000, columns=['poem_verses']):
+                for pv in batch.column(0).to_pylist():
+                    if not pv:
+                        continue
+                    try:
+                        hs = pv if isinstance(pv, list) else literal_eval(pv)
+                    except Exception:
+                        continue
+                    for i in range(0, len(hs) - 1, 2):
+                        x, y = match_norm(hs[i]), match_norm(hs[i + 1])
+                        if not x or not y:
+                            continue
+                        halves.add(_h64(x))
+                        halves.add(_h64(y))
+                        k = (x, y) if x <= y else (y, x)
+                        verses.add(_h64(k[0] + ' | ' + k[1]))
+        else:                                # verse-level: one verse per row
+            for batch in f.iter_batches(batch_size=200000, columns=['left_hemistich', 'right_hemistich']):
+                for a, b in zip(batch.column(0).to_pylist(), batch.column(1).to_pylist()):
+                    x, y = match_norm(a), match_norm(b)
+                    if not x or not y:
+                        continue
+                    halves.add(_h64(x))
+                    halves.add(_h64(y))
+                    k = (x, y) if x <= y else (y, x)
+                    verses.add(_h64(k[0] + ' | ' + k[1]))
+        per_source.append((name, _sorted(verses)))
+    if not per_source:
+        return None
+    return _sorted(halves), per_source
 
 
 def poetry_corpus():
     global _POETRY
     if _POETRY is None:
         _POETRY = load_poetry()
-        print('poetry corpus:', (str(len(_POETRY[1])) + ' verses, ' + str(len(_POETRY[0])) + ' hemistichs') if _POETRY else 'missing')
+        print('poetry corpus:', (' + '.join('%s %d' % (n, len(v)) for n, v in _POETRY[1]) + ' verses, ' +
+                                 str(len(_POETRY[0])) + ' hemistichs') if _POETRY else 'missing')
     return _POETRY
 
 
@@ -274,7 +314,10 @@ def build(db_path, quran, hadith, poetry=None):
     """Write the citation table for one pack. Returns (candidates, kept, dropped)."""
     db = sqlite3.connect(db_path)
     db.execute("DROP TABLE IF EXISTS citation")
-    db.execute("CREATE TABLE citation(entry_id INTEGER NOT NULL, kind TEXT NOT NULL, text_norm TEXT NOT NULL)")
+    # source names the corpus that verified a poetry line, so a tag can be traced to its evidence;
+    # the Quran and hadith gates each have a single corpus and leave it NULL.
+    db.execute("CREATE TABLE citation(entry_id INTEGER NOT NULL, kind TEXT NOT NULL, text_norm TEXT NOT NULL,"
+               " source TEXT)")
     db.execute("CREATE INDEX idx_citation ON citation(entry_id)")
     rows = []
     seen = dropped = 0
@@ -286,13 +329,13 @@ def build(db_path, quran, hadith, poetry=None):
                 continue          # counted with its run below
             dropped += 1
         for run in quran_runs(app_norm(body), qtext, qverses):
-            rows.append((eid, 'QURAN', run))
+            rows.append((eid, 'QURAN', run, None))
         for raw in spans(body, WEAK_QURAN):
             seen += 1
             q = match_norm(raw)
             w = q.split()
             if len(w) >= 4 and (' ' + q + ' ') in qtext:
-                rows.append((eid, 'QURAN', q))
+                rows.append((eid, 'QURAN', q, None))
             else:
                 dropped += 1
         if hadith:
@@ -302,9 +345,9 @@ def build(db_path, quran, hadith, poetry=None):
                     continue          # counted with its run below
                 dropped += 1
             for run in hadith_runs(app_norm(body), hadith):
-                rows.append((eid, 'HADITH', run))
+                rows.append((eid, 'HADITH', run, None))
         if poetry:
-            halves, verses = poetry
+            halves, per_source = poetry
             flat = app_norm(body)
             for m in HEMI.finditer(flat):
                 seen += 1
@@ -314,25 +357,30 @@ def build(db_path, quran, hadith, poetry=None):
                 # hemistich, then keep the pair the corpus holds. What is left over stays prose.
                 sw = match_norm(flat[max(0, m.start() - 200):m.start()]).split()
                 aw = match_norm(flat[m.end():m.end() + 200]).split()
-                hit = None
+                hit = src = None
                 if len(sw) > 1 and len(aw) > 1:
                     sadrs = [' '.join(sw[-n:]) for n in range(2, min(17, len(sw)) + 1)]
                     ajuzs = [' '.join(aw[:n]) for n in range(2, min(17, len(aw)) + 1)]
-                    cand_s = [x for x in sadrs if _h64(x) in halves]
-                    cand_a = [x for x in ajuzs if _h64(x) in halves]
+                    cand_s = [x for x in sadrs if _has(halves, _h64(x))]
+                    cand_a = [x for x in ajuzs if _has(halves, _h64(x))]
                     for sd in cand_s:
                         for az in cand_a:
                             k = (sd, az) if sd <= az else (az, sd)
-                            if _h64(k[0] + ' | ' + k[1]) in verses:
-                                hit = sd + ' ' + az
+                            key = _h64(k[0] + ' | ' + k[1])
+                            for name, arr in per_source:
+                                if _has(arr, key):
+                                    hit = sd + ' ' + az
+                                    src = name
+                                    break
+                            if hit:
                                 break
                         if hit:
                             break
                 if hit:
-                    rows.append((eid, 'POETRY', hit))
+                    rows.append((eid, 'POETRY', hit, src))
                 else:
                     dropped += 1
-    db.executemany("INSERT INTO citation VALUES (?,?,?)", rows)
+    db.executemany("INSERT INTO citation VALUES (?,?,?,?)", rows)
     db.commit()
     db.close()
     return seen, len(rows), dropped

@@ -17,7 +17,7 @@ data class PackInfo(
 class PackStore(private val ctx: Context) {
     private companion object {
         /** Bumped whenever the bundled packs change in a way an installed copy must pick up. */
-        const val BundledPackRev = 2
+        const val BundledPackRev = 3
         /** Bundled up to 0.1.14, no longer shipped: كتاب العين, معجم الغني, جمهرة اللغة. */
         val DroppedPacks = listOf("ayn", "ghani", "jamhara")
     }
