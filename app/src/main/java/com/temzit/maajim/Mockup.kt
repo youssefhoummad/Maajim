@@ -107,6 +107,8 @@ fun SplashScreen(onDone: () -> Unit = {}) {
              else Brush.verticalGradient(listOf(Color(0xFFFDFBF4), Color(0xFFF6F2E6), Color(0xFFEFE8D7)))
     val clock = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
+        // the check anchors its frames on this line, so they land inside the 1.5s
+        android.util.Log.i("maajim", "splash-start")
         clock.animateTo(1f, tween(1500, easing = LinearEasing))
         onDone()
     }

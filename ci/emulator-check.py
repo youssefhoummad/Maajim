@@ -134,14 +134,23 @@ def px_diff(a, b):
 
 
 def splash_frames(tag, night, names):
-    """Frames from the moment the splash is on screen, so they land inside its 1.5s whatever the cold
-    start does before it; and the splash must be gone once the packs are loaded."""
+    """Frames anchored on the moment the app draws its own opening, so they land inside the 1.5s.
+    A uiautomator dump takes about a second and would miss it, so the anchor is the log line the
+    splash writes when its clock starts."""
     sh('cmd', 'uimode', 'night', night); time.sleep(4)
+    sh('logcat', '-c')
     sh('am', 'force-stop', PKG); time.sleep(1.5)
     sh('am', 'start', '-n', PKG + '/.MainActivity')
-    wait(lambda: by_id('splash'), 40, 'splash on screen for ' + tag)
-    t0 = time.time()
-    for offset, name in zip((0.05, 0.35, 0.65, 0.95), names):
+    t0 = None
+    end = time.time() + 45
+    while time.time() < end:
+        out = subprocess.run(['adb', 'logcat', '-d', '-s', 'maajim:I'], capture_output=True, text=True).stdout
+        if 'splash-start' in out:
+            t0 = time.time()
+            break
+        time.sleep(0.08)
+    assert t0, 'splash start marker for ' + tag
+    for offset, name in zip((0.12, 0.52, 0.92, 1.32), names):
         while time.time() - t0 < offset:
             time.sleep(0.02)
         shot(name)
