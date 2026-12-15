@@ -53,7 +53,9 @@ fun EntryBody(
         Modifier.fillMaxWidth().then(if (tag != null) Modifier.testTag(tag) else Modifier),
         verticalArrangement = Arrangement.spacedBy(spacing),
     ) {
-        if (packId == "lisan") {
+        // a pack draws cards when its build-time index has something for this entry: the layer is
+        // not tied to one book any more
+        if (verified != null && verified.isNotEmpty()) {
             val blocks = remember(body, verified) { Citations.parseBody(body, verified) }
             var lead = true
             for ((bi, b) in blocks.withIndex()) {

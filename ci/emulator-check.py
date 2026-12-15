@@ -368,14 +368,14 @@ def show_fully(tag, tries=10):
     return found[0] if found else None
 
 # Shāhid recognition inside real لسان العرب entries: Quran frame, hadith card, verse columns, proverb.
-def open_lisan(q):
+def open_lisan(q, pack='لسان العرب'):
     go(tab='search', q=q, level='ortho'); time.sleep(4)
-    chips = [n for n in nodes() if (n.get('text') or '') == 'لسان العرب']
+    chips = [n for n in nodes() if (n.get('text') or '') == pack]
     if chips: tap(chips[0]); time.sleep(2.5)
     hits = by_id('hit')
     assert hits, ('no hits for ' + q, [t for t in texts()][:8])
     tap(hits[0]); wait(lambda: by_id('entry_body'), 25, 'entry ' + q)
-    assert any('لسان العرب' in t for t in texts()), ('entry opened in لسان العرب', [t for t in texts()][:6])
+    assert any(pack in t for t in texts()), ('entry opened in ' + pack, [t for t in texts()][:6])
 
 sh('wm', 'size', '1080x2200'); sh('wm', 'density', '420'); time.sleep(3)
 sh('am', 'force-stop', PKG); time.sleep(1)
@@ -384,6 +384,12 @@ open_lisan('كوب')
 # hadith and the proverb do not yet, so their words stay on the page as prose.
 assert by_id('cite_quran'), 'a verified ayah is drawn in its card'
 shot('42-citations-verified-quran')
+
+# Not a one-pack result: الصحاح runs the same pipeline and draws its own verified card.
+sh('am', 'force-stop', PKG); time.sleep(1)
+open_lisan('قوم', pack='الصحاح')
+assert reach('cite_quran'), 'الصحاح draws a verified ayah card from its own index'
+shot('42j-sihah-verified-quran')
 
 # A verified hadith is a card too: طيب carries «إن الإسلام بدأ غريبا», which is in the collections.
 sh('am', 'force-stop', PKG); time.sleep(1)
@@ -520,14 +526,14 @@ def show_fully(tag, tries=10):
     return found[0] if found else None
 
 # Shāhid recognition inside real لسان العرب entries: Quran frame, hadith card, verse columns, proverb.
-def open_lisan(q):
+def open_lisan(q, pack='لسان العرب'):
     go(tab='search', q=q, level='ortho'); time.sleep(4)
-    chips = [n for n in nodes() if (n.get('text') or '') == 'لسان العرب']
+    chips = [n for n in nodes() if (n.get('text') or '') == pack]
     if chips: tap(chips[0]); time.sleep(2.5)
     hits = by_id('hit')
     assert hits, ('no hits for ' + q, [t for t in texts()][:8])
     tap(hits[0]); wait(lambda: by_id('entry_body'), 25, 'entry ' + q)
-    assert any('لسان العرب' in t for t in texts()), ('entry opened in لسان العرب', [t for t in texts()][:6])
+    assert any(pack in t for t in texts()), ('entry opened in ' + pack, [t for t in texts()][:6])
 
 sh('wm', 'size', '1080x2200'); sh('wm', 'density', '420'); time.sleep(3)
 sh('am', 'force-stop', PKG); time.sleep(1)
