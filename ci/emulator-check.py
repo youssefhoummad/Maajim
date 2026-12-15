@@ -395,7 +395,7 @@ shot('43-citation-hadith')
 # The mushaf face on a long ayah: the line box and the braces have to hold up.
 sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('فضل')
-assert by_id('cite_quran'), 'a long ayah is drawn in the mushaf face'
+assert reach('cite_quran'), 'a long ayah is drawn in the mushaf face'
 shot('42d-quran-long-ayah')
 
 # Two verses with prose between them now read as prose, and both verses are still on the page.
@@ -539,7 +539,7 @@ assert not by_id('cite_poetry'), 'the verse stays prose until the diwans are ind
 shot('42-citations-verified-quran')
 sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('فضل')
-assert by_id('cite_quran'), 'a long ayah is drawn in the mushaf face'
+assert reach('cite_quran'), 'a long ayah is drawn in the mushaf face'
 shot('42d-quran-long-ayah')
 sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('نوط')
