@@ -51,7 +51,9 @@ fun EntryBody(
 ) {
     Column(
         Modifier.fillMaxWidth().then(if (tag != null) Modifier.testTag(tag) else Modifier),
-        verticalArrangement = Arrangement.spacedBy(spacing),
+        // spacing is placed per block rather than by the column, so a fragment that carries only
+        // punctuation does not open a hole: it sits against the card it belongs to
+        verticalArrangement = Arrangement.Top,
     ) {
         // a pack draws cards when its build-time index has something for this entry: the layer is
         // not tied to one book any more
@@ -66,8 +68,14 @@ fun EntryBody(
                     }
             }
             var lead = true
+            var tight = false
             for ((bi, b) in blocks.withIndex()) {
                 val last = bi == blocks.lastIndex
+                // a block with no letters is the book's punctuation left over after a card took the
+                // words: keep the mark, but do not let it take a paragraph's worth of air
+                val bare = b.kind == Citations.Kind.PROSE && b.text.none { it.isLetter() }
+                if (bi > 0 && !bare && !tight) Spacer(Modifier.height(spacing))
+                tight = bare
                 when (b.kind) {
                     Citations.Kind.QURAN -> QuranBlock(highlight(b.text, terms, hl), b.label, size, lineHeight)
                     Citations.Kind.HADITH -> HadithBlock(highlight(b.text, terms, hl), b.label, fam, size, lineHeight)
