@@ -210,7 +210,10 @@ object Citations {
         val k = key(quote)
         var best: String? = null
         for (row in verified) {
-            if (k == row || k.startsWith(row + " ")) if (best == null || row.length > best.length) best = row
+            // the row can be shorter than the span (the book ran its gloss on) or longer (one opener
+            // covers a run of verses), so both directions count
+            if (k == row || k.startsWith(row + " ") || row.startsWith(k + " "))
+                if (best == null || row.length > best.length) best = row
         }
         return best
     }
@@ -247,6 +250,9 @@ object Citations {
         hits.sortBy { it.first }
         val out = ArrayList<Block>()
         var cursor = 0
+        // one opener covers a run: a verse that follows a verified verse with nothing but verse
+        // between them belongs to the same quotation, so only the first card carries the label
+        var inRun = false
         for (i in hits.indices) {
             val (hs, he, kind) = hits[i]
             if (hs < cursor) continue
@@ -259,17 +265,24 @@ object Citations {
                 // only what the build verified may be tagged, and only as far as it verified: the
                 // rest of the span is the book's own commentary and stays on the page as prose
                 val row = longestVerified(quote, verified[kind.name]) ?: continue
-                stop = wordEnd(norm, he, row.count { it == ' ' } + 1, stop)
+                // a run of verses runs past the first stop mark, so the limit opens up for it
+                val limit = if (row.length > key(quote).length) minOf(norm.length, stop + 240) else stop
+                stop = wordEnd(norm, he, row.count { it == ' ' } + 1, limit)
                 quote = clean(slice(text, map, he, stop))
             }
             if (quote.isEmpty()) continue
             if (hs > cursor) {
                 val before = slice(text, map, cursor, hs)
-                if (before.isNotBlank()) out.add(Block(Kind.PROSE, text = before))
+                if (before.isNotBlank()) {
+                    out.add(Block(Kind.PROSE, text = before))
+                    inRun = false       // prose between two verses ends the run
+                }
             }
-            val label = clean(slice(text, map, hs, he))
+            val opener = clean(slice(text, map, hs, he))
+            val label = if (inRun) "" else opener
             out.add(Block(kind, text = quote, label = label))
             cursor = stop
+            inRun = true
         }
         if (cursor < norm.length) {
             val rest = slice(text, map, cursor, norm.length).trimStart(' ', '\n', '؛', '.', '،', ':')

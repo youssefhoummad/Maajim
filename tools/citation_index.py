@@ -197,6 +197,35 @@ def verify(flat, corpus, verses=None, min_exact=2, min_prefix=4):
     return None
 
 
+def quran_runs(flat, qtext, qverses):
+    """The verses an opener introduces. One opener can cover a run: when the text right after a
+    verified verse is another verse of the mushaf, with nothing but the stop mark between them, the
+    run is kept as one span so the card carries both verses under the single label."""
+    for m in QURAN.finditer(flat):
+        start = m.end()
+        stop = first_stop(flat, start)
+        if stop <= start:
+            continue
+        v = verify(flat[start:stop], qtext, verses=qverses)
+        if not v:
+            continue
+        run = v
+        cur = stop
+        while True:
+            nxt = cur + 1
+            while nxt < len(flat) and flat[nxt] in ' .؛،:':
+                nxt += 1
+            end = first_stop(flat, nxt)
+            if end <= nxt:
+                break
+            w = match_norm(flat[nxt:end]).split()
+            if len(w) < 3 or (' ' + ' '.join(w) + ' ') not in qtext:
+                break
+            run = run + ' ' + ' '.join(w)
+            cur = end
+        yield run
+
+
 def build(db_path, quran, hadith, poetry=None):
     """Write the citation table for one pack. Returns (candidates, kept, dropped)."""
     db = sqlite3.connect(db_path)
@@ -209,11 +238,11 @@ def build(db_path, quran, hadith, poetry=None):
     for eid, body in db.execute("SELECT id, body FROM entry"):
         for raw in spans(body, QURAN):
             seen += 1
-            v = verify(raw, qtext, verses=qverses)
-            if v:
-                rows.append((eid, 'QURAN', v))
-            else:
-                dropped += 1
+            if verify(raw, qtext, verses=qverses):
+                continue          # counted with its run below
+            dropped += 1
+        for run in quran_runs(app_norm(body), qtext, qverses):
+            rows.append((eid, 'QURAN', run))
         for raw in spans(body, WEAK_QURAN):
             seen += 1
             q = match_norm(raw)
