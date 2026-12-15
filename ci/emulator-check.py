@@ -312,6 +312,10 @@ try:
     wait(next_word, 45, 'browse moved to next word')
 except AssertionError as e:
     print('WARN (known flaky, does not block):', e)
+    # the stray press took the app home, so put it back where the rest of the run expects it
+    sh('am', 'force-stop', PKG); time.sleep(1)
+    go(browse='lisan'); wait(lambda: by_id('browse_item'), 60, 'browse after relaunch')
+    tap(by_id('browse_mode')[0]); wait(lambda: by_id('browse_headword'), 30, 'entry-by-entry after relaunch')
 tap(by_id('act_prev')[0])
 wait(lambda: (by_id('browse_headword') or [{}])[0].get('text') == h1, 20, 'browse back from prev')
 tap(by_id('browse_mode')[0]); wait(lambda: by_id('browse_item'), 30, 'back to continuous')
