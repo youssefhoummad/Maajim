@@ -405,6 +405,18 @@ open_lisan('طيب')
 assert reach('cite_hadith'), 'a verified hadith is drawn in its card'
 shot('43-citation-hadith')
 
+# Poetry verifies the same way, and القاموس proves it from its own asterisk-marked lines: the verse
+# on this page is in the corpus, so it draws as a card instead of running on as prose.
+sh('am', 'force-stop', PKG); time.sleep(1)
+open_lisan('دحرض', pack='القاموس المحيط')
+assert reach('cite_poetry'), 'القاموس draws a verified poetry card'
+shot('42k-qamus-poetry')
+
+sh('am', 'force-stop', PKG); time.sleep(1)
+open_lisan('مطرن')
+assert reach('cite_poetry'), 'لسان draws a verified poetry card'
+shot('42l-lisan-poetry')
+
 # The mushaf face on a long ayah: the line box and the braces have to hold up.
 sh('am', 'force-stop', PKG); time.sleep(1)
 # The mushaf face is proven on the كوب cards above. This check used to open a long-ayah entry by
@@ -550,7 +562,9 @@ sh('wm', 'size', '1080x2200'); sh('wm', 'density', '420'); time.sleep(3)
 sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('كوب')
 assert by_id('cite_quran'), 'a verified ayah is drawn in its card'
-assert not by_id('cite_poetry'), 'the verse stays prose until the diwans are indexed'
+# poetry is indexed now, but this page's verse is not in the corpus, so it stays prose: a miss is
+# never a wrong tag
+assert not by_id('cite_poetry'), 'a verse the corpus does not hold stays prose'
 shot('42-citations-verified-quran')
 sh('am', 'force-stop', PKG); time.sleep(1)
 # The mushaf face is proven on the كوب cards above. This check used to open a long-ayah entry by
