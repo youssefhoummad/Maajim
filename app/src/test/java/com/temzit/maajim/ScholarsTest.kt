@@ -25,6 +25,14 @@ class ScholarsTest {
         assertEquals(1, found("عطاء: كذا وكذا").size)
     }
 
+    @Test fun aNameAsTheSubjectOfAReportingVerbIsMarked() {
+        // his ruling on the review sheet: the evidence can sit after the name
+        assertEquals(1, found("صحف الليث الحرف").size)
+        assertEquals(1, found("حمل الخليل الواحد").size)
+        assertEquals(1, found("أنكر أبو سعيد الضرير").size)
+        assertTrue(found("هذا عطاءٌ من الله").isEmpty())
+    }
+
     @Test fun editorNotesAreNeverMarked() {
         val t = "الأزهري[[. قال الأزهري إلخ]]: كذا"
         assertEquals(listOf("الأزهري"), found(t))

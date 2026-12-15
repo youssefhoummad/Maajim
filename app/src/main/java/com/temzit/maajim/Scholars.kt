@@ -50,11 +50,27 @@ object Scholars {
         "ابو بكر", "ابو سعيد",
     )
 
-    /** What introduces an attribution in this book: "قال الأزهري:"، "عن الليث:"، "حكى ثعلب:". */
-    private val verbs = listOf(
-        "قال ", "وقال ", "عن ", "حكي ", "وحكي ", "روي ", "وروي ", "انشد ", "وانشد ",
-        "اخبر ", "واخبر ", "ذكر ", "وذكر ", "زعم ", "وزعم ", "حدث ", "وحدث ",
-        "سئل ", "وسئل ", "اجاب ", "واجاب ", "سمعت ",
+    /** What hands a report to a man, so a name right after it is a name. */
+    private val reports = setOf(
+        "قال", "وقال", "قاله", "وقاله", "عن", "وعن", "روي", "وروي", "روى", "وروى", "رواه", "ورواه",
+        "يروي", "حدث", "حدثنا", "وحدثنا", "اخبر", "اخبرنا", "ذكر", "وذكر", "ذكره", "وذكره", "حكي",
+        "وحكي", "حكاه", "وحكاه", "سمع", "سمعت", "نقل", "حدثني", "اخبرني", "صحف", "وصحف", "فسر",
+        "وفسر", "جعله", "اختيار", "واختيار", "اختار", "واختار", "غير", "وغير", "خالفه", "وافقه",
+        "تابعه", "زاد", "وزاد", "اسقط", "انشد", "وانشد", "مثل", "ومثل", "قرا", "وقرا", "قالوا", "يقول",
+    )
+
+    /** Verbs whose subject is the man: "حمل الخليل الواحد"، "أنكر أبو سعيد"، "أقرأه أبو سعيد".
+     *  His ruling on the review sheet marked these as names: the evidence sits after the name. */
+    private val subjects = setOf(
+        "حمل", "وحمل", "انكر", "وانكر", "اقرا", "اقراه", "واستعاره", "استعار", "استعاره", "ذهب",
+        "وذهب", "انطلق", "فانطلق", "امر", "امره", "راي", "وراي", "يفيد", "تفيد", "كان", "فان",
+        "وكان", "وهم", "توهم", "راه", "وراه", "ابي", "وابي",
+    )
+
+    /** Prepositions: a word after one of these is being talked about, not quoted from. */
+    private val preps = setOf(
+        "من", "ب", "ل", "في", "علي", "الي", "مع", "عند", "بعد", "قبل", "كل", "هذا", "ذلك", "اي",
+        "لولا", "يصير", "اليه", "فيه", "منه", "به", "له",
     )
 
     private fun noteRanges(line: String): List<IntRange> {
@@ -70,12 +86,26 @@ object Scholars {
 
     private fun inNote(notes: List<IntRange>, pos: Int) = notes.any { pos >= it.first && pos <= it.last }
 
+    private fun words(s: String): List<String> =
+        s.split(' ', '\n', '\t').map { w -> w.filter { it in '\u0621'..'\u064A' } }.filter { it.isNotEmpty() }
+
+    /** Is this occurrence the man or the ordinary word? The sheet he ruled on set the shape: a name
+     *  stands where the book hands a report to it, or where it is the subject of a reporting verb;
+     *  the same string after a preposition is the common noun. A doubtful occurrence stays plain. */
     private fun attributed(norm: String, start: Int, end: Int): Boolean {
-        val before = norm.substring(0, start)
-        if (verbs.any { before.endsWith(it) }) return true
-        val after = if (end < norm.length) norm[end] else ' '
-        val prev = if (start > 0) norm[start - 1] else ' '
-        return after == ':' && (prev == ' ' || prev == '\n' || prev == '؛' || prev == '.' || prev == '،' || start == 0)
+        val before = words(norm.substring(0, start))
+        val after = words(if (end < norm.length) norm.substring(end) else "")
+        val prev = before.lastOrNull() ?: ""
+        val nxt = after.firstOrNull() ?: ""
+        if (nxt == "بن" || nxt == "ابن") return true
+        if (prev in reports) return true
+        if (prev in subjects) return true
+        if (nxt in subjects || nxt in reports) return true
+        // "عطاء: كذا" - the book names the man, then gives his words
+        val afterChar = if (end < norm.length) norm[end] else ' '
+        if (afterChar == ':') return true
+        if (prev in preps) return false
+        return false
     }
 
     /** Ranges of scholar names, as indices into the original string. */
