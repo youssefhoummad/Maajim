@@ -17,7 +17,7 @@ data class PackInfo(
 class PackStore(private val ctx: Context) {
     private companion object {
         /** Bumped whenever the bundled packs change in a way an installed copy must pick up. */
-        const val BundledPackRev = 3
+        const val BundledPackRev = 4
         /** Bundled up to 0.1.14, no longer shipped: كتاب العين, معجم الغني, جمهرة اللغة. */
         val DroppedPacks = listOf("ayn", "ghani", "jamhara")
     }
@@ -58,6 +58,23 @@ class PackStore(private val ctx: Context) {
                 m as Map<String, Set<String>>
             }
         }.getOrDefault(emptyMap())
+    }
+
+    /**
+     * Which occurrences of which name are the man, decided by the build: name -> the ordinals of its
+     * occurrences on this page that are the scholar rather than the ordinary word. A pack built
+     * before the scholar index returns an empty map, and then the older word-list rule still runs.
+     */
+    @Synchronized
+    fun scholars(id: String, entryId: Long): Map<String, Set<Int>>? {
+        val d = db(id) ?: return null
+        return runCatching {
+            d.rawQuery("SELECT name, ord FROM scholar WHERE entry_id=?", arrayOf(entryId.toString())).use { c ->
+                val m = HashMap<String, MutableSet<Int>>()
+                while (c.moveToNext()) m.getOrPut(c.getString(0)) { HashSet() }.add(c.getInt(1))
+                m as Map<String, Set<Int>>
+            }
+        }.getOrNull()      // null when the pack has no scholar table, empty when this entry has none
     }
 
     @Synchronized

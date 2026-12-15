@@ -38,6 +38,7 @@ fun EntryBody(
     packId: String,
     body: String,
     verified: Map<String, Set<String>>? = null,
+    scholars: Map<String, Set<Int>>? = null,
     headword: String?,
     terms: List<String>,
     hl: Color,
@@ -84,6 +85,7 @@ fun EntryBody(
                     else -> {
                         ScholarText(
                             text = b.text + if (trailingEllipsis && last) " \u2026" else "",
+                            decided = scholars,
                             terms = terms, hl = hl,
                             headword = if (lead) headword else null,
                             leadColor = leadColor, fam = fam, size = size, lineHeight = lineHeight,

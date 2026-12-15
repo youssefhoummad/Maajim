@@ -33,6 +33,14 @@ class ScholarsTest {
         assertTrue(found("هذا عطاءٌ من الله").isEmpty())
     }
 
+    @Test fun thePacksDecisionIsTheOnlyAuthority() {
+        val t = "قال عطاء: كذا، وهذا عطاءٌ من الله"
+        // the pack says the first occurrence is the man and the second is not
+        assertEquals(1, Scholars.spans(t, mapOf("عطاء" to setOf(0))).size)
+        // a pack whose table says this entry has no names tags nothing, even where the rule would
+        assertTrue(Scholars.spans(t, emptyMap()).isEmpty())
+    }
+
     @Test fun editorNotesAreNeverMarked() {
         val t = "الأزهري[[. قال الأزهري إلخ]]: كذا"
         assertEquals(listOf("الأزهري"), found(t))

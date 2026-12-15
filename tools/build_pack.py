@@ -86,7 +86,7 @@ def finish(db, pid, p, n, nforms, path, lic=LICENSE, cite=None, kind=None):
     db.execute('CREATE INDEX idx_path ON entry(path1, path2)'); db.execute('CREATE INDEX idx_plain ON entry(hw_plain)'); db.execute('CREATE INDEX idx_hw ON entry(hw_norm)'); db.execute('CREATE INDEX idx_root ON entry(root_norm)')
     db.execute('CREATE INDEX idx_form ON form(w_norm)')
     man = dict(id=pid, title=p['title'], author=p['author'], kind=kind or p['kind'], order=p['order'], entries=n, forms=nforms,
-      format=1, rev=3, license=lic, citation=cite or 'لا تتوفر أرقام الأجزاء والصفحات في هذا المصدر؛ يُحال إلى المعجم والمادة فقط.')
+      format=1, rev=4, license=lic, citation=cite or 'لا تتوفر أرقام الأجزاء والصفحات في هذا المصدر؛ يُحال إلى المعجم والمادة فقط.')
     for k, v in man.items(): db.execute('INSERT INTO meta VALUES(?,?)', (k, json.dumps(v, ensure_ascii=False)))
     db.commit()
     # the citation index, for every pack: every candidate the display-time recogniser would draw is
@@ -96,6 +96,10 @@ def finish(db, pid, p, n, nforms, path, lic=LICENSE, cite=None, kind=None):
     seen, kept, dropped = citation_index.build(
         path, citation_index.quran_corpus(), citation_index.hadith_corpus(), citation_index.poetry_corpus())
     print(pid, 'citations:', seen, 'candidates,', kept, 'verified,', dropped, 'dropped', citation_index.counts(path))
+    # the scholar names, decided here for the same reason: the app draws what the pack holds
+    import scholar_index
+    ns = scholar_index.build(path)
+    print(pid, 'scholars:', ns, 'occurrences in', scholar_index.counts(path)[1], 'entries')
     db.execute('VACUUM'); db.close()
     out = f'{OUT}/{pid}.maj'
     with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:

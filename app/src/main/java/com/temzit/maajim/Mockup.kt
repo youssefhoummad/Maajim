@@ -457,6 +457,8 @@ fun BrowseScreen(vm: MainViewModel) {
                     androidx.compose.foundation.layout.Box(Modifier.padding(14.dp)) {
                         EntryBody(
                             packId = e.packId, body = body, headword = e.headword,
+                            verified = remember(e.packId, e.entryId) { vm.store.citations(e.packId, e.entryId) },
+                            scholars = remember(e.packId, e.entryId) { vm.store.scholars(e.packId, e.entryId) },
                             terms = emptyList(), hl = MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f),
                             fam = entryFontOf(vm.entryFont, vm.customFont),
                             size = vm.entrySize.sp, lineHeight = (vm.entrySize * vm.lineSpacing).sp,
@@ -637,6 +639,7 @@ fun ContinuousBook(vm: MainViewModel, modifier: Modifier) {
                     EntryBody(
                         packId = vm.browsePack ?: "", body = body, headword = r.headword,
                         verified = remember(vm.browsePack, r.id) { vm.store.citations(vm.browsePack ?: "", r.id) },
+                        scholars = remember(vm.browsePack, r.id) { vm.store.scholars(vm.browsePack ?: "", r.id) },
                         terms = emptyList(), hl = MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f),
                         fam = entryFontOf(vm.entryFont, vm.customFont),
                         size = vm.entrySize.sp, lineHeight = (vm.entrySize * vm.lineSpacing).sp,

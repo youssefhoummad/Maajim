@@ -108,22 +108,31 @@ object Scholars {
         return false
     }
 
-    /** Ranges of scholar names, as indices into the original string. */
-    fun spans(text: String): List<IntRange> {
+    /** Ranges of scholar names, as indices into the original string.
+     *
+     *  [decided] is the pack's own answer: name -> the ordinals of its occurrences that the build
+     *  found to be the man. When the pack carries it, it is the only authority, because the same
+     *  decision has to come out the same on every phone. A pack built before the scholar index has
+     *  no table, and then the word lists and the attribution rule still run. */
+    fun spans(text: String, decided: Map<String, Set<Int>>? = null): List<IntRange> {
         val (norm, map) = Normalizer.normWithMap(text)
         if (norm.isEmpty()) return emptyList()
         val notes = noteRanges(text)
         val out = ArrayList<IntRange>()
-        for ((names, onlyAttributed) in listOf(everywhere to false, attributionOnly to true)) {
-            for (name in names) {
-                val rx = Regex("(?<![\\u0621-\\u064A])" + Regex.escape(name) + "(?![\\u0621-\\u064A])")
-                for (m in rx.findAll(norm)) {
-                    if (onlyAttributed && !attributed(norm, m.range.first, m.range.last + 1)) continue
-                    val s = map[m.range.first]
-                    val e = map[m.range.last] + 1
-                    if (inNote(notes, s)) continue
-                    if (s < e && e <= text.length) out.add(s..(e - 1))
-                }
+        val plan: List<Triple<String, Set<Int>?, Boolean>> =
+            if (decided != null) decided.map { Triple(it.key, it.value, false) }
+            else everywhere.map { Triple(it, null, false) } + attributionOnly.map { Triple(it, null, true) }
+        for ((name, ords, onlyAttributed) in plan) {
+            val rx = Regex("(?<![\\u0621-\\u064A])" + Regex.escape(name) + "(?![\\u0621-\\u064A])")
+            var ord = 0
+            for (m in rx.findAll(norm)) {
+                val thisOrd = ord++
+                if (ords != null && thisOrd !in ords) continue
+                if (ords == null && onlyAttributed && !attributed(norm, m.range.first, m.range.last + 1)) continue
+                val st = map[m.range.first]
+                val en = map[m.range.last] + 1
+                if (inNote(notes, st)) continue
+                if (st < en && en <= text.length) out.add(st..(en - 1))
             }
         }
         out.sortBy { it.first }
@@ -144,6 +153,7 @@ object Scholars {
 @Composable
 fun ScholarText(
     text: String,
+    decided: Map<String, Set<Int>>? = null,
     terms: List<String>,
     hl: Color,
     headword: String?,
@@ -153,7 +163,7 @@ fun ScholarText(
     lineHeight: TextUnit,
     tag: String? = null,
 ) {
-    val spans = remember(text) { Scholars.spans(text) }
+    val spans = remember(text, decided) { Scholars.spans(text, decided) }
     val ann = remember(text, terms, headword) {
         val base = highlight(text, terms, hl)
         val withHead = if (headword != null) leadHeadword(text, headword, base, leadColor) else base

@@ -269,6 +269,7 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
                                 EntryBody(
                                     packId = e.packId, body = body,
                                     verified = remember(e.packId, e.entryId) { vm.store.citations(e.packId, e.entryId) },
+                                    scholars = remember(e.packId, e.entryId) { vm.store.scholars(e.packId, e.entryId) },
                                     headword = e.headword,
                                     terms = terms, hl = hl, fam = fam,
                                     size = vm.entrySize.sp, lineHeight = (vm.entrySize * vm.lineSpacing).sp,
