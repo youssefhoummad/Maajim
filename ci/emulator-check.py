@@ -124,8 +124,41 @@ def cold_start(tag, night, phases):
     adb('pull', '/sdcard/%s.mp4' % tag, 'screenshots/%s.mp4' % tag)
     assert os.path.exists('screenshots/%s.mp4' % tag), 'recording pulled: ' + tag
 
-cold_start('splash-light', 'no', ((0.30, '49-splash-1-book'), (0.75, '50-splash-2-roots'), (1.05, '51-splash-3-stars'), (1.45, '52-splash-4-pulse')))
-cold_start('splash-dark', 'yes', ((0.30, '53-splash-dark-1-book'), (0.75, '54-splash-dark-2-roots'), (1.05, '55-splash-dark-3-stars'), (1.45, '56-splash-dark-4-pulse')))
+def px_diff(a, b):
+    from PIL import Image, ImageChops
+    A = Image.open('screenshots/%s.png' % a).convert('RGB')
+    B = Image.open('screenshots/%s.png' % b).convert('RGB')
+    if A.size != B.size:
+        return A.size[0] * A.size[1]
+    return sum(1 for p in ImageChops.difference(A, B).getdata() if sum(p) > 30)
+
+
+def splash_frames(tag, night, names):
+    """Frames from the moment the splash is on screen, so they land inside its 1.5s whatever the cold
+    start does before it; and the splash must be gone once the packs are loaded."""
+    sh('cmd', 'uimode', 'night', night); time.sleep(4)
+    sh('am', 'force-stop', PKG); time.sleep(1.5)
+    sh('am', 'start', '-n', PKG + '/.MainActivity')
+    wait(lambda: by_id('splash'), 40, 'splash on screen for ' + tag)
+    t0 = time.time()
+    for offset, name in zip((0.05, 0.35, 0.65, 0.95), names):
+        while time.time() - t0 < offset:
+            time.sleep(0.02)
+        shot(name)
+    wait(lambda: any('مادة في' in t for t in texts()), 240, 'home after ' + tag)
+    assert not by_id('splash'), ('the splash leaves once the packs are loaded', tag)
+
+
+splash_frames('splash-light', 'no', ('49-splash-1-book', '50-splash-2-roots', '51-splash-3-stars', '52-splash-4-pulse'))
+splash_frames('splash-dark', 'yes', ('53-splash-dark-1-book', '54-splash-dark-2-roots', '55-splash-dark-3-stars', '56-splash-dark-4-pulse'))
+# real animation, not four stills cut together: every phase differs from the one before it
+for a, b in (('49-splash-1-book', '50-splash-2-roots'), ('50-splash-2-roots', '51-splash-3-stars'),
+             ('51-splash-3-stars', '52-splash-4-pulse')):
+    d = px_diff(a, b)
+    assert d > 15000, ('the phases are real frames, not one still', a, b, d)
+# and light and dark are two paintings, not one gradient tinted
+d = px_diff('49-splash-1-book', '53-splash-dark-1-book')
+assert d > 400000, ('the light and dark splashes differ in colour', d)
 sh('cmd', 'uimode', 'night', 'no'); time.sleep(3)
 no_indic_digits()
 go(tab='search'); time.sleep(3.5); shot('01b-search-empty')
@@ -437,7 +470,7 @@ time.sleep(2.0)
 saw_card = bool(by_id('cite_hadith'))
 found = False
 for _ in range(8):
-    if not found and any('كلفنا' in t for t in texts()):
+    if not found and any('كلفنا' in plain_ar(t) for t in texts()):
         found = True
     if not saw_card and by_id('cite_hadith'):
         saw_card = True

@@ -19,6 +19,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.geometry.Offset
 import kotlin.math.PI
 import kotlin.math.cos
@@ -92,25 +97,119 @@ fun BookGlyph(modifier: Modifier, color: Color = Gold) {
 
 @Composable
 fun SplashScreen() {
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(PetrolDark, Petrol, Color(0xFF0D2E2A)))), contentAlignment = Alignment.Center) {
+    // His four phases over 1.5s, and two paintings rather than one gradient tinted: the light splash
+    // is cream with deep-petrol ink, the dark one is petrol with gold. Every mark below is a function
+    // of one clock, so the phases flow into each other instead of cutting.
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val ink = if (dark) Gold else Color(0xFF17564F)
+    val accent = if (dark) Color(0xFFD8B979) else Color(0xFFB99458)
+    val bg = if (dark) Brush.verticalGradient(listOf(Color(0xFF06201E), Color(0xFF0B3B36), Color(0xFF0D2E2A)))
+             else Brush.verticalGradient(listOf(Color(0xFFFDFBF4), Color(0xFFF6F2E6), Color(0xFFEFE8D7)))
+    val clock = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { clock.animateTo(1f, tween(1500, easing = LinearEasing)) }
+    Box(Modifier.fillMaxSize().background(bg).testTag("splash"), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
-            val w = size.width; val h = size.height
-            var x = 0f; var i = 0
-            while (x < w * 0.22f) { val bh = h * (0.14f + 0.05f * ((i * 7) % 4)); drawRoundRect(Gold.copy(alpha = 0.10f), Offset(x, h - bh), androidx.compose.ui.geometry.Size(w * 0.035f, bh), androidx.compose.ui.geometry.CornerRadius(4f)); x += w * 0.045f; i++ }
-            x = w; i = 0
-            while (x > w * 0.78f) { val bh = h * (0.12f + 0.05f * ((i * 5) % 4)); x -= w * 0.045f; drawRoundRect(Gold.copy(alpha = 0.10f), Offset(x, h - bh), androidx.compose.ui.geometry.Size(w * 0.035f, bh), androidx.compose.ui.geometry.CornerRadius(4f)); i++ }
+            val t = clock.value
+            val w = size.width
+            val h = size.height
             val cx = w / 2
-            val p = Path().apply { moveTo(cx - w * 0.30f, h); lineTo(cx - w * 0.30f, h * 0.90f); cubicTo(cx - w * 0.30f, h * 0.80f, cx - w * 0.06f, h * 0.82f, cx, h * 0.76f); cubicTo(cx + w * 0.06f, h * 0.82f, cx + w * 0.30f, h * 0.80f, cx + w * 0.30f, h * 0.90f); lineTo(cx + w * 0.30f, h) }
-            drawPath(p, Gold.copy(alpha = 0.25f), style = Stroke(width = 2.dp.toPx()))
+            val cy = h * 0.42f
+            val bw = w * 0.20f
+            val bh = h * 0.075f
+            // phase 1: the book draws itself, page edge then the other
+            val bookP = (t / 0.33f).coerceIn(0f, 1f)
+            // phase 2: roots grow under the spine, each on its own stagger
+            val rootsP = ((t - 0.30f) / 0.34f).coerceIn(0f, 1f)
+            // phase 3: stars rise around the mark
+            val starsP = ((t - 0.60f) / 0.28f).coerceIn(0f, 1f)
+            // phase 4: the mark pulses, twice
+            val pulseP = ((t - 0.84f) / 0.16f).coerceIn(0f, 1f)
+            // the shelf the splash stands on, faint from the start
+            var x = 0f
+            var i = 0
+            while (x < w * 0.22f) {
+                val bar = h * (0.10f + 0.04f * ((i * 7) % 4)) * (0.6f + 0.4f * bookP)
+                drawRoundRect(accent.copy(alpha = 0.10f), Offset(x, h - bar), androidx.compose.ui.geometry.Size(w * 0.035f, bar), androidx.compose.ui.geometry.CornerRadius(4f))
+                x += w * 0.045f; i++
+            }
+            x = w; i = 0
+            while (x > w * 0.78f) {
+                val bar = h * (0.08f + 0.04f * ((i * 5) % 4)) * (0.6f + 0.4f * bookP)
+                x -= w * 0.045f
+                drawRoundRect(accent.copy(alpha = 0.10f), Offset(x, h - bar), androidx.compose.ui.geometry.Size(w * 0.035f, bar), androidx.compose.ui.geometry.CornerRadius(4f))
+                i++
+            }
+            // the two pages, drawn in order by one measure so the pen appears to travel
+            val pages = Path().apply {
+                moveTo(cx, cy - bh * 0.30f)
+                cubicTo(cx - bw * 0.55f, cy - bh * 0.95f, cx - bw, cy - bh * 0.70f, cx - bw, cy - bh * 0.55f)
+                lineTo(cx - bw, cy + bh * 0.55f)
+                cubicTo(cx - bw * 0.60f, cy + bh * 0.30f, cx - bw * 0.25f, cy + bh * 0.20f, cx, cy + bh * 0.42f)
+                cubicTo(cx + bw * 0.25f, cy + bh * 0.20f, cx + bw * 0.60f, cy + bh * 0.30f, cx + bw, cy + bh * 0.55f)
+                lineTo(cx + bw, cy - bh * 0.55f)
+                cubicTo(cx + bw, cy - bh * 0.70f, cx + bw * 0.55f, cy - bh * 0.95f, cx, cy - bh * 0.30f)
+            }
+            val pm = androidx.compose.ui.graphics.PathMeasure()
+            pm.setPath(pages, false)
+            if (bookP > 0f) {
+                val drawn = Path()
+                pm.getSegment(0f, pm.length * bookP, drawn, true)
+                drawPath(drawn, ink, style = Stroke(width = 3.2f.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+            }
+            // the spine, once the pages are drawn
+            if (bookP >= 0.98f) drawLine(ink, Offset(cx, cy - bh * 0.30f), Offset(cx, cy + bh * 0.42f), strokeWidth = 2.4f.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            // roots: five curves, each revealed by its own share of the phase
+            if (rootsP > 0f) {
+                val spread = bw * 0.95f
+                for (k in 0 until 5) {
+                    val f = ((rootsP - k * 0.07f) / 0.65f).coerceIn(0f, 1f)
+                    if (f <= 0f) continue
+                    val dx = (-spread + 2f * spread * k / 4f)
+                    val root = Path().apply {
+                        moveTo(cx, cy + bh * 0.42f)
+                        cubicTo(cx + dx * 0.25f, cy + bh * 0.95f, cx + dx * 0.70f, cy + bh * 1.25f, cx + dx, cy + bh * (1.70f + 0.10f * (k % 2)))
+                    }
+                    val rm = androidx.compose.ui.graphics.PathMeasure()
+                    rm.setPath(root, false)
+                    val seg = Path()
+                    rm.getSegment(0f, rm.length * f, seg, true)
+                    drawPath(seg, ink.copy(alpha = 0.55f + 0.45f * f), style = Stroke(width = 2.2f.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                }
+            }
+            // stars: twelve points rising and twinkling, each with its own phase of the twinkle
+            if (starsP > 0f) {
+                val rad = minOf(w, h) * 0.26f
+                for (k in 0 until 12) {
+                    val a = -PI.toFloat() / 2f + k * (2f * PI.toFloat() / 12f) + 0.28f
+                    val sx = cx + cos(a) * rad * 1.25f
+                    val sy = cy + sin(a) * rad * 0.80f - h * 0.02f * starsP
+                    val twinkle = 0.55f + 0.45f * sin((t * 9f + k).toDouble()).toFloat()
+                    val alpha = starsP * twinkle
+                    val r = 2.4f.dp.toPx() * (0.5f + 0.5f * starsP)
+                    drawCircle(accent.copy(alpha = alpha * 0.9f), r, Offset(sx, sy))
+                    drawLine(accent.copy(alpha = alpha * 0.5f), Offset(sx - r * 2.2f, sy), Offset(sx + r * 2.2f, sy), strokeWidth = 1.2f.dp.toPx())
+                    drawLine(accent.copy(alpha = alpha * 0.5f), Offset(sx, sy - r * 2.2f), Offset(sx, sy + r * 2.2f), strokeWidth = 1.2f.dp.toPx())
+                }
+            }
+            // the pulse: two rings leaving the mark
+            if (pulseP > 0f) {
+                val base = bw * 1.05f
+                for (k in 0 until 2) {
+                    val f = ((pulseP - k * 0.18f) / 0.82f).coerceIn(0f, 1f)
+                    if (f <= 0f) continue
+                    drawCircle(ink.copy(alpha = 0.35f * (1f - f)), base * (0.55f + 1.15f * f), Offset(cx, cy + bh * 0.10f), style = Stroke(width = 1.6f.dp.toPx()))
+                }
+            }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(32.dp)) {
-            BookGlyph(Modifier.size(150.dp, 110.dp))
+            Spacer(Modifier.height(150.dp))
+            Text("معاجم", fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 64.sp, color = ink,
+                modifier = Modifier.alpha(((clock.value - 0.10f) / 0.25f).coerceIn(0f, 1f)))
             Spacer(Modifier.height(10.dp))
-            Text("معاجم", fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 72.sp, color = Gold)
-            Spacer(Modifier.height(18.dp))
-            Text("بوابتك إلى أصول الألفاظ\nوعوالم معانيها", color = Ivory, fontFamily = PlexFamily, fontSize = 18.sp, lineHeight = 28.sp, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(36.dp))
-            LinearProgressIndicator(Modifier.width(120.dp).testTag("splash_bar"), color = Gold, trackColor = Ivory.copy(alpha = 0.2f))
+            Text("بوابتك إلى أصول الألفاظ\nوعوالم معانيها",
+                color = ink.copy(alpha = 0.75f), fontFamily = PlexFamily, fontSize = 17.sp, lineHeight = 26.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.alpha(((clock.value - 0.28f) / 0.30f).coerceIn(0f, 1f)))
         }
     }
 }
