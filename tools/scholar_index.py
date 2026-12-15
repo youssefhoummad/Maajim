@@ -72,6 +72,8 @@ def attributed(norm, start, end):
     after = _words(norm[end:])
     prev = before[-1] if before else ''
     nxt = after[0] if after else ''
+    if start == 0:
+        return False        # the head of the entry is the lemma, which is the word itself
     if nxt in ('بن', 'ابن'):
         return True
     if prev in REPORTS or prev in SUBJECTS:

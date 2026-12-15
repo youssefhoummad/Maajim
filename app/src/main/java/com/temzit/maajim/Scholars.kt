@@ -108,6 +108,7 @@ object Scholars {
         val after = words(if (end < norm.length) norm.substring(end) else "")
         val prev = before.lastOrNull() ?: ""
         val nxt = after.firstOrNull() ?: ""
+        if (start == 0) return false    // the head of the entry is the lemma, the word itself
         if (nxt == "بن" || nxt == "ابن") return true
         if (prev in reports) return true
         if (prev in subjects) return true

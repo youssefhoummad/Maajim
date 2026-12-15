@@ -91,6 +91,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: signed-apk }
       - run: cp Maajim-*.apk app.apk
+      - run: pip install pillow      # the check reads the gold of the scholar names off the pixels
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

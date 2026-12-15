@@ -405,11 +405,41 @@ open_lisan('طيب')
 assert reach('cite_hadith'), 'a verified hadith is drawn in its card'
 shot('43-citation-hadith')
 
+# Scholar names: a confirmed name in attribution position is drawn gold, and the same word as
+# ordinary prose is not. This is the whole names feature in one assertion, on two known pages.
+def gold_pixels(name='gold'):
+    import io
+    from PIL import Image
+    png = subprocess.run(['adb', 'exec-out', 'screencap', '-p'], stdout=subprocess.PIPE, check=True).stdout
+    im = Image.open(io.BytesIO(png)).convert('RGB')
+    n = 0
+    for (r, g, b) in im.getdata():
+        if 150 < r < 235 and 110 < g < 195 and b < 115 and r - b > 85 and g - b > 55:
+            n += 1
+    return n
+
+sh('am', 'force-stop', PKG); time.sleep(1)
+open_lisan('ربب')
+time.sleep(1.5)
+shot('45-scholar-names')
+g = gold_pixels()
+assert g > 40, ('a confirmed name in attribution position is drawn gold', g)
+
+# ثعلب is a confirmed name, but on this page it is only the animal: nothing may be gold
+sh('am', 'force-stop', PKG); time.sleep(1)
+open_lisan('ثعلب')
+time.sleep(1.5)
+shot('45b-ordinary-word-plain')
+g2 = gold_pixels()
+assert g2 < 20, ('the ordinary word is not drawn gold', g2)
+
 # Poetry verifies the same way, and القاموس proves it from its own asterisk-marked lines: the verse
 # on this page is in the corpus, so it draws as a card instead of running on as prose.
 sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('دحرض', pack='القاموس المحيط')
 assert reach('cite_poetry'), 'القاموس draws a verified poetry card'
+lines = [n.get('text') or '' for n in nodes() if n.get('resource-id', '').endswith('poetry_line')]
+assert any(re.search('[\u064B-\u0652]', t) for t in lines), ('the poetry card keeps the book tashkeel', lines[:2])
 shot('42k-qamus-poetry')
 
 sh('am', 'force-stop', PKG); time.sleep(1)
