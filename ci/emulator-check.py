@@ -124,7 +124,12 @@ assert f and f[0].get('focused') == 'true', 'bottom bar search focuses the searc
 shot('01d-home-search-keyboard')
 hide_ime()
 # word search, orthographic level
-go(tab='search', q='كتب', level='ortho'); wait(lambda: by_id('result_count'), 30, 'results كتب'); time.sleep(2)
+go(tab='search', q='كتب', level='ortho')
+# wait for real hits, not just for the counter to exist: a fresh install extracts seven packs on
+# first launch, and a search that runs during that extraction answers zero
+def has_hits():
+    return bool(by_id('hit')) or any(re.search('نتيجة\\s*[1-9]', t) for t in texts())
+wait(has_hits, 240, 'results كتب'); time.sleep(2)
 shot('02-search-ortho'); no_indic_digits()
 # suggestions ride the keyboard: hidden while it is down, shown while it is up, gone when it hides
 assert not by_id('suggestions'), 'suggestions hidden while the keyboard is down'
