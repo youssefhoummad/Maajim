@@ -126,6 +126,10 @@ fun EntryBody(
             }
         } else {
             val paragraphs = remember(body) { body.split('\n').map { it.trim() }.filter { it.isNotEmpty() } }
+            // an entry with no citations still carries scholar names: the gold comes from the pack
+            // whether or not there is a card on the page
+            val plainMarks = remember(body, scholars) { if (scholars == null) null else Scholars.spans(body, scholars) }
+            var plainCursor = 0
             for ((pi, p) in paragraphs.withIndex()) {
                 val plain = Normalizer.plain(p)
                 val isQuote = listOf("قال الشاعر", "وقال الشاعر", "قال الراجز", "وقال الراجز", "وأنشد", "وأنشدني")
@@ -146,10 +150,21 @@ fun EntryBody(
                             textAlign = TextAlign.Justify, color = MaterialTheme.colorScheme.onSecondaryContainer,
                         )
                     }
-                } else Text(
-                    annotated, fontFamily = fam, fontSize = size, lineHeight = lineHeight,
-                    textAlign = TextAlign.Justify, color = MaterialTheme.colorScheme.onSurface,
-                )
+                } else {
+                    val at = if (plainMarks == null) -1 else body.indexOf(p, plainCursor)
+                    if (at >= 0) plainCursor = at + p.length
+                    val marks = when {
+                        plainMarks == null -> null
+                        at < 0 -> emptyList()
+                        else -> plainMarks.filter { it.first >= at && it.last < at + p.length }
+                            .map { (it.first - at)..(it.last - at) }
+                    }
+                    ScholarText(
+                        text = withEllipsis, spans = marks, terms = terms, hl = hl,
+                        headword = if (pi == 0) headword else null, leadColor = leadColor,
+                        fam = fam, size = size, lineHeight = lineHeight,
+                    )
+                }
             }
         }
     }
