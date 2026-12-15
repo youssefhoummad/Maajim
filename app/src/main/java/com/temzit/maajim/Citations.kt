@@ -220,6 +220,7 @@ object Citations {
 
     /** Where the first [words] words of the norm string end, never past [limit]. */
     private fun wordEnd(norm: String, from: Int, words: Int, limit: Int): Int {
+        if (from >= limit) return from
         var i = from; var seen = 0; var inWord = false
         while (i < limit) {
             val space = norm[i] == ' ' || norm[i] == '\n'

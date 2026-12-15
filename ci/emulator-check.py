@@ -41,9 +41,9 @@ def wait(cond, secs=60, what='condition'):
     try:
         import subprocess
         out = subprocess.run(['adb', 'logcat', '-d', '-t', '400'], capture_output=True, text=True).stdout
-        lines = [l for l in out.splitlines() if 'temzit' in l or 'FATAL' in l or 'AndroidRuntime' in l]
+        lines = [l for l in out.splitlines() if 'temzit' in l or 'FATAL' in l or 'AndroidRuntime' in l or 'Exception' in l]
         print('--- logcat tail ---')
-        print('\n'.join(lines[-40:]))
+        print('\n'.join(lines[-60:]) if lines else out.splitlines()[-40:])
     except Exception as e:
         print('logcat unavailable:', e)
     raise AssertionError('timeout: ' + what)
