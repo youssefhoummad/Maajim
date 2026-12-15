@@ -24,6 +24,24 @@ def plain_ar(s):
 
 def by_id(i): return [n for n in nodes() if n.get('resource-id') == i]
 def texts(): return [n.get('text') or '' for n in nodes()]
+def texts_in(tag):
+    """Every text drawn inside the tagged block. The tag is on a Row that holds the two hemistichs
+    and has no text of its own, so the card's bounds are the way in."""
+    ns = nodes()
+    box = None
+    for n in ns:
+        if (n.get('resource-id') or '').endswith(tag):
+            b = [int(x) for x in re.findall(r'\d+', n.get('bounds') or '')]
+            if len(b) == 4: box = b
+    if box is None: return []
+    out = []
+    for n in ns:
+        t = n.get('text') or ''
+        b = [int(x) for x in re.findall(r'\d+', n.get('bounds') or '')]
+        if not t or len(b) != 4: continue
+        if b[0] >= box[0] - 6 and b[1] >= box[1] - 6 and b[2] <= box[2] + 6 and b[3] <= box[3] + 6:
+            out.append(t)
+    return out
 def center(n):
     x1, y1, x2, y2 = map(int, re.findall(r'\d+', n.get('bounds'))); return (x1 + x2) // 2, (y1 + y2) // 2
 def tap(n): x, y = center(n); sh('input', 'tap', str(x), str(y)); time.sleep(1.5)
@@ -458,8 +476,11 @@ assert g2 < 20, ('the ordinary word is not drawn gold', g2, [t for t in texts() 
 sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('دحرض', pack='القاموس المحيط')
 assert reach('cite_poetry'), 'القاموس draws a verified poetry card'
-lines = [n.get('text') or '' for n in nodes() if n.get('resource-id', '').endswith('poetry_line')]
-assert any(re.search('[\u064B-\u0652]', t) for t in lines), ('the poetry card keeps the book tashkeel', lines[:2])
+lines = texts_in('cite_poetry')
+assert lines, ('the poetry card draws its lines', texts()[:6])
+# the corpus row is letters only, so a card built from the row would be bare: the book's own
+# pointed text is what proves the card draws the entry, not the index
+assert any(DIAC.search(t) for t in lines), ('the poetry card keeps the book tashkeel', lines[:3])
 shot('42k-qamus-poetry')
 
 sh('am', 'force-stop', PKG); time.sleep(1)
