@@ -37,17 +37,15 @@ import androidx.compose.ui.unit.dp
  */
 object Scholars {
 
-    val everywhere = listOf(
-        "الازهري", "ابو اسحاق", "ابو اسحق", "الفراء", "سيبويه", "سيبوبه", "الزجاج", "ابن بري",
-        "اللحياني", "ابن سيده", "ابن الاعرابي", "ابو حنيفه", "الاصمعي", "الاصعمي", "ابو زيد",
-        "الجوهري", "ابو منصور", "ابن الاثير", "المبرد", "ابن بزرج", "ابو الهيثم", "ابو عبيده",
-        "ابو العباس", "ابو عبيد", "ابن شميل", "ابن دريد", "ابن جني", "ابن السكيت", "الكسائي",
-        "ابن كيسان", "الاخفش", "السيرافي", "الفارسي", "ابو عمرو", "ابن قتيبه", "الخطابي", "الحربي",
-    )
+    // The fifteen names he confirmed against معجم المؤلفين. Nothing else is marked: the other
+    // thirty-four he left blank, and his silence is the answer. Every one of these is also an
+    // ordinary Arabic word or a name shared by several men, so the position rule still decides
+    // each occurrence.
+    val everywhere = emptyList<String>()
 
     val attributionOnly = listOf(
-        "عطاء", "كثير", "الحسن", "الليث", "ثعلب", "كراع", "شمر", "الخليل", "النضر", "يعقوب",
-        "ابو بكر", "ابو سعيد",
+        "ابو حنيفه", "الاصمعي", "الاصعمي", "ابو زيد", "ابن السكيت", "الاخفش", "السيرافي",
+        "الخطابي", "الحربي", "ثعلب", "شمر", "اللحياني", "ابن شميل", "ابن كيسان", "كراع",
     )
 
     /** What hands a report to a man, so a name right after it is a name. */

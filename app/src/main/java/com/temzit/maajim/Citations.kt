@@ -205,18 +205,22 @@ object Citations {
      *  prose trimmed off. Try the same trims here so a verified verse is drawn as a card, and keep the
      *  trimmed words so they can go back to the page where they belong. */
     private fun poetryMatch(v: Verse, verified: Set<String>): PoetryHit? {
+        // a stored row keeps its two halves apart with a bar, for the card; the match is on the words
+        val keys = verified.map { it.split(" | ").joinToString(" ") }.toSet()
         val sWords = v.sadr.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
         val aWords = v.ajuz.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
         if (sWords.isEmpty() || aWords.isEmpty()) return null
-        for (i in 0..minOf(6, sWords.size - 1)) {
+        // the book can run a whole clause of prose into the صدر before the verse starts, so the trim
+        // has to reach as far as the build's window did
+        for (i in 0..minOf(16, sWords.size - 1)) {
             val sadr = sWords.subList(i, sWords.size).joinToString(" ")
             val sk = key(sadr)
             if (sk.isEmpty()) continue
-            for (k in 0..minOf(12, aWords.size - 1)) {
+            for (k in 0..minOf(16, aWords.size - 1)) {
                 val ajuz = aWords.subList(0, aWords.size - k).joinToString(" ")
                 val ak = key(ajuz)
                 if (ak.isEmpty()) continue
-                if ("$sk $ak" in verified) {
+                if ("$sk $ak" in keys) {
                     return PoetryHit(
                         before = sWords.subList(0, i).joinToString(" "),
                         sadr = clean(sadr), ajuz = clean(ajuz),
@@ -226,6 +230,55 @@ object Citations {
             }
         }
         return null
+    }
+
+    /** A verse found in the entry body: where it sits, and its two halves. */
+    data class Located(val start: Int, val end: Int, val sadr: String, val ajuz: String)
+
+    /**
+     * Where a book wraps a verse across its column, a line-by-line parse cannot see it. This finds the
+     * verified verse in the whole body instead: the pack stores it letters only, so the same letters
+     * are sought in the body's letters and the span is cut out where they stand.
+     */
+    fun locatePoetry(body: String, rows: Set<String>): List<Located> {
+        if (rows.isEmpty() || body.isEmpty()) return emptyList()
+        val (norm, map) = Normalizer.normWithMap(body)
+        val key = StringBuilder()
+        val at = ArrayList<Int>()
+        for (i in norm.indices) {
+            val c = norm[i]
+            if (c == ' ') {
+                if (key.isNotEmpty() && key.last() != ' ') { key.append(' '); at.add(map[i]) }
+            } else if (c in '\u0621'..'\u064A') { key.append(c); at.add(map[i]) }
+        }
+        val k = key.toString()
+        if (k.isEmpty()) return emptyList()
+        val taken = ArrayList<IntRange>()
+        val out = ArrayList<Located>()
+        for (row in rows) {
+            val parts = row.split(" | ")
+            val want = parts.joinToString(" ").trim()
+            if (want.isEmpty()) continue
+            var pos = k.indexOf(want)
+            while (pos >= 0) {
+                val end = pos + want.length
+                val before = pos == 0 || k[pos - 1] == ' '
+                val after = end >= k.length || k[end] == ' '
+                val clash = taken.any { pos < it.last + 1 && end > it.first }
+                if (before && after && !clash) {
+                    taken.add(pos until end)
+                    val a = at[pos]
+                    val b = at[end - 1] + 1
+                    val sadr = if (parts.size > 1) parts[0].trim() else body.substring(a, b)
+                    val ajuz = if (parts.size > 1) parts[1].trim() else ""
+                    out.add(Located(a, b, sadr, ajuz))
+                    break
+                }
+                pos = k.indexOf(want, pos + 1)
+            }
+        }
+        out.sortBy { it.start }
+        return out
     }
 
     /** Letters only, so a quote matches however the book spaced or pointed it. */

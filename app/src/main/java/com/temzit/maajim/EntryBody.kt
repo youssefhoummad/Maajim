@@ -68,14 +68,30 @@ fun EntryBody(
                         listOf(Citations.Block(Citations.Kind.PROSE, text = body))
                     }
             }
+            // A book that wraps a verse across its column defeats the line parser: when it drew no
+            // verse but the pack holds one for this entry, find it in the whole body instead.
+            val poetryRows = verified["POETRY"] ?: emptySet()
+            val shown = if (blocks.none { it.kind == Citations.Kind.POETRY } && poetryRows.isNotEmpty()) {
+                val locs = Citations.locatePoetry(body, poetryRows)
+                if (locs.isEmpty()) blocks else buildList {
+                    var cut = 0
+                    for (l in locs) {
+                        if (l.start > cut) add(Citations.Block(Citations.Kind.PROSE, text = body.substring(cut, l.start)))
+                        add(Citations.Block(Citations.Kind.POETRY,
+                            verses = listOf(Citations.Verse(l.sadr, l.ajuz)), poet = ""))
+                        cut = l.end
+                    }
+                    if (cut < body.length) add(Citations.Block(Citations.Kind.PROSE, text = body.substring(cut)))
+                }
+            } else blocks
             // the pack decides names per entry, so resolve them once against the whole body and then
             // hand each paragraph only the marks that fall inside it
             val allMarks = remember(body, scholars) { if (scholars == null) null else Scholars.spans(body, scholars) }
             var cursor = 0
             var lead = true
             var tight = false
-            for ((bi, b) in blocks.withIndex()) {
-                val last = bi == blocks.lastIndex
+            for ((bi, b) in shown.withIndex()) {
+                val last = bi == shown.lastIndex
                 val at = if (allMarks == null || b.kind != Citations.Kind.PROSE) -1 else body.indexOf(b.text, cursor)
                 if (at >= 0) cursor = at + b.text.length
                 // the pack answered for this entry, so a paragraph it cannot be located in gets no

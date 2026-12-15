@@ -14,20 +14,28 @@ import sys
 
 import citation_index as ci
 
-# The string cannot be anything but this person: marked wherever it stands.
-EVERYWHERE = [
-    'الازهري', 'ابو اسحاق', 'ابو اسحق', 'الفراء', 'سيبويه', 'سيبوبه', 'الزجاج', 'ابن بري',
-    'اللحياني', 'ابن سيده', 'ابن الاعرابي', 'ابو حنيفه', 'الاصمعي', 'الاصعمي', 'ابو زيد',
-    'الجوهري', 'ابو منصور', 'ابن الاثير', 'المبرد', 'ابن بزرج', 'ابو الهيثم', 'ابو عبيده',
-    'ابو العباس', 'ابو عبيد', 'ابن شميل', 'ابن دريد', 'ابن جني', 'ابن السكيت', 'الكسائي',
-    'ابن كيسان', 'الاخفش', 'السيرافي', 'الفارسي', 'ابو عمرو', 'ابن قتيبه', 'الخطابي', 'الحربي',
-]
-
-# Also an ordinary Arabic word (عطاء a gift, كثير many, الليث a lion, ثعلب a fox): marked only
-# where the book attributes to it.
-ATTRIBUTED = [
-    'عطاء', 'كثير', 'الحسن', 'الليث', 'ثعلب', 'كراع', 'شمر', 'الخليل', 'النضر', 'يعقوب',
-    'ابو بكر', 'ابو سعيد',
+# The fifteen names he confirmed against معجم المؤلفين, and the entry he named for each. Nothing
+# else is tagged: the other thirty-four he left blank, and his silence is the answer, not an
+# invitation to decide. Every occurrence of these is still checked by the position rule below,
+# because the same string is also an ordinary word.
+CONFIRMED = [
+    # sheet الأعلام
+    'ابو حنيفه',      # النعمان بن ثابت (80-150)
+    'الاصمعي',        # عبد الملك الأصمعي (122-216)
+    'الاصعمي',        # the same man, the book's spelling variant
+    'ابو زيد',        # سعيد الأنصاري (119-215)
+    'ابن السكيت',     # يعقوب بن السكيت (186-244)
+    'الاخفش',         # سعيد (d. 215)
+    'السيرافي',       # الحسن السيرافي (284-368)
+    'الخطابي',        # حمد الخطابي (319-388)
+    'الحربي',         # إبراهيم الحربي (198-285)
+    'ثعلب',           # أحمد ثعلب (200-291)
+    'شمر',            # شمر بن حمدويه (d. 255)
+    # sheet الاسم الكامل
+    'اللحياني',       # علي بن المبارك (d. before 189)
+    'ابن شميل',       # النضر بن شميل (122-204)
+    'ابن كيسان',      # محمد بن أحمد بن كيسان (d. 299)
+    'كراع',           # علي بن الحسن الهناءي كراع النمل (d. after 307)
 ]
 
 REPORTS = {
@@ -86,7 +94,7 @@ def build(db_path):
         if not body:
             continue
         norm = ci.app_norm(body)
-        for names, gated in ((EVERYWHERE, False), (ATTRIBUTED, True)):
+        for names, gated in ((CONFIRMED, True),):
             for name in names:
                 start = norm.find(name)
                 if start < 0:

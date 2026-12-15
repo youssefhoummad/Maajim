@@ -9,9 +9,10 @@ class ScholarsTest {
 
     private fun found(text: String) = Scholars.spans(text).map { text.substring(it.first, it.last + 1) }
 
-    @Test fun unambiguousNameIsMarkedWhereverItStands() {
+    @Test fun aNameHeDidNotConfirmIsNotMarked() {
+        // his silence on the other thirty-four is the answer: no gold without an authority
         val t = "الأَزهري: كذا وكذا، وقال الأزهري في موضع آخر"
-        assertEquals(2, found(t).size)
+        assertTrue(found(t).isEmpty())
     }
 
     @Test fun ordinaryWordIsLeftAlone() {
@@ -20,17 +21,17 @@ class ScholarsTest {
     }
 
     @Test fun ambiguousNameIsMarkedOnlyWhenAttributed() {
-        assertEquals(1, found("قال عطاء: كذا").size)
-        assertTrue(found("هذا عطاءٌ من الله").isEmpty())
-        assertEquals(1, found("عطاء: كذا وكذا").size)
+        assertEquals(1, found("قال ثعلب: كذا").size)
+        assertTrue(found("رأيت ثعلباً في الوادي").isEmpty())
+        assertEquals(1, found("ثعلب: كذا وكذا").size)
     }
 
     @Test fun aNameAsTheSubjectOfAReportingVerbIsMarked() {
         // his ruling on the review sheet: the evidence can sit after the name
-        assertEquals(1, found("صحف الليث الحرف").size)
-        assertEquals(1, found("حمل الخليل الواحد").size)
-        assertEquals(1, found("أنكر أبو سعيد الضرير").size)
-        assertTrue(found("هذا عطاءٌ من الله").isEmpty())
+        assertEquals(1, found("صحف الحربي الحرف").size)
+        assertEquals(1, found("أنكر السيرافي الضرير").size)
+        assertEquals(1, found("حكى شمر عن الأصمعي").size)
+        assertTrue(found("رأيت ثعلباً في الوادي").isEmpty())
     }
 
     @Test fun thePacksDecisionIsTheOnlyAuthority() {
@@ -42,11 +43,11 @@ class ScholarsTest {
     }
 
     @Test fun editorNotesAreNeverMarked() {
-        val t = "الأزهري[[. قال الأزهري إلخ]]: كذا"
-        assertEquals(listOf("الأزهري"), found(t))
+        val t = "قال ثعلب[[. قال ثعلب إلخ]]: كذا"
+        assertEquals(listOf("ثعلب"), found(t))
     }
 
     @Test fun nameIsNotMarkedInsideALongerWord() {
-        assertTrue(found("والليثيُّ من الناس").isEmpty())
+        assertTrue(found("والثعلبيُّ من الناس").isEmpty())
     }
 }

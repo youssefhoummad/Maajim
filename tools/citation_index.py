@@ -377,7 +377,9 @@ def build(db_path, quran, hadith, poetry=None):
                         if hit:
                             break
                 if hit:
-                    rows.append((eid, 'POETRY', hit, src))
+                    # the two halves are stored with a bar between them: the app draws a bayt as
+                    # صدر and عجز, and where the book wrapped the verse it cannot find that split itself
+                    rows.append((eid, 'POETRY', sd + ' | ' + az, src))
                 else:
                     dropped += 1
     db.executemany("INSERT INTO citation VALUES (?,?,?,?)", rows)
