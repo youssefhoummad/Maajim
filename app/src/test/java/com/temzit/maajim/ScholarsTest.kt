@@ -23,7 +23,9 @@ class ScholarsTest {
     @Test fun ambiguousNameIsMarkedOnlyWhenAttributed() {
         assertEquals(1, found("قال ثعلب: كذا").size)
         assertTrue(found("رأيت ثعلباً في الوادي").isEmpty())
-        assertEquals(1, found("ثعلب: كذا وكذا").size)
+        // the head of an entry is the lemma, which is the word itself, so it is never a name
+        assertEquals(0, found("ثعلب: كذا وكذا").size)
+        assertEquals(1, found("قال غيره. ثعلب: كذا وكذا").size)
     }
 
     @Test fun aNameAsTheSubjectOfAReportingVerbIsMarked() {
