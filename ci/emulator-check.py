@@ -407,39 +407,48 @@ shot('43-citation-hadith')
 
 # Scholar names: a confirmed name in attribution position is drawn gold, and the same word as
 # ordinary prose is not. This is the whole names feature in one assertion, on two known pages.
-def gold_pixels(name='gold'):
+#
+# The gold counted here is Theme.Gold (#B99458) itself: the name's letters and the dotted rule
+# under them. Two other things on a page are gold-ish and would fool a loose match - the poet's
+# label on a poetry card, which is the same gold dimmed over the card (#9A7B3F on cream), and the
+# solid bar beside a quote block - so the match is tight to the exact colour, and the thresholds
+# are set against that: a name's dots alone run to hundreds of pixels, a dimmed label to none.
+def gold_pixels(tol=10):
     import io
     from PIL import Image
     png = subprocess.run(['adb', 'exec-out', 'screencap', '-p'], stdout=subprocess.PIPE, check=True).stdout
     im = Image.open(io.BytesIO(png)).convert('RGB')
     n = 0
     for (r, g, b) in im.getdata():
-        if 150 < r < 235 and 110 < g < 195 and b < 115 and r - b > 85 and g - b > 55:
+        if abs(r - 185) <= tol and abs(g - 148) <= tol and abs(b - 88) <= tol:
             n += 1
     return n
 
+# وخي hands a report to ثعلب near the head of its body: «وَقَالَ ثَعْلَبٌ: هُوَ الْقَصْدُ»
 sh('am', 'force-stop', PKG); time.sleep(1)
-open_lisan('ربب')
+open_lisan('وخي')
 # the body has to be on screen before the pixels mean anything: a white page would read as "no gold"
-wait(lambda: by_id('entry_body'), 25, 'entry body for ربب')
+wait(lambda: by_id('entry_body'), 25, 'entry body for وخي')
 time.sleep(2.5)
-shot('45-scholar-names')
-# the attribution sits well down a long entry, so walk the page: a viewport shows only its top
+# the name may sit below the fold, so walk the page, and measure before leaving a viewport
 g = gold_pixels()
 seen = [t for t in texts() if 'ثعلب' in t]
-for _ in range(6):
+for _ in range(4):
     if g > 40:
         break
     sh('input', 'swipe', '540', '1600', '540', '700', '250'); time.sleep(1.2)
     g = max(g, gold_pixels())
     seen += [t for t in texts() if 'ثعلب' in t]
+# the shot has to be taken where the gold was measured, or it shows a page without any
+shot('45-scholar-names')
 assert g > 40, ('a confirmed name in attribution position is drawn gold', g, seen[:2])
 
-# the same word as ordinary vocabulary: هجرس is «ولد الثعلب», the animal, and nothing on the page
-# is a report from a man, so nothing may be gold
+# the same word as ordinary vocabulary: هجرس is «ولد الثعلب», the animal, and the pack decides no
+# name anywhere in this entry, so nothing on the page may be gold
 sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('هجرس')
-time.sleep(1.5)
+wait(lambda: by_id('entry_body'), 25, 'entry body for هجرس')
+time.sleep(2.5)
 shot('45b-ordinary-word-plain')
 g2 = gold_pixels()
 assert g2 < 20, ('the ordinary word is not drawn gold', g2, [t for t in texts() if 'ثعلب' in t][:3])
