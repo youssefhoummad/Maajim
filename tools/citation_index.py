@@ -19,6 +19,7 @@ import sqlite3
 from ast import literal_eval
 import sys
 
+import quran_context
 import verse_context
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -486,6 +487,18 @@ def poetry_pair(flat, a, b, halves, per_source, shifts=(0, 1, 2)):
     return None
 
 
+_QC = None
+
+
+def quran_engine(quran):
+    """فهرس محرك الآيات، يُبنى مرة واحدة للبناء كله."""
+    global _QC
+    if _QC is None:
+        text, verses = quran
+        _QC = quran_context.index(verses, text, match_norm('بسم الله الرحمن الرحيم'))
+    return _QC
+
+
 def build(db_path, quran, hadith, poetry=None):
     """Write the citation table for one pack. Returns (candidates, kept, dropped)."""
     db = sqlite3.connect(db_path)
@@ -514,6 +527,18 @@ def build(db_path, quran, hadith, poetry=None):
                 rows.append((eid, 'QURAN', q, None))
             else:
                 dropped += 1
+        # محرك الآيات: آيةٌ كاملة يشهد لها سياقُ الاستشهاد حيث لم تبلغها صيغُ البناء القديمة.
+        # البسملة مستبعدة، والحديث والذكر مرفوضان، وما دون أربع كلمات لا يُوسم إلا بصيغة في سطره.
+        two, one, uniq = quran_engine(quran)
+        have_q = {r[2] for r in rows if r[0] == eid and r[1] == 'QURAN'}
+        qlines = body.split('\n')
+        for qli, qline in enumerate(qlines):
+            for v in quran_context.spans(qline, qlines[qli - 1] if qli else '', two, one, uniq,
+                                         match_norm, app_norm):
+                if any(v in h for h in have_q):
+                    continue
+                have_q.add(v)
+                rows.append((eid, 'QURAN', v, 'ctx|ayah'))
         if hadith:
             for raw in spans(body, HADITH):
                 seen += 1
@@ -660,6 +685,8 @@ def counts(db_path):
     db = sqlite3.connect(db_path)
     out = dict(db.execute("SELECT kind, count(*) FROM citation GROUP BY kind").fetchall())
     # الشعر مشطور: ما شهدت عليه المدوّنة (source مسمّى) وما شهد عليه سياقُ الاستشهاد وحده (source NULL)
+    out['QURAN_context'] = db.execute(
+        "SELECT count(*) FROM citation WHERE kind='QURAN' AND source='ctx|ayah'").fetchone()[0]
     out['POETRY_corpus'] = db.execute(
         "SELECT count(*) FROM citation WHERE kind='POETRY' AND (source IS NULL OR source NOT LIKE 'ctx|%')").fetchone()[0]
     out['POETRY_context'] = db.execute(
