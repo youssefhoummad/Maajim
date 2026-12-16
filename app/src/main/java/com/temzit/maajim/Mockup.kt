@@ -139,8 +139,15 @@ fun SplashScreen(onDone: () -> Unit = {}) {
                 else -> 3
             }
             if (p != logged) {
+                // a stalled frame can carry the clock past a whole phase between two looks, so every
+                // phase the clock has passed is written: the log always carries all four, and the
+                // check times the run from them
+                var q = logged + 1
+                while (q <= p) {
+                    android.util.Log.i("maajim", "splash-phase " + q)
+                    q++
+                }
                 logged = p
-                android.util.Log.i("maajim", "splash-phase " + p)
             }
             if (v >= 1f) break
             kotlinx.coroutines.delay(16)
