@@ -688,10 +688,29 @@ shot('42l-lisan-poetry')
 # under it stayed prose until the opener family covered it. The introducer line itself does not move.
 sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('كلل')
-assert reach('cite_poetry'), 'the verse under قول الراجز draws as a card'
-card = texts_in('cite_poetry')
-assert any(plain_ar('الكلكال') in plain_ar(t) for t in card), ('the card holds the verse', card[:3])
-assert any(plain_ar('الراجز') in plain_ar(t) for t in card), ('the card says what carried it', card[:3])
+# كلل يحمل اثنتين وعشرين بطاقة، فالمطلوب البطاقة التي تحمل هذا الشطر لا أوّل بطاقة في المادة
+found = None
+for _ in range(14):
+    for n in nodes():
+        if not (n.get('resource-id') or '').endswith('cite_poetry'):
+            continue
+        box = [int(x) for x in re.findall(r'\d+', n.get('bounds') or '')]
+        if len(box) != 4:
+            continue
+        texts_here = []
+        for m in nodes():
+            t = m.get('text') or ''
+            b = [int(x) for x in re.findall(r'\d+', m.get('bounds') or '')]
+            if t and len(b) == 4 and b[0] >= box[0] - 6 and b[1] >= box[1] - 6 and b[2] <= box[2] + 6 and b[3] <= box[3] + 6:
+                texts_here.append(t)
+        if any('الكلكال' in plain_ar(t) for t in texts_here):
+            found = texts_here
+            break
+    if found:
+        break
+    sh('input', 'swipe', '540', '1500', '540', '900', '400'); time.sleep(1.2)
+assert found, 'the verse under قول الراجز draws as a card'
+assert any(plain_ar('الراجز') in plain_ar(t) for t in found), ('the card says what carried it', found[:3])
 shot('42n-raajiz-opener')
 
 # The context layer, on the page: دلعث is two lines in لسان - «وأنشد:» and one verse - and no corpus
