@@ -11,3 +11,9 @@ __pycache__/
 .kotlin/
 tools/corpus/hadith/
 tools/corpus/apcd.parquet
+tools/corpus/aldiwan-*.parquet
+tools/corpus/ashaar-*.parquet
+tools/corpus/hamasa.txt
+tools/corpus/diwan-maani.txt
+tools/corpus/mufaddaliyyat.txt
+tools/corpus/asmaciyyat.txt

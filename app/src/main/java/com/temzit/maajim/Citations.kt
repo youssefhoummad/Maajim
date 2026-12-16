@@ -52,7 +52,9 @@ object Citations {
 
     /** Hemistich separator in the printed book: صدر ... عجز. القاموس prints a run of asterisks
      *  instead, and its other asterisks are footnote marks, so three or more are the break. */
-    private val HEMI = Regex("""\s*(?:\.\.\.|\*{3,})\s*""")
+    // الصحاح والمقاييس والقاموس تفصل بين الصدر والعجز بفرجة عريضة ولا تضع علامة. الفرجة لا ترسم
+    // بيتاً بنفسها: البناء لا يضع صفاً إلا إذا شهدت الدور على الشطرين، وهنا لا يُطابق إلا صف موجود.
+    private val HEMI = Regex("""\s*(?:\.\.\.|\*{3,}|  +)\s*""")
 
     // Openers, written against the normalized text (no tashkeel, أ/إ/آ→ا, ى→ي, ة→ه).
     private val QURAN = Regex(

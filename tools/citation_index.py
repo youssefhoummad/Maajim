@@ -46,6 +46,10 @@ POETRY_BOOKS = [
 # the hemistich break as each book prints it: لسان and its kin use ' ... ', القاموس uses a run of
 # asterisks. مقاييس and الصحاح print no break at all, so their verse stays prose.
 HEMI = re.compile(r'\s*(?:\.\.\.|\*{3,})\s*')
+# الصحاح والمقاييس والقاموس تطبع البيت بفرجة عريضة بين الصدر والعجز ولا تضع علامة عليه. الفرجة
+# مرشَّح لا دليل، كـ«وفيه» في القرآن: لا يُرسم بيت من فرجة إلا إذا شهدت الدور على الشطرين معاً.
+GAP = re.compile(r'  +')
+GAP_MARK = re.compile(r'\s*@\s*')
 
 # --- normalisation, identical to app/src/main/java/com/temzit/maajim/Normalizer.kt ----------------
 DIAC = set(list(range(0x0610, 0x061B)) + list(range(0x064B, 0x0660)) + [0x0670] +
@@ -440,6 +444,41 @@ def hadith_runs(flat, htext):
             yield span
 
 
+def poetry_pair(flat, a, b, halves, per_source, shifts=(0, 1, 2)):
+    """A verse only when both halves verify: the pair, in any corpus, in either order.
+
+    Used where the book gave no mark of its own - a wide gap between the halves - and as a second look
+    at a marked break the first pass could not read, because a break sometimes sits a word or two
+    inside the عجز («ليس قطاً مثل قُطيّ ولا * المرعيُّ»). Both halves are the evidence here: a phrase
+    that happens to be a hemistich («في السماء»، «كل شيء») must not become a verse.
+    """
+    left = match_norm(flat[max(0, a - 200):a]).split()
+    right = match_norm(flat[b:b + 200]).split()
+    if len(left) < 2 or len(right) < 2:
+        return None
+    for shift in shifts:
+        if shift >= len(left) - 1:
+            break
+        L = left[:len(left) - shift] if shift else left
+        R = (left[len(left) - shift:] + right) if shift else right
+        cand_s = [x for x in (' '.join(L[-n:]) for n in range(2, min(16, len(L)) + 1))
+                  if _has(halves, _h64(x))]
+        cand_a = [x for x in (' '.join(R[:n]) for n in range(2, min(16, len(R)) + 1))
+                  if _has(halves, _h64(x))]
+        if not cand_s or not cand_a:
+            continue
+        for sd in cand_s:
+            for az in cand_a:
+                for s2 in _end_variants(sd):
+                    for a2 in _end_variants(az):
+                        k = (s2, a2) if s2 <= a2 else (a2, s2)
+                        key = _h64(k[0] + ' | ' + k[1])
+                        for name, arr in per_source:
+                            if _has(arr, key):
+                                return (sd + ' | ' + az, name)
+    return None
+
+
 def build(db_path, quran, hadith, poetry=None):
     """Write the citation table for one pack. Returns (candidates, kept, dropped)."""
     db = sqlite3.connect(db_path)
@@ -538,7 +577,23 @@ def build(db_path, quran, hadith, poetry=None):
                     if half:
                         rows.append((eid, 'POETRY', half, None))
                     else:
-                        dropped += 1
+                        # nothing verified on either side: the break may sit a word or two inside
+                        # the عجز, so the pair is tried with the boundary moved before giving up
+                        pair = poetry_pair(flat, m.start(), m.end(), halves, per_source, shifts=(1, 2))
+                        if pair:
+                            rows.append((eid, 'POETRY', pair[0], pair[1]))
+                        else:
+                            dropped += 1
+            # a verse the book set off with a wide gap and no mark at all: الصحاح and المقاييس print
+            # the two halves apart on one line and mark nothing, so today almost no verse in them cards
+            gapped = app_norm(GAP.sub(' @ ', body))
+            for m in GAP_MARK.finditer(gapped):
+                seen += 1
+                pair = poetry_pair(gapped, m.start(), m.end(), halves, per_source)
+                if pair:
+                    rows.append((eid, 'POETRY', pair[0], pair[1]))
+                else:
+                    dropped += 1
             # a line the book prints without the break at all - «ولا تحمد المثرين والله فاحمدا» - is a
             # verse too, and a whole line that the corpus knows as a hemistich is evidence enough
             for line in flat.split('\n'):
