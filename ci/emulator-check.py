@@ -144,6 +144,11 @@ def splash_frames(tag, night, names):
     sh('cmd', 'uimode', 'night', night); time.sleep(4)
     sh('logcat', '-c')
     sh('am', 'force-stop', PKG); time.sleep(1.5)
+    # how long a capture takes on this device, so each frame is asked for early enough to land on its
+    # phase: the last run photographed the pulse twice because every frame was a third of a second late
+    probe = time.time()
+    sh('screencap', '-p', '/sdcard/probe.png')
+    lat = time.time() - probe
     sh('am', 'start', '-n', PKG + '/.MainActivity')
     t0 = None
     end_t = time.time() + 45
@@ -154,7 +159,8 @@ def splash_frames(tag, night, names):
             break
         time.sleep(0.05)
     assert t0, 'splash start marker for ' + tag
-    for k, offset in enumerate((0.10, 0.45, 0.80, 1.15)):
+    for k, target in enumerate((0.12, 0.55, 0.95, 1.30)):
+        offset = max(0.0, target - lat)
         while time.time() - t0 < offset:
             time.sleep(0.01)
         sh('screencap', '-p', '/sdcard/sp%d.png' % k)
