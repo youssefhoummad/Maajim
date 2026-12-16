@@ -57,7 +57,8 @@ object Citations {
     // Openers, written against the normalized text (no tashkeel, أ/إ/آ→ا, ى→ي, ة→ه).
     private val QURAN = Regex(
         "(?:و?منه قوله(?: تعالي| عز وجل)?|و?قوله تعالي|و?قوله عز وجل|و?قوله عز اسمه" +
-            "|و?في التنزيل(?: العزيز| الكريم| الحكيم)?|و?قال الله(?: تعالي| عز وجل)?|و?قال تعالي)\\s*:"
+            "|و?في التنزيل(?: العزيز| الكريم| الحكيم)?|و?قال الله(?: تعالي| عز وجل)?|و?قال تعالي" +
+            "|و?قوله|و?قولها|و?قولهم)\\s*:"
     )
     /** Weak openers: وفيه then a quote. Only used when the pack carries an index, which decides. */
     private val WEAK_QURAN = Regex("(?:و?فيه|و?وفيها|و?فيهما|و?فيه ايضا)\\s*:")
@@ -285,6 +286,78 @@ object Citations {
         return out
     }
 
+    /** A verified span found inside a block of prose: where it sits and the row it answers to. */
+    data class Found(val start: Int, val end: Int, val row: String)
+
+    /**
+     * Verified verses inside a run of prose that carries no opener of its own.
+     *
+     * «وقوله: أأنتم أعلم أم الله، أأنتم أنشأتم شجرتها» is two ayahs: the first follows the opener, the
+     * second follows the first with nothing but a comma between them. Each one is a verse, so each one
+     * is a card; the pack holds both, and the prose they were sitting in is split around them.
+     */
+    private fun locateVerses(text: String, rows: Set<String>): List<Found> {
+        if (rows.isEmpty() || text.isEmpty()) return emptyList()
+        val (norm, map) = Normalizer.normWithMap(text)
+        val key = StringBuilder()
+        val at = ArrayList<Int>()
+        for (i in norm.indices) {
+            val c = norm[i]
+            if (c == ' ') {
+                if (key.isNotEmpty() && key.last() != ' ') { key.append(' '); at.add(map[i]) }
+            } else if (c in '\u0621'..'\u064A') { key.append(c); at.add(map[i]) }
+        }
+        val k = key.toString()
+        if (k.isEmpty()) return emptyList()
+        val taken = ArrayList<IntRange>()
+        val out = ArrayList<Found>()
+        for (row in rows) {
+            val want = row.trim()
+            if (want.isEmpty()) continue
+            var pos = k.indexOf(want)
+            while (pos >= 0) {
+                val end = pos + want.length
+                val before = pos == 0 || k[pos - 1] == ' '
+                val after = end >= k.length || k[end] == ' '
+                val clash = taken.any { pos < it.last + 1 && end > it.first }
+                if (before && after && !clash) {
+                    taken.add(pos until end)
+                    out.add(Found(at[pos], at[end - 1] + 1, row))
+                    break
+                }
+                pos = k.indexOf(want, pos + 1)
+            }
+        }
+        out.sortBy { it.start }
+        return out
+    }
+
+    /** Every verified ayah the opener scan did not reach is cut out of the prose and given its own
+     *  card. What the pack verified is drawn; nothing else changes. */
+    private fun promoteVerses(blocks: List<Block>, rows: Set<String>): List<Block> {
+        if (rows.isEmpty()) return blocks
+        val out = ArrayList<Block>()
+        for (b in blocks) {
+            if (b.kind != Kind.PROSE) { out.add(b); continue }
+            val found = locateVerses(b.text, rows)
+            if (found.isEmpty()) { out.add(b); continue }
+            var cut = 0
+            for (f in found) {
+                if (f.start > cut) {
+                    val before = b.text.substring(cut, f.start)
+                    if (before.isNotBlank()) out.add(Block(Kind.PROSE, text = before))
+                }
+                out.add(Block(Kind.QURAN, text = b.text.substring(f.start, f.end)))
+                cut = f.end
+            }
+            if (cut < b.text.length) {
+                val rest = b.text.substring(cut)
+                if (rest.isNotBlank()) out.add(Block(Kind.PROSE, text = rest))
+            }
+        }
+        return out
+    }
+
     /** Letters only, so a quote matches however the book spaced or pointed it. */
     fun key(s: String): String = Normalizer.norm(s)
         .map { if (it == '\n' || it == '\t' || it == '\u00A0') ' ' else it }
@@ -482,7 +555,9 @@ object Citations {
             i++
         }
         flush()
-        return out
+        // a verified ayah with no opener of its own - the second verse of a passage - is still a verse
+        val verses = verified?.get("QURAN") ?: emptySet()
+        return if (verses.isEmpty()) out else promoteVerses(out, verses)
     }
 }
 

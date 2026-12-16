@@ -192,4 +192,34 @@ class CitationsTest {
         assertEquals(1, pr.size)
         assertTrue(norm(pr[0].text).startsWith(norm("عاط")))
     }
+
+    /** لسان العرب, the entry for آ: «وقوله: أأنتم أعلم أم الله، أأنتم أنشأتم شجرتها» is two ayahs, and
+     *  each one is its own card - not one card for the passage and not a verse left as prose. */
+    @Test fun everyVerifiedAyahInAPassageIsItsOwnCard() {
+        val body = "فَكَقَوْلِهِ عَزَّ وَجَلَّ: أَصْطَفَى الْبَناتِ عَلَى الْبَنِينَ، وَقَوْلِهِ: " +
+            "أَأَنْتُمْ أَعْلَمُ أَمِ اللَّهُ، أَأَنْتُمْ أَنْشَأْتُمْ شَجَرَتَها؛ وَقَالَ أَبُو مَنْصُورٍ: " +
+            "فَهَذِهِ أُصُولُ الأَلِفاتِ."
+        val verified = mapOf(
+            "QURAN" to setOf(
+                norm("اصطفي البنات علي البنين"),
+                norm("أأنتم أعلم أم الله"),
+                norm("أأنتم أنشأتم شجرتها"),
+            )
+        )
+        val cards = Citations.parseBody(body, verified).filter { it.kind == Citations.Kind.QURAN }
+        assertEquals("one card per verified ayah", 3, cards.size)
+        assertTrue(norm(cards[1].text).contains(norm("أأنتم أعلم أم الله")))
+        assertTrue(norm(cards[2].text).contains(norm("أأنتم أنشأتم شجرتها")))
+    }
+
+    /** A verse the pack did not verify stays prose, opener or no opener. */
+    @Test fun anUnverifiedVerseStaysProse() {
+        val body = "وَقَوْلِهِ: أَأَنْتُمْ أَعْلَمُ أَمِ اللَّهُ، أَأَنْتُمْ أَنْشَأْتُمْ شَجَرَتَها؛ وَقَالَ غَيْرُهُ."
+        val verified = mapOf("QURAN" to setOf(norm("أأنتم أعلم أم الله")))
+        val cards = Citations.parseBody(body, verified).filter { it.kind == Citations.Kind.QURAN }
+        assertEquals(1, cards.size)
+        val prose = Citations.parseBody(body, verified).filter { it.kind == Citations.Kind.PROSE }
+            .joinToString(" ") { it.text }
+        assertTrue("the unverified verse is still on the page", norm(prose).contains(norm("أأنتم أنشأتم شجرتها")))
+    }
 }

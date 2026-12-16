@@ -19,6 +19,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.alpha
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -106,13 +107,13 @@ fun SplashScreen(onDone: () -> Unit = {}) {
     val bg = if (dark) Brush.verticalGradient(listOf(Color(0xFF06201E), Color(0xFF0B3B36), Color(0xFF0D2E2A)))
              else Brush.verticalGradient(listOf(Color(0xFFFDFBF4), Color(0xFFF6F2E6), Color(0xFFEFE8D7)))
     val clock = remember { Animatable(0f) }
-    // The clock starts on the app's first drawn frame, not at composition: Android holds its own launch
-    // screen over the window until the app has drawn, so a clock started earlier runs behind the
-    // handover and the first third of the animation is never seen. Starting it here makes the marker
-    // and the first visible frame the same moment.
+    // The clock starts when the splash has actually been drawn once, not when it is composed: Android
+    // keeps its own launch screen over the window until the app reports a drawn frame, so a clock
+    // started earlier spends its first half-second behind that screen and he sees an opening that
+    // stops halfway. The draw callback is the first moment the splash is on his display.
+    val painted = remember { kotlinx.coroutines.CompletableDeferred<Unit>() }
     LaunchedEffect(Unit) {
-        androidx.compose.runtime.withFrameNanos { }
-        androidx.compose.runtime.withFrameNanos { }
+        painted.await()
         android.util.Log.i("maajim", "splash-start")
         // The UI test can hold the splash at one point of its clock instead of letting it run. A
         // screencap on the test emulator costs longer than the phase it is meant to land in, so the
@@ -154,7 +155,9 @@ fun SplashScreen(onDone: () -> Unit = {}) {
         }
         onDone()
     }
-    Box(Modifier.fillMaxSize().background(bg).testTag("splash"), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().background(bg)
+            .then(Modifier.drawWithContent { if (!painted.isCompleted) painted.complete(Unit); drawContent() })
+            .testTag("splash"), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val t = clock.value
             val w = size.width

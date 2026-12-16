@@ -179,8 +179,51 @@ def splash_phases(tag, night, names):
         shot(name)
     sh('am', 'force-stop', PKG); time.sleep(1)
 
+def splash_cold_start(tag, night):
+    """What he can actually see, from a cold start: a burst of frames taken by the device from the
+    moment the app starts, each one placed on the opening's own clock by the time it was taken. The
+    clock must not be running before the window is on his screen - that is the fault he reported, an
+    opening that stops halfway because the first phases played behind Android's launch screen."""
+    for k in ('animator_duration_scale', 'transition_animation_scale', 'window_animation_scale'):
+        sh('settings', 'put', 'global', k, '1')
+    sh('cmd', 'uimode', 'night', night); time.sleep(3)
+    sh('logcat', '-c')
+    sh('am', 'force-stop', PKG); time.sleep(1.5)
+    sh('am', 'start', '-n', PKG + '/.MainActivity')
+    burst = '; '.join('date +%%s%%3N > /sdcard/c%s.txt; screencap -p /sdcard/c%s.png' % (i, i)
+                      for i in ('01', '02', '03', '04', '05', '06', '07', '08'))
+    sh('rm -f /sdcard/c*.png /sdcard/c*.txt; ' + burst)
+    log = adb('logcat', '-d', '-v', 'epoch', '-s', 'maajim:I')
+    def when(marker):
+        for line in log.splitlines():
+            if marker in line:
+                m = re.match(r'\s*([\d.]+)', line)
+                if m: return float(m.group(1))
+        return None
+    t0 = when('splash-start')
+    assert t0, 'splash start marker for ' + tag
+    names = ('book', 'roots', 'stars', 'pulse')
+    phases = [when('splash-phase %d' % k) for k in range(4)]
+    print(tag, 'cold start: phases at', [None if p is None else round(p - t0, 2) for p in phases])
+    first = None
+    for i in ('01', '02', '03', '04', '05', '06', '07', '08'):
+        try:
+            at = int(adb('exec-out', 'cat', '/sdcard/c%s.txt' % i).strip()) / 1000.0
+        except Exception:
+            continue
+        adb('pull', '/sdcard/c%s.png' % i, 'screenshots/cold-%s-%s.png' % (tag, i))
+        clock = (at - t0) / 1.5
+        which = 'before the splash' if clock < 0 else names[min(3, int(clock / 0.33))] if clock < 1 else 'after it'
+        print('  %s at %+.2fs of the clock: %s' % (i, at - t0, which))
+        if first is None and clock >= 0:
+            first = clock
+    assert first is not None, ('a frame of the opening was taken', tag)
+    assert first < 0.34, ('the opening is on screen from its first phase, not halfway through', tag, round(first, 2))
+    wait(lambda: any('مادة في' in t for t in texts()), 240, 'home after ' + tag)
+
 splash_animation('splash-light', 'no')
 splash_phases('splash-light', 'no', ('49-splash-1-book', '50-splash-2-roots', '51-splash-3-stars', '52-splash-4-pulse'))
+splash_cold_start('cold-light', 'no')
 splash_animation('splash-dark', 'yes')
 splash_phases('splash-dark', 'yes', ('53-splash-dark-1-book', '54-splash-dark-2-roots', '55-splash-dark-3-stars', '56-splash-dark-4-pulse'))
 

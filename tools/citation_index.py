@@ -70,7 +70,8 @@ def match_norm(s):
 
 # --- the same openers and end marks the app uses, so the index covers exactly what it can tag -------
 QURAN = re.compile(r"(?:و?منه قوله(?: تعالي| عز وجل)?|و?قوله تعالي|و?قوله عز وجل|و?قوله عز اسمه"
-                   r"|و?في التنزيل(?: العزيز| الكريم| الحكيم)?|و?قال الله(?: تعالي| عز وجل)?|و?قال تعالي)\s*:")
+                   r"|و?في التنزيل(?: العزيز| الكريم| الحكيم)?|و?قال الله(?: تعالي| عز وجل)?|و?قال تعالي"
+                   r"|و?قوله|و?قولها|و?قولهم)\s*:")
 # Weak openers: the book says وفيه and then quotes. They are candidates only, and a weak candidate
 # must match the corpus exactly (four words, no partial cut), because there the corpus is the whole
 # evidence and the opener is not.
@@ -350,21 +351,22 @@ def verify(flat, corpus, verses=None, min_exact=2, min_prefix=4):
 
 
 def quran_runs(flat, qtext, qverses):
-    """The verses an opener introduces. One opener can cover a run: when the text right after a
-    verified verse is another verse of the mushaf, with nothing but the stop mark between them, the
-    run is kept as one span so the card carries both verses under the single label."""
+    """The verses an opener introduces, one span per verse.
+
+    Each ayah is its own card. When the text right after a verified verse holds another verse of the
+    mushaf - «وقوله: أأنتم أعلم أم الله، أأنتم أنشأتم شجرتها» - that second one is a verse of its own
+    and is yielded separately, not folded into the first as one run."""
     for m in QURAN.finditer(flat):
-        start = m.end()
-        stop = first_stop(flat, start)
-        if stop <= start:
-            continue
-        v = verify(flat[start:stop], qtext, verses=qverses)
-        if not v:
-            continue
-        run = v
-        cur = stop
+        cur = m.end()
         while True:
-            nxt = cur + 1
+            stop = first_stop(flat, cur)
+            if stop <= cur:
+                break
+            v = verify(flat[cur:stop], qtext, verses=qverses)
+            if not v:
+                break
+            yield v
+            nxt = stop + 1
             while nxt < len(flat) and flat[nxt] in ' .؛،:':
                 nxt += 1
             end = first_stop(flat, nxt)
@@ -373,9 +375,7 @@ def quran_runs(flat, qtext, qverses):
             w = match_norm(flat[nxt:end]).split()
             if len(w) < 3 or (' ' + ' '.join(w) + ' ') not in qtext:
                 break
-            run = run + ' ' + ' '.join(w)
-            cur = end
-        yield run
+            cur = nxt
 
 
 def hadith_runs(flat, htext):
