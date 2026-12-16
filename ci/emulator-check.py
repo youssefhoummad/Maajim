@@ -159,7 +159,7 @@ def splash_frames(tag, night, names):
             break
         time.sleep(0.05)
     assert t0, 'splash start marker for ' + tag
-    for k, target in enumerate((0.12, 0.55, 0.95, 1.30)):
+    for k, target in enumerate((0.35, 0.72, 1.05, 1.35)):
         offset = max(0.0, target - lat)
         while time.time() - t0 < offset:
             time.sleep(0.01)
