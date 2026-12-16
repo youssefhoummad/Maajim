@@ -1,0 +1,69 @@
+"""سياق البيت: هل هذا الكلام بيتُ شعر وإن لم تشهد عليه المدوّنة؟
+
+المدوّنة تشهد على 18 ألف بيت، ولا تحوي ما يطبع في هذه الكتب من شواهد لا تُحصى. فالحكم هنا للسياق:
+ما الذي جاء قبل البيت، وهل هو من صيغ الاستشهاد - «وأنشد»، «وقال»، «وتمثل»، «وقول الشاعر»، أو اسم
+شاعر في آخر السطر - أو بحرٌ مسمّى في النص. والبحر والقافية والشكل شهودٌ مؤكِّدة لا حاكمة.
+
+والمنع أولاً: البيت لا يحمل «؛» ولا «:»، ولا يبدأ بأداة شرح («أي»، «معناه»، «قولهم»، «ومنه»،
+«يعني»، «والجمع»، «الواحد»، «مصدر»)، ولا يحمل ألفاظ المعجم («الجمع»، «الواحد»، «مصدر»، «جماعة»)،
+ولا يحمل حاشية المحقق («[[» أو «هكذا في الأصل»)، ولا ينتهي شطره بحرف عطف معلّق.
+
+والفاصلة ليست علامة نثر: 92% من الأبيات التي تشهد عليها المدوّنة في لسان تحمل فاصلة داخل الشطر.
+"""
+import re
+
+# الحروف تُطابق مع تشكيلها: النص المطبوع مشكول في بعض الكتب دون بعض
+_D = '[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]*'
+
+
+def _fuzzy(s):
+    return ''.join(re.escape(c) + _D for c in s)
+
+
+INTRODUCERS = ['وأنشد', 'أنشد', 'وأنشدنا', 'أنشدنا', 'وقال', 'قال', 'وتمثل', 'تمثل',
+               'وقول الشاعر', 'قول الشاعر', 'وقوله', 'يقول', 'وقال الشاعر', 'قال الشاعر',
+               'وقال الراجز', 'قال الراجز', 'وأنشد غيره', 'وأنشد أيضاً']
+BUHUR = ['الطويل', 'المديد', 'البسيط', 'الوافر', 'الكامل', 'الهزج', 'الرجز', 'الرمل', 'السريع',
+         'المنسرح', 'الخفيف', 'المضارع', 'المقتضب', 'المجتث', 'المتقارب', 'المتدارك']
+# «من الرمل» في معجم رملٌ لا بحر، فلا يُقبل اسمُ بحرٍ يكون أيضاً كلمةً عادية
+BUHUR_NAMED = [b for b in BUHUR if b != 'الرمل']
+
+INTRO_END = re.compile(r'(?:' + '|'.join(_fuzzy(x) for x in INTRODUCERS) + r')\s*:?\s*$')
+METRE_NAMED = re.compile(_fuzzy('من ') + '(?:' + '|'.join(_fuzzy(b) for b in BUHUR_NAMED) + r')\s*[:]?\s*$')
+POET_LINE = re.compile(_fuzzy('قال ') + r'[^:؛]{2,30}' + _fuzzy(':') + r'\s*$')
+
+GLOSS_OPEN = re.compile(r'^\s*(?:' + '|'.join(_fuzzy(x) for x in
+    ['أي', 'معناه', 'معناها', 'قولهم', 'ومنها', 'ومنه', 'يعني', 'وقيل', 'قيل', 'والجمع',
+     'الجمع', 'الواحد', 'الواحدة', 'مصدر', 'أصله', 'والأصل', 'القياس', 'ومعناه']) + r')')
+FURNITURE = re.compile('|'.join(_fuzzy(x) for x in
+    ['الجمع', 'الواحد', 'الواحدة', 'مصدر', 'يعني', 'قولهم', 'ومعناه', 'ومعناها',
+     'والأصل', 'القياس', 'أصله', 'جماعة', 'أي:']))
+# «؛» و«:» بنيةٌ لا ترقيم، وحاشية المحقق تُرفض، وحرف عطف معلّق آخر الشطر علامة قطع
+STRUCTURAL = re.compile(r'[؛:]')
+EDITOR_NOTE = re.compile(r'\[\[|\]\]|هكذا في الأصل|كذا في الأصل|كذا فى الأصل')
+DANGLING = re.compile(r'(?:^|\s)(?:و|أو|ثم|ف)\s*$')
+
+
+def judge(prev_line, sadr, ajuz):
+    """(السياق, سبب المنع) - الأول None حين يُمنع، والثاني None حين يُقبل."""
+    if STRUCTURAL.search(sadr) or STRUCTURAL.search(ajuz):
+        return None, 'structural punctuation'
+    if EDITOR_NOTE.search(sadr) or EDITOR_NOTE.search(ajuz):
+        return None, 'editor note'
+    if DANGLING.search(sadr) or DANGLING.search(ajuz):
+        return None, 'dangling conjunction'
+    if GLOSS_OPEN.match(sadr.strip()):
+        return None, 'gloss opener'
+    if FURNITURE.search(sadr) or FURNITURE.search(ajuz):
+        return None, 'dictionary furniture'
+    ws, wa = len(sadr.split()), len(ajuz.split())
+    if not (2 <= ws <= 10 and 2 <= wa <= 10):
+        return None, 'shape'
+    lead = (prev_line or '').strip()
+    if METRE_NAMED.search(lead):
+        return 'named metre', None
+    if POET_LINE.search(lead):
+        return 'poet named', None
+    if INTRO_END.search(lead):
+        return 'introducer', None
+    return None, 'no signal'

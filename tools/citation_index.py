@@ -19,6 +19,8 @@ import sqlite3
 from ast import literal_eval
 import sys
 
+import verse_context
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 QURAN_FILE = os.path.join(HERE, 'corpus', 'quran-simple.txt')
 HADITH_DIR = os.environ.get('M3_HADITH', os.path.join(HERE, 'corpus', 'hadith'))
@@ -523,6 +525,7 @@ def build(db_path, quran, hadith, poetry=None):
         if poetry:
             halves, per_source = poetry
             flat = app_norm(body)
+            lines_before = [''] + body.split('\n')[:-1]
             for m in HEMI.finditer(flat):
                 seen += 1
                 # the book glues prose to both ends of a verse and wraps it across its column, so the
@@ -608,6 +611,26 @@ def build(db_path, quran, hadith, poetry=None):
                     rows.append((eid, 'POETRY', pair[0], pair[1]))
                 else:
                     dropped += 1
+            # بيتٌ لم تشهد عليه المدوّنة: السطر الذي قبله يستشهد به («وأنشد:»، «وقال:»، اسم شاعر،
+            # بحرٌ مسمّى)، ولا شيء فيه يمنع - لا «؛» ولا «:» ولا أداة شرح ولا حاشية محقق ولا شكلٌ
+            # خارج شكل البيت. الشاهد هنا سياقُ الاستشهاد، والمدوّنة شاهدٌ آخر حيث تشهد.
+            have = {r[2] for r in rows if r[0] == eid}
+            for i, line in enumerate(body.split('\n')):
+                m = HEMI.search(line)
+                if not m:
+                    continue
+                sadr = line[:m.start()].strip(' :()«»"\n،')
+                ajuz = line[m.end():].strip(' :()«»"\n،')
+                if not sadr or not ajuz:
+                    continue
+                sig, _why = verse_context.judge(lines_before[i], sadr, ajuz)
+                if not sig:
+                    continue
+                s_n, a_n = match_norm(sadr), match_norm(ajuz)
+                if not s_n or not a_n or (s_n + ' | ' + a_n) in have:
+                    continue
+                have.add(s_n + ' | ' + a_n)
+                rows.append((eid, 'POETRY', s_n + ' | ' + a_n, None))
             # a line the book prints without the break at all - «ولا تحمد المثرين والله فاحمدا» - is a
             # verse too, and a whole line that the corpus knows as a hemistich is evidence enough
             for line in flat.split('\n'):
@@ -635,6 +658,11 @@ def build(db_path, quran, hadith, poetry=None):
 def counts(db_path):
     db = sqlite3.connect(db_path)
     out = dict(db.execute("SELECT kind, count(*) FROM citation GROUP BY kind").fetchall())
+    # الشعر مشطور: ما شهدت عليه المدوّنة (source مسمّى) وما شهد عليه سياقُ الاستشهاد وحده (source NULL)
+    out['POETRY_corpus'] = db.execute(
+        "SELECT count(*) FROM citation WHERE kind='POETRY' AND source IS NOT NULL").fetchone()[0]
+    out['POETRY_context'] = db.execute(
+        "SELECT count(*) FROM citation WHERE kind='POETRY' AND source IS NULL").fetchone()[0]
     db.close()
     return out
 
