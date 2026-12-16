@@ -355,6 +355,20 @@ def verify(flat, corpus, verses=None, min_exact=2, min_prefix=4):
     return None
 
 
+def _end_variants(t):
+    """The forms a hemistich's last letter can take in the book.
+
+    لسان quotes a verse precisely where its ending changes: «ولا تحمد المثرين والله فاحمدا» for
+    فاحمدن, «قوما» for قومن - the الألف standing where the نون of the خفيفة was. The corpus holds the
+    standard form, so the lookup tries the ending the book printed and the ending the corpus knows.
+    The row still carries the book's own words."""
+    out = [t]
+    if t.endswith('ا'):
+        out.append(t[:-1] + 'ن')
+    elif t.endswith('ن'):
+        out.append(t[:-1] + 'ا')
+    return out
+
 def quran_runs(flat, qtext, qverses):
     """The verses an opener introduces, one span per verse.
 
@@ -367,10 +381,30 @@ def quran_runs(flat, qtext, qverses):
             stop = first_stop(flat, cur)
             if stop <= cur:
                 break
-            v = verify(flat[cur:stop], qtext, verses=qverses)
+            span = flat[cur:stop]
+            v = verify(span, qtext, verses=qverses)
             if not v:
                 break
             yield v
+            # the verified verse can be the head of a longer span - «أأنتم أعلم أم الله، أأنتم
+            # أنشأتم شجرتها» has no stop between the two - so the scan resumes just past the words
+            # the verse actually took, and the next verse of the passage is picked up from there
+            if len(v.split()) < len(match_norm(span).split()):
+                i, seen, inword = cur, 0, False
+                want = len(v.split())
+                while i < len(flat) and seen < want:
+                    ch = flat[i]
+                    if ch == ' ':
+                        inword = False
+                    elif not inword:
+                        seen += 1
+                        inword = True
+                    i += 1
+                while i < len(flat) and flat[i] in ' .؛،:\n':
+                    i += 1
+                if i > cur:
+                    cur = i
+                    continue
             nxt = stop + 1
             while nxt < len(flat) and flat[nxt] in ' .؛،:':
                 nxt += 1
@@ -454,19 +488,40 @@ def build(db_path, quran, hadith, poetry=None):
                     ajuzs = [' '.join(aw[:n]) for n in range(2, min(17, len(aw)) + 1)]
                     cand_s = [x for x in sadrs if _has(halves, _h64(x))]
                     cand_a = [x for x in ajuzs if _has(halves, _h64(x))]
+                    def pair_of(x, y):
+                        k = (x, y) if x <= y else (y, x)
+                        key = _h64(k[0] + ' | ' + k[1])
+                        for name, arr in per_source:
+                            if _has(arr, key):
+                                return name
+                        return None
+
                     for sd in cand_s:
                         for az in cand_a:
-                            k = (sd, az) if sd <= az else (az, sd)
-                            key = _h64(k[0] + ' | ' + k[1])
-                            for name, arr in per_source:
-                                if _has(arr, key):
-                                    hit = sd + ' ' + az
-                                    src = name
-                                    break
-                            if hit:
+                            src = pair_of(sd, az)
+                            if src:
+                                hit = sd + ' ' + az
                                 break
                         if hit:
                             break
+                    if not hit:
+                        # the ending the book prints against the ending the corpus knows
+                        for sd in cand_s:
+                            for az in cand_a:
+                                for s2 in _end_variants(sd):
+                                    for a2 in _end_variants(az):
+                                        if s2 == sd and a2 == az:
+                                            continue
+                                        src = pair_of(s2, a2)
+                                        if src:
+                                            hit = sd + ' ' + az
+                                            break
+                                    if hit:
+                                        break
+                                if hit:
+                                    break
+                            if hit:
+                                break
                 if hit:
                     # the two halves are stored with a bar between them: the app draws a bayt as
                     # صدر and عجز, and where the book wrapped the verse it cannot find that split itself
@@ -490,7 +545,7 @@ def build(db_path, quran, hadith, poetry=None):
                 found = None
                 for n in range(min(len(w), 16), 2, -1):
                     for cand in (' '.join(w[-n:]), ' '.join(w[:n])):
-                        if _has(halves, _h64(cand)):
+                        if any(_has(halves, _h64(v)) for v in _end_variants(cand)):
                             found = cand
                             break
                     if found:
