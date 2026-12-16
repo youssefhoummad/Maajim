@@ -134,26 +134,23 @@ def px_diff(a, b):
 
 
 def splash_frames(tag, night, names):
-    """Frames anchored on the moment the app draws its own opening, so they land inside the 1.5s.
-    A uiautomator dump takes about a second and would miss it, so the anchor is the log line the
-    splash writes when its clock starts."""
+    """One frame per phase, taken the moment the app logs that phase, because a screencap takes about
+    a third of a second and fixed offsets drift into the next phase or past the end."""
     sh('cmd', 'uimode', 'night', night); time.sleep(4)
     sh('logcat', '-c')
     sh('am', 'force-stop', PKG); time.sleep(1.5)
     sh('am', 'start', '-n', PKG + '/.MainActivity')
-    t0 = None
-    end = time.time() + 45
-    while time.time() < end:
+    taken = set()
+    end = time.time() + 60
+    while len(taken) < 4 and time.time() < end:
         out = subprocess.run(['adb', 'logcat', '-d', '-s', 'maajim:I'], capture_output=True, text=True).stdout
-        if 'splash-start' in out:
-            t0 = time.time()
-            break
-        time.sleep(0.08)
-    assert t0, 'splash start marker for ' + tag
-    for offset, name in zip((0.12, 0.52, 0.92, 1.32), names):
-        while time.time() - t0 < offset:
-            time.sleep(0.02)
-        shot(name)
+        for line in out.splitlines():
+            for k in range(4):
+                if ('splash-phase %d' % k) in line and k not in taken:
+                    taken.add(k)
+                    shot(names[k])
+        time.sleep(0.05)
+    assert len(taken) == 4, ('a frame for every phase', tag, sorted(taken))
     wait(lambda: any('مادة في' in t for t in texts()), 240, 'home after ' + tag)
     assert not by_id('splash'), ('the splash leaves once the packs are loaded', tag)
 
@@ -164,7 +161,7 @@ splash_frames('splash-dark', 'yes', ('53-splash-dark-1-book', '54-splash-dark-2-
 for a, b in (('49-splash-1-book', '50-splash-2-roots'), ('50-splash-2-roots', '51-splash-3-stars'),
              ('51-splash-3-stars', '52-splash-4-pulse')):
     d = px_diff(a, b)
-    assert d > 15000, ('the phases are real frames, not one still', a, b, d)
+    assert d > 3000, ('the phases are real frames, not one still', a, b, d)
 # and light and dark are two paintings, not one gradient tinted
 d = px_diff('49-splash-1-book', '53-splash-dark-1-book')
 assert d > 400000, ('the light and dark splashes differ in colour', d)

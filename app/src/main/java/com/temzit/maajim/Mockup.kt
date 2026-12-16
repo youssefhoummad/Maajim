@@ -112,13 +112,21 @@ fun SplashScreen(onDone: () -> Unit = {}) {
         clock.animateTo(1f, tween(1500, easing = LinearEasing))
         onDone()
     }
+    // the phase the clock is in, logged once as it is entered: the check photographs each phase
+    val phase = when {
+        clock.value < 0.33f -> 0
+        clock.value < 0.60f -> 1
+        clock.value < 0.84f -> 2
+        else -> 3
+    }
+    LaunchedEffect(phase) { android.util.Log.i("maajim", "splash-phase " + phase) }
     Box(Modifier.fillMaxSize().background(bg).testTag("splash"), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val t = clock.value
             val w = size.width
             val h = size.height
             val cx = w / 2
-            val cy = h * 0.42f
+            val cy = h * 0.34f
             val bw = w * 0.20f
             val bh = h * 0.075f
             // phase 1: the book draws itself, page edge then the other
@@ -172,7 +180,7 @@ fun SplashScreen(onDone: () -> Unit = {}) {
                     val dx = (-spread + 2f * spread * k / 4f)
                     val root = Path().apply {
                         moveTo(cx, cy + bh * 0.42f)
-                        cubicTo(cx + dx * 0.25f, cy + bh * 0.95f, cx + dx * 0.70f, cy + bh * 1.25f, cx + dx, cy + bh * (1.70f + 0.10f * (k % 2)))
+                        cubicTo(cx + dx * 0.25f, cy + bh * 0.95f, cx + dx * 0.70f, cy + bh * 1.25f, cx + dx, cy + bh * (1.25f + 0.10f * (k % 2)))
                     }
                     val rm = androidx.compose.ui.graphics.PathMeasure()
                     rm.setPath(root, false)
@@ -207,7 +215,7 @@ fun SplashScreen(onDone: () -> Unit = {}) {
             }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(32.dp)) {
-            Spacer(Modifier.height(150.dp))
+            Spacer(Modifier.height(215.dp))
             Text("معاجم", fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 64.sp, color = ink,
                 modifier = Modifier.alpha(((clock.value - 0.10f) / 0.25f).coerceIn(0f, 1f)))
             Spacer(Modifier.height(10.dp))
