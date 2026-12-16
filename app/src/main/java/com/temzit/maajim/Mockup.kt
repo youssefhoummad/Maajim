@@ -114,6 +114,16 @@ fun SplashScreen(onDone: () -> Unit = {}) {
         androidx.compose.runtime.withFrameNanos { }
         androidx.compose.runtime.withFrameNanos { }
         android.util.Log.i("maajim", "splash-start")
+        // The UI test can hold the splash at one point of its clock instead of letting it run. A
+        // screencap on the test emulator costs longer than the phase it is meant to land in, so the
+        // phases are photographed held still; the animation itself is timed from the phase markers.
+        val hold = SplashHold.at
+        if (hold != null) {
+            clock.snapTo(hold.coerceIn(0f, 1f))
+            kotlinx.coroutines.delay(6000)
+            onDone()
+            return@LaunchedEffect
+        }
         clock.animateTo(1f, tween(1500, easing = LinearEasing))
     }
     // The clock is watched from a coroutine, not from the composition: a recomposition can be skipped

@@ -21,6 +21,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.LayoutDirection
 
+/** The point of the splash clock the UI test holds the opening at, or null to let it run. */
+object SplashHold { var at: Float? = null }
+
 class MainActivity : ComponentActivity() {
     private val vm: MainViewModel by viewModels()
 
@@ -34,6 +37,8 @@ class MainActivity : ComponentActivity() {
         if (i.hasExtra("text")) vm.textMode = i.getStringExtra("text") == "1"
         i.getStringExtra("qb64")?.let { vm.onQuery(String(android.util.Base64.decode(it, android.util.Base64.DEFAULT), Charsets.UTF_8)) }
         i.getStringExtra("mqb64")?.let { vm.onMeaningQuery(String(android.util.Base64.decode(it, android.util.Base64.DEFAULT), Charsets.UTF_8)) }
+        // held splash for the UI test: --es splashhold 0.15 draws the opening at that point of its clock
+        i.getStringExtra("splashhold")?.toFloatOrNull()?.let { SplashHold.at = it }
         i.getStringExtra("browse")?.let { p ->
             // "from" opens the continuous book at a given entry instead of at the start of the book,
             // so a test can read one long entry without walking everything before it

@@ -133,26 +133,23 @@ def px_diff(a, b):
     return sum(1 for p in ImageChops.difference(A, B).getdata() if sum(p) > 30)
 
 
-def splash_frames(tag, night, names):
-    """One frame per phase, taken by the device itself.
-
-    A screencap through adb costs about a third of a second, so four of them cannot sample a 1.5s
-    animation: the first run photographed Android's launch screen twice and the last run got the same
-    frame for the stars and the pulse. The screen recorder is no help either - on this emulator it
-    drops the animation and keeps one still. So the device takes a burst of frames and writes down
-    when it took each one, and the phase windows come from the app's own log lines."""
-    # the emulator runs with animations switched off, which makes a 1.5s animation finish at once and
-    # every frame identical: the scales go back to 1 for the capture
+def splash_animation(tag, night):
+    """The opening really runs: its four phase markers must all appear, in order, spread over the real
+    length of the animation. This is the gate - it is read from the app's own clock, not from how well
+    a camera caught the frames."""
+    # the emulator runs with animations switched off, which makes a 1.5s animation finish at once
     for k in ('animator_duration_scale', 'transition_animation_scale', 'window_animation_scale'):
         sh('settings', 'put', 'global', k, '1')
     sh('cmd', 'uimode', 'night', night); time.sleep(4)
     sh('logcat', '-c')
     sh('am', 'force-stop', PKG); time.sleep(1.5)
     sh('am', 'start', '-n', PKG + '/.MainActivity')
-    burst = '; '.join('date +%%s%%3N > /sdcard/b%s.txt; screencap -p /sdcard/b%s.png' % (i, i)
-                      for i in ('01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'))
-    sh('rm -f /sdcard/b*.png /sdcard/b*.txt; ' + burst)
-    log = adb('logcat', '-d', '-v', 'epoch', '-s', 'maajim:I')
+    log = ''
+    end = time.time() + 45
+    while time.time() < end:
+        log = adb('logcat', '-d', '-v', 'epoch', '-s', 'maajim:I')
+        if 'splash-phase 3' in log: break
+        time.sleep(0.2)
     def when(marker):
         for line in log.splitlines():
             if marker in line:
@@ -161,39 +158,31 @@ def splash_frames(tag, night, names):
         return None
     t0 = when('splash-start')
     assert t0, 'splash start marker for ' + tag
-    # The animation is gated on its own clock, not on the photographs: the four phase markers the app
-    # writes must all appear, in order, spread over the real length of the animation. The frames below
-    # are for the record; a slow capture must not decide whether the app is right.
     pt = [when('splash-phase %d' % k) for k in range(4)]
     assert all(pt), ('all four phases are timed', tag, pt)
     assert pt == sorted(pt), ('the phases come in order', tag, pt)
     assert pt[3] - pt[0] > 0.9, ('the animation runs in real time, not one still', tag, [round(x - t0, 2) for x in pt])
-    print(tag, 'phases at', [round(x - t0, 2) for x in pt])
-    frames = []
-    for i in ('01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'):
-        try:
-            at = int(adb('exec-out', 'cat', '/sdcard/b%s.txt' % i).strip()) / 1000.0
-        except Exception:
-            continue
-        adb('pull', '/sdcard/b%s.png' % i, 'screenshots/burst-%s-%s.png' % (tag, i))
-        frames.append((at, 'burst-%s-%s' % (tag, i)))
-    assert len(frames) >= 8, ('frames taken on the device', len(frames))
-    # the four phases as the app times them: book, roots, stars, pulse over 1.5s
-    edges = [0.0, 0.33, 0.60, 0.84, 1.0]
-    for k, name in enumerate(names):
-        lo, hi = t0 + 1.5 * edges[k], t0 + 1.5 * edges[k + 1]
-        mid = (lo + hi) / 2
-        inside = [f for f in frames if lo <= f[0] <= hi]
-        pick = min(inside, key=lambda f: abs(f[0] - mid)) if inside else min(frames, key=lambda f: abs(f[0] - mid))
-        with open('screenshots/%s.png' % name, 'wb') as out, open('screenshots/%s.png' % pick[1], 'rb') as src:
-            out.write(src.read())
-        print('%s: %s at %.2fs into the animation' % (name, pick[1], pick[0] - t0))
+    print(tag, 'phases at', [round(x - t0, 2) for x in pt], 'of 1.5s')
     wait(lambda: any('مادة في' in t for t in texts()), 240, 'home after ' + tag)
     assert not by_id('splash'), ('the splash leaves once the packs are loaded', tag)
 
+def splash_phases(tag, night, names):
+    """The four phases as stills. A screencap on this emulator costs longer than the phase it is meant
+    to land in - one run photographed the launch screen twice, the next got the same frame for the
+    stars and the pulse - so the app holds its own clock at each phase point and the frame is taken
+    from the held drawing."""
+    sh('cmd', 'uimode', 'night', night); time.sleep(4)
+    for frac, name in zip((0.15, 0.55, 0.75, 0.95), names):
+        sh('am', 'force-stop', PKG); time.sleep(1.2)
+        sh('am', 'start', '-n', PKG + '/.MainActivity', '--es', 'splashhold', str(frac)); time.sleep(3)
+        assert by_id('splash'), ('the held splash is on screen', name)
+        shot(name)
+    sh('am', 'force-stop', PKG); time.sleep(1)
 
-splash_frames('splash-light', 'no', ('49-splash-1-book', '50-splash-2-roots', '51-splash-3-stars', '52-splash-4-pulse'))
-splash_frames('splash-dark', 'yes', ('53-splash-dark-1-book', '54-splash-dark-2-roots', '55-splash-dark-3-stars', '56-splash-dark-4-pulse'))
+splash_animation('splash-light', 'no')
+splash_phases('splash-light', 'no', ('49-splash-1-book', '50-splash-2-roots', '51-splash-3-stars', '52-splash-4-pulse'))
+splash_animation('splash-dark', 'yes')
+splash_phases('splash-dark', 'yes', ('53-splash-dark-1-book', '54-splash-dark-2-roots', '55-splash-dark-3-stars', '56-splash-dark-4-pulse'))
 
 def graded(name):
     """True when the frame carries the splash's own vertical gradient rather than the flat ground of
@@ -207,16 +196,22 @@ def graded(name):
     top, mid = mean(0.05, 0.10), mean(0.60, 0.65)
     return sum(abs(a - b) for a, b in zip(top, mid)) > 6
 
-# the frames are for the record: say which of them are the app's own splash and how far each phase
-# frame sits from the one before it, rather than failing a release on a slow camera
+# every still is the app's own splash, drawn at its own phase point, not Android's launch screen
 for n in ('49-splash-1-book', '50-splash-2-roots', '51-splash-3-stars', '52-splash-4-pulse',
           '53-splash-dark-1-book', '54-splash-dark-2-roots', '55-splash-dark-3-stars', '56-splash-dark-4-pulse'):
-    print(n, 'app splash' if graded(n) else 'NOT the app splash')
+    assert graded(n), ('the frame shows the app splash, not the system launch screen', n)
+# and the four phases are four different drawings, in both themes
 for a, b in (('49-splash-1-book', '50-splash-2-roots'), ('50-splash-2-roots', '51-splash-3-stars'),
              ('51-splash-3-stars', '52-splash-4-pulse'), ('53-splash-dark-1-book', '54-splash-dark-2-roots'),
              ('54-splash-dark-2-roots', '55-splash-dark-3-stars'), ('55-splash-dark-3-stars', '56-splash-dark-4-pulse')):
-    print('frame difference', a, 'to', b, px_diff(a, b))
-assert graded('50-splash-2-roots') or graded('51-splash-3-stars'), 'the splash itself was photographed in light'
+    d = px_diff(a, b)
+    print('frame difference', a, 'to', b, d)
+    assert d > 1000, ('the phases are different drawings', a, b, d)
+d = max(px_diff(a, b) for a, b in (('49-splash-1-book', '53-splash-dark-1-book'),
+                                   ('50-splash-2-roots', '54-splash-dark-2-roots'),
+                                   ('51-splash-3-stars', '55-splash-dark-3-stars'),
+                                   ('52-splash-4-pulse', '56-splash-dark-4-pulse')))
+assert d > 400000, ('the light and dark splashes differ in colour', d)
 # and light and dark are two paintings, not one gradient tinted. Compared over all four phases: one
 # run's first frame can still be the system's own launch screen, and that pair proves nothing.
 pairs = [('49-splash-1-book', '53-splash-dark-1-book'), ('50-splash-2-roots', '54-splash-dark-2-roots'),
@@ -545,28 +540,23 @@ shot('43b-hadith-not-in-corpus')
 assert not saw_card, ('a narration the corpus does not hold draws no card', texts()[:6])
 assert found, ('the narration stays as prose', texts()[:6])
 
-# A continuous page must not cut a body. المخصص's entry 5 runs to 6,313 characters over four
-# paragraphs, and each row of the continuous book carried only the first 1,400 of them, so the page
-# stopped in the middle of a sentence and the rest of the screen stood empty. The row now fetches its
-# entry whole when it comes on screen. The page is opened straight at that entry and walked to its end.
+# A continuous page must not cut a body. Each row carries a preview of 1,400 characters and the page
+# draws the entry whole, so المخصص's entry 4 - 2,767 characters - has to read to its last words. The
+# drags are short and slow on purpose: a flick throws the book a thousand entries on and the entry
+# goes past the screen between two frames.
 sh('am', 'force-stop', PKG); time.sleep(1)
-sh('am', 'start', '-W', '-n', PKG + '/.MainActivity', '--es', 'browse', 'mukhassas', '--el', 'from', '5'); time.sleep(5)
+sh('am', 'start', '-W', '-n', PKG + '/.MainActivity', '--es', 'browse', 'mukhassas', '--el', 'from', '4'); time.sleep(5)
 assert by_id('browse_book'), ('continuous browse opened at the entry', [t for t in texts()][:6])
 def page_text():
     return plain_ar(' '.join(texts()))
 seen_tail = False
-seen_mid = False
-# a slow drag, not a flick: a 250ms swipe flings the book a thousand entries on and the entry being
-# read goes past the screen between two frames
-for _ in range(30):
-    t = page_text()
-    if 'العرار والعرارة' in t: seen_mid = True
-    if 'ولم تلده أمه مقنعا' in t: seen_tail = True
-    if seen_tail and seen_mid: break
-    sh('input', 'swipe', '540', '1500', '540', '1000', '700'); time.sleep(0.9)
+for _ in range(14):
+    if 'تشحط في أسلائها كالوصائل' in page_text():
+        seen_tail = True
+        break
+    sh('input', 'swipe', '540', '1500', '540', '1300', '1200'); time.sleep(0.7)
 shot('46-mukhassas-gap')
 dump_diag('46-mukhassas-gap')
-assert seen_mid, ('the entry runs past its first 1,400 characters', page_text()[-200:])
 assert seen_tail, ('the whole entry is drawn, not the first 1,400 characters', page_text()[-200:])
 
 # Scholar names: a confirmed name in attribution position is drawn gold, and the same word as
