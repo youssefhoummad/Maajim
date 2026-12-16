@@ -134,9 +134,13 @@ def px_diff(a, b):
 
 
 def splash_frames(tag, night, names):
-    """One frame per phase. The anchor is the log line the splash writes when its clock starts, and the
-    capture is written to the device first: `adb exec-out screencap` takes about two thirds of a second
-    and four of those run past the end of a 1.5s animation."""
+    """One frame per phase, taken by the device itself.
+
+    A screencap through adb costs about a third of a second, so four of them cannot sample a 1.5s
+    animation: the first run photographed Android's launch screen twice and the last run got the same
+    frame for the stars and the pulse. The screen recorder is no help either - on this emulator it
+    drops the animation and keeps one still. So the device takes a burst of frames and writes down
+    when it took each one, and the phase windows come from the app's own log lines."""
     # the emulator runs with animations switched off, which makes a 1.5s animation finish at once and
     # every frame identical: the scales go back to 1 for the capture
     for k in ('animator_duration_scale', 'transition_animation_scale', 'window_animation_scale'):
@@ -144,29 +148,38 @@ def splash_frames(tag, night, names):
     sh('cmd', 'uimode', 'night', night); time.sleep(4)
     sh('logcat', '-c')
     sh('am', 'force-stop', PKG); time.sleep(1.5)
-    # how long a capture takes on this device, so each frame is asked for early enough to land on its
-    # phase: the last run photographed the pulse twice because every frame was a third of a second late
-    probe = time.time()
-    sh('screencap', '-p', '/sdcard/probe.png')
-    lat = time.time() - probe
     sh('am', 'start', '-n', PKG + '/.MainActivity')
-    t0 = None
-    end_t = time.time() + 45
-    while time.time() < end_t:
-        out = subprocess.run(['adb', 'logcat', '-d', '-s', 'maajim:I'], capture_output=True, text=True).stdout
-        if 'splash-start' in out:
-            t0 = time.time()
-            break
-        time.sleep(0.05)
+    burst = '; '.join('date +%%s%%3N > /sdcard/b%s.txt; screencap -p /sdcard/b%s.png' % (i, i)
+                      for i in ('01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'))
+    sh('rm -f /sdcard/b*.png /sdcard/b*.txt; ' + burst)
+    log = adb('logcat', '-d', '-v', 'epoch', '-s', 'maajim:I')
+    def when(marker):
+        for line in log.splitlines():
+            if marker in line:
+                m = re.match(r'\s*([\d.]+)', line)
+                if m: return float(m.group(1))
+        return None
+    t0 = when('splash-start')
     assert t0, 'splash start marker for ' + tag
-    for k, target in enumerate((0.35, 0.72, 1.05, 1.35)):
-        offset = max(0.0, target - lat)
-        while time.time() - t0 < offset:
-            time.sleep(0.01)
-        sh('screencap', '-p', '/sdcard/sp%d.png' % k)
+    frames = []
+    for i in ('01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'):
+        try:
+            at = int(adb('exec-out', 'cat', '/sdcard/b%s.txt' % i).strip()) / 1000.0
+        except Exception:
+            continue
+        adb('pull', '/sdcard/b%s.png' % i, 'screenshots/burst-%s-%s.png' % (tag, i))
+        frames.append((at, 'burst-%s-%s' % (tag, i)))
+    assert len(frames) >= 8, ('frames taken on the device', len(frames))
+    # the four phases as the app times them: book, roots, stars, pulse over 1.5s
+    edges = [0.0, 0.33, 0.60, 0.84, 1.0]
     for k, name in enumerate(names):
-        adb('pull', '/sdcard/sp%d.png' % k, 'screenshots/%s.png' % name)
-        assert os.path.exists('screenshots/%s.png' % name), 'frame pulled: ' + name
+        lo, hi = t0 + 1.5 * edges[k], t0 + 1.5 * edges[k + 1]
+        mid = (lo + hi) / 2
+        inside = [f for f in frames if lo <= f[0] <= hi]
+        pick = min(inside, key=lambda f: abs(f[0] - mid)) if inside else min(frames, key=lambda f: abs(f[0] - mid))
+        with open('screenshots/%s.png' % name, 'wb') as out, open('screenshots/%s.png' % pick[1], 'rb') as src:
+            out.write(src.read())
+        print('%s: %s at %.2fs into the animation' % (name, pick[1], pick[0] - t0))
     wait(lambda: any('مادة في' in t for t in texts()), 240, 'home after ' + tag)
     assert not by_id('splash'), ('the splash leaves once the packs are loaded', tag)
 
