@@ -651,7 +651,9 @@ def build(db_path, quran, hadith, poetry=None):
                 sig, carrier, _why = verse_context.judge(lines_before[i], sadr, ajuz)
                 if not sig:
                     continue
-                s_n, a_n = match_norm(sadr), match_norm(ajuz)
+                # المفتاح من الشطرين بعد قطع حاشية المحقّق، وإلا لم يطابق التطبيقُ الصفَّ
+                s_n = match_norm(verse_context.strip_note(sadr))
+                a_n = match_norm(verse_context.strip_note(ajuz))
                 if not s_n or not a_n or (s_n + ' | ' + a_n) in have:
                     continue
                 have.add(s_n + ' | ' + a_n)

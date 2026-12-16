@@ -684,6 +684,16 @@ open_lisan('مطرن')
 assert reach('cite_poetry'), 'لسان draws a verified poetry card'
 shot('42l-lisan-poetry')
 
+# An opener the string list did not know: «قول الراجز» is the same act as «قال الراجز», and the verse
+# under it stayed prose until the opener family covered it. The introducer line itself does not move.
+sh('am', 'force-stop', PKG); time.sleep(1)
+open_lisan('كلل')
+assert reach('cite_poetry'), 'the verse under قول الراجز draws as a card'
+card = texts_in('cite_poetry')
+assert any(plain_ar('الكلكال') in plain_ar(t) for t in card), ('the card holds the verse', card[:3])
+assert any(plain_ar('الراجز') in plain_ar(t) for t in card), ('the card says what carried it', card[:3])
+shot('42n-raajiz-opener')
+
 # The context layer, on the page: دلعث is two lines in لسان - «وأنشد:» and one verse - and no corpus
 # holds that verse. It draws because the book cites it, and the card says so at its top, in the phrase
 # the book printed. A card the corpus verified carries no such phrase.

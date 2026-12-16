@@ -55,11 +55,21 @@ EDITOR_NOTE = re.compile(r'\[\[|\]\]|هكذا في الأصل|كذا في الأ
 DANGLING = re.compile(r'(?:^|\s)(?:و|أو|ثم|ف)\s*$')
 
 
+# حاشية المحقّق تُقطع لا تُرفض: «[[. في الصفحة السابقة: ...» تُلصق بآخر السطر، فتُطيل الشطر وتضع
+# فيه نقطتين فتُسقط البيت. القطع يبقي البيت ويُذهب الحاشية.
+NOTE = re.compile(r'\s*\[\[.*$', re.S)
+
+
+def strip_note(s):
+    return NOTE.sub('', s or '')
+
+
 def judge(prev_line, sadr, ajuz):
     """(السياق, العبارة الحاملة, سبب المنع) - الأول None حين يُمنع.
 
     العبارة الحاملة هي ما في السطر السابق من صيغة الاستشهاد كما طُبعت: «وأنشد»، «قال ابن أحمر»،
     «من الطويل». تُعرض على البطاقة ليعرف القارئ من أين جاء البيت، فترجع بنصها لا برمز."""
+    prev_line, sadr, ajuz = strip_note(prev_line), strip_note(sadr), strip_note(ajuz)
     if STRUCTURAL.search(sadr) or STRUCTURAL.search(ajuz):
         return None, None, 'structural punctuation'
     if EDITOR_NOTE.search(sadr) or EDITOR_NOTE.search(ajuz):
