@@ -121,9 +121,11 @@ def main(packs_dir):
     print('corpora: %d hemistichs, %d verse sources' % (len(halves), len(per_source)))
     totals = collections.Counter()
     for name in sorted(os.listdir(packs_dir)):
-        if not name.endswith('.maj'):
+        # the build leaves a `.unpack-<pack>.maj` directory beside each pack; only files are packs
+        path = os.path.join(packs_dir, name)
+        if not name.endswith('.maj') or name.startswith('.') or not os.path.isfile(path):
             continue
-        counts, shown = audit_pack(os.path.join(packs_dir, name), halves, per_source)
+        counts, shown = audit_pack(path, halves, per_source)
         totals.update(counts)
         print('\n%s' % name[:-4])
         for k in sorted(counts, key=lambda k: -counts[k]):
