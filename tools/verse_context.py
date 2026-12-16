@@ -29,6 +29,17 @@ BUHUR = ['الطويل', 'المديد', 'البسيط', 'الوافر', 'الك
 BUHUR_NAMED = [b for b in BUHUR if b != 'الرمل']
 
 INTRO_END = re.compile(r'(?:' + '|'.join(_fuzzy(x) for x in INTRODUCERS) + r')\s*:?\s*$')
+
+# عائلة الاستشهاد لا أعيانُه: فعلُ القول أو مصدرُه، ثم صاحبُه إن ذُكر - «قال الراجز»، «قول الراجز»،
+# «قول الشاعر»، «قول الآخر»، «يقول الأعرابي». القائمة أعلاه تُبقي ما طُبع، وهذا يغطي ما لم يُطبع بعد.
+_SAY = ['قال', 'قول', 'يقول', 'أنشد', 'إنشاد', 'تمثل', 'يتمثل', 'ذكر']
+_WHO = ['شاعر', 'راجز', 'آخر', 'آخرين', 'أعرابي', 'شعراء', 'رجل', 'رجلين', 'غيرهم']
+_QAL = r'(?:^|[\s.؛،])(?:' + _fuzzy('و') + r')?(?:' + '|'.join(_fuzzy(x) for x in _SAY) + r')'
+INTRO_FAMILY = re.compile(
+    # صاحبُ القول مذكور: «قول الراجز»، «قول الآخر»، «يقول الأعرابي»
+    _QAL + r'\s*(?:' + _fuzzy('ال') + r')?(?:' + '|'.join(_fuzzy(x) for x in _WHO) + r')\s*[:.]?\s*$'
+    # أو بلا صاحب، بشرط النقطتين: «وقال:»، «ومن قوله:» - والشرط يمنع «كما يقول» و«وذكر» آخر السطر
+    + r'|' + _QAL + r'\s*:\s*$')
 METRE_NAMED = re.compile(_fuzzy('من ') + '(?:' + '|'.join(_fuzzy(b) for b in BUHUR_NAMED) + r')\s*[:]?\s*$')
 POET_LINE = re.compile(_fuzzy('قال ') + r'[^:؛]{2,30}' + _fuzzy(':') + r'\s*$')
 
@@ -63,9 +74,10 @@ def judge(prev_line, sadr, ajuz):
     if not (2 <= ws <= 10 and 2 <= wa <= 10):
         return None, None, 'shape'
     lead = (prev_line or '').strip()
-    for rx, sig in ((METRE_NAMED, 'named metre'), (POET_LINE, 'poet named'), (INTRO_END, 'introducer')):
+    for rx, sig in ((METRE_NAMED, 'named metre'), (POET_LINE, 'poet named'),
+                    (INTRO_END, 'introducer'), (INTRO_FAMILY, 'introducer')):
         m = rx.search(lead)
         if m:
-            carrier = m.group(0).strip().rstrip(':').strip()
+            carrier = m.group(0).strip().lstrip('،.؛ ').rstrip(':').strip()
             return sig, carrier, None
     return None, None, 'no signal'
