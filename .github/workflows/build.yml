@@ -33,6 +33,10 @@ jobs:
           # second verse corpus (aldiwan-derived), pinned by URL so a build is reproducible
           curl -sSL --fail -o tools/corpus/aldiwan-1.parquet "https://huggingface.co/datasets/fuaf24/arabic-poetry-dataset/resolve/main/data/train-00000-of-00002.parquet"
           curl -sSL --fail -o tools/corpus/aldiwan-2.parquet "https://huggingface.co/datasets/fuaf24/arabic-poetry-dataset/resolve/main/data/train-00001-of-00002.parquet"
+          # Ashaar: the same aldiwan.net text with the poet named beside each poem, so a verse can be
+          # attributed. Pinned by URL like the rest, so a build is reproducible.
+          curl -sSL --fail -o tools/corpus/ashaar-1.parquet "https://huggingface.co/datasets/arbml/Ashaar_dataset/resolve/main/data/train-00000-of-00002.parquet"
+          curl -sSL --fail -o tools/corpus/ashaar-2.parquet "https://huggingface.co/datasets/arbml/Ashaar_dataset/resolve/main/data/train-00001-of-00002.parquet"
           # the classical anthologies, from the OpenITI editions, each pinned by URL like the rest
           OI=https://raw.githubusercontent.com/OpenITI
           curl -sSL --fail -o tools/corpus/hamasa.txt "$OI/0425AH/master/data/0421IbnMuhammadMarzuqi/0421IbnMuhammadMarzuqi.SharhDiwanHamasa/0421IbnMuhammadMarzuqi.SharhDiwanHamasa.Shamela0026536-ara1.completed"
@@ -42,6 +46,10 @@ jobs:
       - run: pip install pyarrow
       - name: Build packs
         run: M3_SRC=src M3_OI=oi M3_OUT=packs/packs python3 tools/build_pack.py lisan sihah maqayis qamus mukhassas fiqhlugha wasit
+      - name: Poetry acceptance
+        run: |
+          python3 tools/poetry_acceptance.py packs/packs
+          ls -l packs/packs/*.maj
       - uses: actions/upload-artifact@v4
         with: { name: packs, path: packs/packs/*.maj }
   build:

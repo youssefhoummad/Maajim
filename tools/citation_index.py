@@ -27,7 +27,12 @@ POETRY_FILE = os.environ.get('M3_POETRY', os.path.join(HERE, 'corpus', 'apcd.par
 # A second, larger verse set from aldiwan, pinned by the build. Each source is named so a verified
 # line records which corpus verified it and a tag can be traced back to its evidence.
 POETRY_MORE = [('aldiwan-1', os.environ.get('M3_POETRY2', os.path.join(HERE, 'corpus', 'aldiwan-1.parquet'))),
-               ('aldiwan-2', os.environ.get('M3_POETRY3', os.path.join(HERE, 'corpus', 'aldiwan-2.parquet')))]
+               ('aldiwan-2', os.environ.get('M3_POETRY3', os.path.join(HERE, 'corpus', 'aldiwan-2.parquet'))),
+               # Ashaar: 212,000 poems with the verses as hemistich pairs and the poet's name beside
+               # them. It is the same aldiwan.net text the two sets above come from, and it is the only
+               # corpus here that names the poet, which is what a card wants to attribute.
+               ('ashaar-1', os.environ.get('M3_ASHAAR1', os.path.join(HERE, 'corpus', 'ashaar-1.parquet'))),
+               ('ashaar-2', os.environ.get('M3_ASHAAR2', os.path.join(HERE, 'corpus', 'ashaar-2.parquet')))]
 # The classical anthologies, as the OpenITI editions print them. Each is named on the row it verifies,
 # so a tag can still be traced to the book it was checked against. Measured before they were wired:
 # in لسان they add 211 (الحماسة), 68 (ديوان المعاني), 59 (المفضليات) and 35 (الأصمعيات) cards the
@@ -467,7 +472,31 @@ def build(db_path, quran, hadith, poetry=None):
                     # صدر and عجز, and where the book wrapped the verse it cannot find that split itself
                     rows.append((eid, 'POETRY', sd + ' | ' + az, src))
                 else:
-                    dropped += 1
+                    # one verified half is a verified verse: the book often prints only half a bayt, or
+                    # wraps the other half away. The card then carries the half it has.
+                    half = (cand_s[-1] if cand_s else None) or (cand_a[0] if cand_a else None)
+                    if half:
+                        rows.append((eid, 'POETRY', half, None))
+                    else:
+                        dropped += 1
+            # a line the book prints without the break at all - «ولا تحمد المثرين والله فاحمدا» - is a
+            # verse too, and a whole line that the corpus knows as a hemistich is evidence enough
+            for line in flat.split('\n'):
+                if HEMI.search(line):
+                    continue
+                w = match_norm(line).split()
+                if not (3 <= len(w) <= 20):
+                    continue
+                found = None
+                for n in range(min(len(w), 16), 2, -1):
+                    for cand in (' '.join(w[-n:]), ' '.join(w[:n])):
+                        if _has(halves, _h64(cand)):
+                            found = cand
+                            break
+                    if found:
+                        break
+                if found:
+                    rows.append((eid, 'POETRY', found, None))
     db.executemany("INSERT INTO citation VALUES (?,?,?,?)", rows)
     db.commit()
     db.close()
