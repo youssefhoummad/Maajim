@@ -541,7 +541,11 @@ object Citations {
         verified: Map<String, Set<String>>? = null,
         origins: Map<String, String>? = null,
     ): List<Block> {
-        val lines = joinLoneDots(body.split('\n').map { it.trim() }, verified)
+        val rawLines = joinLoneDots(body.split('\n').map { it.trim() }, verified)
+        // حاشية المحقّق تُلصق بآخر السطر («[[. في الصفحة السابقة: ...») فتُطيل الشطر وتمنع مطابقته.
+        // تُقطع هنا للتحليل، وتُعاد إلى الصفحة نثراً بعد البطاقة، فلا يضيع من الكتاب شيء.
+        val lines = rawLines.map { if (it.contains("[[")) it.substringBefore("[[").trim() else it }
+        val notes = rawLines.map { if (it.contains("[[")) "[[" + it.substringAfter("[[") else "" }
         val out = ArrayList<Block>()
         var poet = ""
         var run = ArrayList<String>()
@@ -575,10 +579,12 @@ object Citations {
                     // two verses only share a card when nothing but the verse sits between them
                     if (verses.isNotEmpty() && rest.isNotBlank()) closeCard()
                     val (v, tail) = verseOf(lines[i])
+                    val note = notes[i]
                     // a verse the build could not match in a diwan gets no card: its line stays prose
                     val hit = if (verified == null) null else poetryMatch(v, verified["POETRY"] ?: emptySet(), origins)
                     if (verified != null && hit == null) {
-                        run.add(lines[i]); i++
+                        run.add(rawLines[i])          // بلا بطاقة: السطر كما طبعه الكتاب، بحاشيته
+                        i++
                         continue
                     }
                     val shown = if (hit != null) Verse(hit.sadr, hit.ajuz) else v
@@ -592,6 +598,7 @@ object Citations {
                     if (verses.isEmpty() && i > 0) poetOf(lines[i - 1])?.let { cardPoet = it; poet = it }
                     if (cardOrigin.isEmpty() && !hit?.origin.isNullOrEmpty()) cardOrigin = hit!!.origin
                     verses.add(shown)
+                    if (note.isNotEmpty()) { if (rest.isNotEmpty()) rest.append(' '); rest.append(note) }
                     val tailAll = listOf(hit?.after ?: "", tail).filter { it.isNotBlank() }.joinToString(" ")
                     if (tailAll.isNotBlank()) { if (rest.isNotEmpty()) rest.append(' '); rest.append(tailAll) }
                     i++
@@ -599,7 +606,7 @@ object Citations {
                 closeCard()
                 continue
             }
-            run.add(line)
+            run.add(rawLines[i])          // سطر ليس شعراً: يبقى كما طبع، بحاشية محقّقه إن كانت
             i++
         }
         flush()
