@@ -59,7 +59,8 @@ def main(packs_dir):
     data = {}
     for pid, db in packs:
         data[pid] = {"POETRY": rows(db, "POETRY"), "QURAN": rows(db, "QURAN")}
-        print("%-13s POETRY  %6d" % (pid, len(data[pid]["POETRY"])))
+        solo = sum(1 for row, src in data[pid]["POETRY"] if " | " not in row)
+        print("%-13s POETRY  %6d  (of which a lone half: %d)" % (pid, len(data[pid]["POETRY"]), solo))
         print("%-13s QURAN   %6d" % (pid, len(data[pid]["QURAN"])))
     print()
     print("verse / ayah                                          verdict")
