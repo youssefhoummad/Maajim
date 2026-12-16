@@ -106,20 +106,29 @@ fun SplashScreen(onDone: () -> Unit = {}) {
     val bg = if (dark) Brush.verticalGradient(listOf(Color(0xFF06201E), Color(0xFF0B3B36), Color(0xFF0D2E2A)))
              else Brush.verticalGradient(listOf(Color(0xFFFDFBF4), Color(0xFFF6F2E6), Color(0xFFEFE8D7)))
     val clock = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { clock.animateTo(1f, tween(1500, easing = LinearEasing)) }
+    // The clock is watched from a coroutine, not from the composition: a recomposition can be skipped
+    // and a skipped phase is a frame the check never gets to photograph.
     LaunchedEffect(Unit) {
-        // the check anchors its frames on this line, so they land inside the 1.5s
         android.util.Log.i("maajim", "splash-start")
-        clock.animateTo(1f, tween(1500, easing = LinearEasing))
+        var logged = -1
+        while (true) {
+            val v = clock.value
+            val p = when {
+                v < 0.33f -> 0
+                v < 0.60f -> 1
+                v < 0.84f -> 2
+                else -> 3
+            }
+            if (p != logged) {
+                logged = p
+                android.util.Log.i("maajim", "splash-phase " + p)
+            }
+            if (v >= 1f) break
+            kotlinx.coroutines.delay(16)
+        }
         onDone()
     }
-    // the phase the clock is in, logged once as it is entered: the check photographs each phase
-    val phase = when {
-        clock.value < 0.33f -> 0
-        clock.value < 0.60f -> 1
-        clock.value < 0.84f -> 2
-        else -> 3
-    }
-    LaunchedEffect(phase) { android.util.Log.i("maajim", "splash-phase " + phase) }
     Box(Modifier.fillMaxSize().background(bg).testTag("splash"), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val t = clock.value
