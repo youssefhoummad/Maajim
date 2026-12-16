@@ -695,11 +695,24 @@ assert any(plain_ar('أنشد') in plain_ar(t) for t in card), ('the card says w
 assert any(DIAC.search(t) for t in card), ('the context card keeps the book tashkeel', card[:3])
 origin = by_id('poetry_origin')
 assert origin, ('the carrier is drawn as its own line', card[:4])
-# the label sits above the verse and must not push it off the card: it is one line, smaller than the verse
+# the label sits above the verse and must not push it off the card: one small line, the verse under it.
+# A verse whose two halves do not fit draws as two lines with no poetry_line row, so the verse is found
+# as the first drawn text inside the card that is not the carrier itself.
 ob = [int(x) for x in re.findall(r'\d+', origin[0].get('bounds'))]
-vb = [int(x) for x in re.findall(r'\d+', [n for n in nodes() if (n.get('resource-id') or '').endswith('poetry_line')][0].get('bounds'))]
-assert ob[3] <= vb[1] + 4, ('the carrier sits above the verse', ob, vb)
 assert (ob[3] - ob[1]) < 90, ('the carrier stays one small line', ob)
+obox = [int(x) for x in re.findall(r'\d+', by_id('cite_poetry')[0].get('bounds'))]
+ocarrier = origin[0].get('text') or ''
+inside = []
+for n in nodes():
+    t = (n.get('text') or '').strip()
+    b = [int(x) for x in re.findall(r'\d+', n.get('bounds') or '')]
+    if not t or len(b) != 4 or t == ocarrier:
+        continue
+    if b[0] >= obox[0] - 6 and b[1] >= obox[1] - 6 and b[2] <= obox[2] + 6 and b[3] <= obox[3] + 6:
+        inside.append((t, b))
+assert inside, ('the verse draws inside the card', card[:4])
+vb = min((b for t, b in inside), key=lambda b: b[1])
+assert ob[3] <= vb[1] + 4, ('the carrier sits above the verse', ob, vb)
 shot('42m-context-poetry-origin')
 
 # The mushaf face on a long ayah: the line box and the braces have to hold up.
