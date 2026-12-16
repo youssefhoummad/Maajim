@@ -752,8 +752,21 @@ fun ContinuousBook(vm: MainViewModel, modifier: Modifier) {
                 }
             }
             item(key = "e:" + r.id) {
-                val body = if (vm.showTashkeel) r.body else Normalizer.plain(r.body)
-                val more = r.body.length >= 1400
+                // The row arrives with a preview of the body so a page of the book stays cheap. An entry
+                // longer than that preview is fetched whole the moment its row comes on screen, so the
+                // continuous page never stops a body in the middle of a sentence: the entry is read to
+                // its last word, and the full text is dropped again when the row scrolls away.
+                val packId = vm.browsePack ?: ""
+                var full by remember(packId, r.id) { mutableStateOf<String?>(null) }
+                LaunchedEffect(packId, r.id) {
+                    if (r.body.length >= BROWSE_PREVIEW) {
+                        val text = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { vm.store.body(packId, r.id) }
+                        if (!text.isNullOrEmpty()) full = text
+                    }
+                }
+                val whole = full ?: r.body
+                val body = if (vm.showTashkeel) whole else Normalizer.plain(whole)
+                val more = full == null && r.body.length >= BROWSE_PREVIEW
                 Column(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp)
                     .pointerInput(r.id) { detectTapGestures(onTap = { vm.toggleImmersive() }, onLongPress = { vm.open(vm.browsePack ?: "", r.id) }) }
                     .testTag("browse_item"), verticalArrangement = Arrangement.spacedBy(5.dp)) {

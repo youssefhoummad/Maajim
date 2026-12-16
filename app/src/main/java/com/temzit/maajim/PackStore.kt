@@ -65,6 +65,21 @@ class PackStore(private val ctx: Context) {
      * occurrences on this page that are the scholar rather than the ordinary word. A pack built
      * before the scholar index returns an empty map, and then the older word-list rule still runs.
      */
+    /**
+     * The whole body of one entry. Continuous browse keeps a short preview of each row so a page of
+     * the book stays cheap to hold; the row asks for its full text once, when it comes on screen, so
+     * an entry longer than the preview is still read to its last word instead of being cut.
+     */
+    @Synchronized
+    fun body(id: String, entryId: Long): String? {
+        val d = db(id) ?: return null
+        return runCatching {
+            d.rawQuery("SELECT body FROM entry WHERE id=?", arrayOf(entryId.toString())).use { c ->
+                if (c.moveToFirst()) c.getString(0) ?: "" else null
+            }
+        }.getOrNull()
+    }
+
     @Synchronized
     fun scholars(id: String, entryId: Long): Map<String, Set<Int>>? {
         val d = db(id) ?: return null

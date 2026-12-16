@@ -8,6 +8,10 @@ data class Hit(val packId: String, val packTitle: String, val entryId: Long, val
 
 data class TopicGroup(val title: String, val count: Int)
 data class BrowseRow(val id: Long, val headword: String, val body: String, val key: String, val section: String = "")
+
+/** How much of a body continuous browse carries per row. A row longer than this is fetched whole by
+ *  the page that draws it, so the book never shows half an entry. */
+const val BROWSE_PREVIEW = 1400
 data class Section(val entryId: Long, val title: String, val path2: String, val snippet: String)
 
 data class EntryDetail(
@@ -147,9 +151,9 @@ object SearchEngine {
         val db = store.db(packId) ?: return emptyList()
         val out = ArrayList<BrowseRow>()
         val sql = when {
-            from == null -> "SELECT id, headword, substr(body, 1, 1400), hw_norm FROM entry ORDER BY hw_norm, id LIMIT ?"
-            inclusive -> "SELECT id, headword, substr(body, 1, 1400), hw_norm FROM entry WHERE hw_norm >= ? ORDER BY hw_norm, id LIMIT ?"
-            else -> "SELECT id, headword, substr(body, 1, 1400), hw_norm FROM entry WHERE hw_norm > ? ORDER BY hw_norm, id LIMIT ?"
+            from == null -> "SELECT id, headword, substr(body, 1, $BROWSE_PREVIEW), hw_norm FROM entry ORDER BY hw_norm, id LIMIT ?"
+            inclusive -> "SELECT id, headword, substr(body, 1, $BROWSE_PREVIEW), hw_norm FROM entry WHERE hw_norm >= ? ORDER BY hw_norm, id LIMIT ?"
+            else -> "SELECT id, headword, substr(body, 1, $BROWSE_PREVIEW), hw_norm FROM entry WHERE hw_norm > ? ORDER BY hw_norm, id LIMIT ?"
         }
         val args = if (from == null) arrayOf(limit.toString()) else arrayOf(from, limit.toString())
         db.rawQuery(sql, args).use { c -> while (c.moveToNext()) out.add(BrowseRow(c.getLong(0), c.getString(1) ?: "", c.getString(2) ?: "", c.getString(3) ?: "")) }
@@ -168,7 +172,7 @@ object SearchEngine {
     fun browseById(store: PackStore, packId: String, fromId: Long, inclusive: Boolean, limit: Int = 40): List<BrowseRow> {
         val db = store.db(packId) ?: return emptyList()
         val out = ArrayList<BrowseRow>()
-        db.rawQuery("SELECT id, headword, substr(body, 1, 1400), COALESCE(path1, ''), COALESCE(path2, '') FROM entry WHERE id ${if (inclusive) ">=" else ">"} ? ORDER BY id LIMIT ?", arrayOf(fromId.toString(), limit.toString())).use { c ->
+        db.rawQuery("SELECT id, headword, substr(body, 1, $BROWSE_PREVIEW), COALESCE(path1, ''), COALESCE(path2, '') FROM entry WHERE id ${if (inclusive) ">=" else ">"} ? ORDER BY id LIMIT ?", arrayOf(fromId.toString(), limit.toString())).use { c ->
             while (c.moveToNext()) out.add(BrowseRow(c.getLong(0), c.getString(1) ?: "", c.getString(2) ?: "", c.getString(3) ?: "", c.getString(4) ?: ""))
         }
         return out

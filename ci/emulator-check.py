@@ -506,17 +506,27 @@ shot('43b-hadith-not-in-corpus')
 assert not saw_card, ('a narration the corpus does not hold draws no card', texts()[:6])
 assert found, ('the narration stays as prose', texts()[:6])
 
-# A continuous-browse page with a hole in it: dump the tree and the screen so the block that holds the
-# space between an entry body and the next heading can be named instead of guessed. Diagnostic only:
-# a miss here must not fail the run.
-try:
-    sh('am', 'force-stop', PKG); time.sleep(1)
-    open_lisan('الرضاع والفطام', pack='المخصص')
-    time.sleep(1.5)
-    shot('46-mukhassas-gap')
-    dump_diag('46-mukhassas-gap')
-except Exception as e:
-    print('mukhassas gap diagnostic skipped:', e)
+# A continuous page must not cut a body. المخصص's entry 5 runs to 6,313 characters over four
+# paragraphs, and each row of the continuous book carried only the first 1,400 of them, so the page
+# stopped in the middle of a sentence and the rest of the screen stood empty. The row now fetches its
+# entry whole when it comes on screen. The page is opened straight at that entry and walked to its end.
+sh('am', 'force-stop', PKG); time.sleep(1)
+sh('am', 'start', '-W', '-n', PKG + '/.MainActivity', '--es', 'browse', 'mukhassas', '--el', 'from', '5'); time.sleep(5)
+assert by_id('browse_book'), ('continuous browse opened at the entry', [t for t in texts()][:6])
+def page_text():
+    return plain_ar(' '.join(texts()))
+seen_tail = False
+seen_mid = False
+for _ in range(16):
+    t = page_text()
+    if 'العرار والعرارة' in t: seen_mid = True
+    if 'ولم تلده أمه مقنعا' in t: seen_tail = True
+    if seen_tail and seen_mid: break
+    sh('input', 'swipe', '540', '1600', '540', '900', '250'); time.sleep(0.8)
+shot('46-mukhassas-gap')
+dump_diag('46-mukhassas-gap')
+assert seen_mid, ('the entry runs past its first 1,400 characters', page_text()[-200:])
+assert seen_tail, ('the whole entry is drawn, not the first 1,400 characters', page_text()[-200:])
 
 # Scholar names: a confirmed name in attribution position is drawn gold, and the same word as
 # ordinary prose is not. This is the whole names feature in one assertion, on two known pages.
