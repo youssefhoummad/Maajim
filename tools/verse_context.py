@@ -45,25 +45,27 @@ DANGLING = re.compile(r'(?:^|\s)(?:و|أو|ثم|ف)\s*$')
 
 
 def judge(prev_line, sadr, ajuz):
-    """(السياق, سبب المنع) - الأول None حين يُمنع، والثاني None حين يُقبل."""
+    """(السياق, العبارة الحاملة, سبب المنع) - الأول None حين يُمنع.
+
+    العبارة الحاملة هي ما في السطر السابق من صيغة الاستشهاد كما طُبعت: «وأنشد»، «قال ابن أحمر»،
+    «من الطويل». تُعرض على البطاقة ليعرف القارئ من أين جاء البيت، فترجع بنصها لا برمز."""
     if STRUCTURAL.search(sadr) or STRUCTURAL.search(ajuz):
-        return None, 'structural punctuation'
+        return None, None, 'structural punctuation'
     if EDITOR_NOTE.search(sadr) or EDITOR_NOTE.search(ajuz):
-        return None, 'editor note'
+        return None, None, 'editor note'
     if DANGLING.search(sadr) or DANGLING.search(ajuz):
-        return None, 'dangling conjunction'
+        return None, None, 'dangling conjunction'
     if GLOSS_OPEN.match(sadr.strip()):
-        return None, 'gloss opener'
+        return None, None, 'gloss opener'
     if FURNITURE.search(sadr) or FURNITURE.search(ajuz):
-        return None, 'dictionary furniture'
+        return None, None, 'dictionary furniture'
     ws, wa = len(sadr.split()), len(ajuz.split())
     if not (2 <= ws <= 10 and 2 <= wa <= 10):
-        return None, 'shape'
+        return None, None, 'shape'
     lead = (prev_line or '').strip()
-    if METRE_NAMED.search(lead):
-        return 'named metre', None
-    if POET_LINE.search(lead):
-        return 'poet named', None
-    if INTRO_END.search(lead):
-        return 'introducer', None
-    return None, 'no signal'
+    for rx, sig in ((METRE_NAMED, 'named metre'), (POET_LINE, 'poet named'), (INTRO_END, 'introducer')):
+        m = rx.search(lead)
+        if m:
+            carrier = m.group(0).strip().rstrip(':').strip()
+            return sig, carrier, None
+    return None, None, 'no signal'

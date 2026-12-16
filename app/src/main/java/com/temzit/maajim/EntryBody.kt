@@ -38,6 +38,7 @@ fun EntryBody(
     packId: String,
     body: String,
     verified: Map<String, Set<String>>? = null,
+    origins: Map<String, String>? = null,
     scholars: Map<String, Set<Int>>? = null,
     headword: String?,
     terms: List<String>,
@@ -61,8 +62,8 @@ fun EntryBody(
         if (verified != null && verified.isNotEmpty()) {
             // a display-time parse must never take the page down: if anything in it throws, the
             // entry still reads as plain text rather than showing nothing
-            val blocks = remember(body, verified) {
-                runCatching { Citations.parseBody(body, verified) }
+            val blocks = remember(body, verified, origins) {
+                runCatching { Citations.parseBody(body, verified, origins) }
                     .getOrElse { t ->
                         android.util.Log.e("Citations", "parse failed, showing plain text", t)
                         listOf(Citations.Block(Citations.Kind.PROSE, text = body))

@@ -25,6 +25,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextOverflow
 
 /**
  * Shāhid (citation) recognition inside an entry body, for لسان العرب.
@@ -48,6 +49,8 @@ object Citations {
         val label: String = "",
         val verses: List<Verse> = emptyList(),
         val poet: String = "",
+        /** العبارة التي حملت البيت حين لم تشهد عليه المدوّنة: «وأنشد»، «قال ابن أحمر»، «من الطويل». */
+        val origin: String = "",
     )
 
     /** Hemistich separator in the printed book: صدر ... عجز. القاموس prints a run of asterisks
@@ -204,14 +207,19 @@ object Citations {
     }
 
     /** A printed verse as the build verified it, plus the words the card does not hold. */
-    private data class PoetryHit(val before: String, val sadr: String, val ajuz: String, val after: String)
+    private data class PoetryHit(
+        val before: String, val sadr: String, val ajuz: String, val after: String,
+        val origin: String = "",
+    )
 
     /** The book glues its own prose to both ends of a verse, and the build matched the verse with that
      *  prose trimmed off. Try the same trims here so a verified verse is drawn as a card, and keep the
      *  trimmed words so they can go back to the page where they belong. */
-    private fun poetryMatch(v: Verse, verified: Set<String>): PoetryHit? {
+    private fun poetryMatch(v: Verse, verified: Set<String>, origins: Map<String, String>? = null): PoetryHit? {
         // a stored row keeps its two halves apart with a bar, for the card; the match is on the words
         val keys = verified.map { it.split(" | ").joinToString(" ") }.toSet()
+        // a verse the corpus does not hold carries the phrase that carried it; the corpus's own does not
+        val carriers = origins?.let { m -> m.entries.associate { it.key.split(" | ").joinToString(" ") to it.value } }
         val sWords = v.sadr.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
         val aWords = v.ajuz.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
         if (sWords.isEmpty() || aWords.isEmpty()) return null
@@ -230,6 +238,7 @@ object Citations {
                         before = sWords.subList(0, i).joinToString(" "),
                         sadr = clean(sadr), ajuz = clean(ajuz),
                         after = aWords.subList(aWords.size - k, aWords.size).joinToString(" "),
+                        origin = carriers?.get("$sk $ak") ?: "",
                     )
                 }
             }
@@ -527,7 +536,11 @@ object Citations {
         return out
     }
 
-    fun parseBody(body: String, verified: Map<String, Set<String>>? = null): List<Block> {
+    fun parseBody(
+        body: String,
+        verified: Map<String, Set<String>>? = null,
+        origins: Map<String, String>? = null,
+    ): List<Block> {
         val lines = joinLoneDots(body.split('\n').map { it.trim() }, verified)
         val out = ArrayList<Block>()
         var poet = ""
@@ -546,12 +559,14 @@ object Citations {
                 val verses = ArrayList<Verse>()
                 val rest = StringBuilder()
                 var cardPoet = ""
+                var cardOrigin = ""
                 fun closeCard() {
                     if (verses.isEmpty()) return
                     val name = cardPoet.ifEmpty { poet.ifEmpty { "شاعر مجهول" } }
-                    out.add(Block(Kind.POETRY, verses = ArrayList(verses), poet = name))
+                    out.add(Block(Kind.POETRY, verses = ArrayList(verses), poet = name, origin = cardOrigin))
                     verses.clear()
                     cardPoet = ""
+                    cardOrigin = ""
                     // commentary that shared the verse's line is still the page's text, and may itself
                     // open a citation (وفي الحديث ...), so it goes back through the scanner
                     if (rest.isNotBlank()) { out.addAll(scanText(rest.toString(), verified)); rest.clear() }
@@ -561,7 +576,7 @@ object Citations {
                     if (verses.isNotEmpty() && rest.isNotBlank()) closeCard()
                     val (v, tail) = verseOf(lines[i])
                     // a verse the build could not match in a diwan gets no card: its line stays prose
-                    val hit = if (verified == null) null else poetryMatch(v, verified["POETRY"] ?: emptySet())
+                    val hit = if (verified == null) null else poetryMatch(v, verified["POETRY"] ?: emptySet(), origins)
                     if (verified != null && hit == null) {
                         run.add(lines[i]); i++
                         continue
@@ -575,6 +590,7 @@ object Citations {
                         flush()
                     }
                     if (verses.isEmpty() && i > 0) poetOf(lines[i - 1])?.let { cardPoet = it; poet = it }
+                    if (cardOrigin.isEmpty() && !hit?.origin.isNullOrEmpty()) cardOrigin = hit!!.origin
                     verses.add(shown)
                     val tailAll = listOf(hit?.after ?: "", tail).filter { it.isNotBlank() }.joinToString(" ")
                     if (tailAll.isNotBlank()) { if (rest.isNotEmpty()) rest.append(' '); rest.append(tailAll) }
@@ -678,6 +694,17 @@ fun PoetryBlock(block: Citations.Block, fam: FontFamily, size: TextUnit, lineHei
             val gapPx = with(LocalDensity.current) { 28.dp.toPx() }
             val widthPx = with(LocalDensity.current) { maxWidth.toPx() }
             Column {
+                // من أين جاء البيت: العبارة التي حملته، على البطاقات التي لم تشهد عليها المدوّنة وحدها
+                if (block.origin.isNotEmpty()) {
+                    Text(
+                        block.origin,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(bottom = 6.dp).testTag("poetry_origin"),
+                    )
+                }
                 block.verses.forEachIndexed { i, v ->
                     if (i > 0) Spacer(Modifier.height(10.dp))
                     // A bayt is one line of print: the صدر to the right and the عجز to the left of it,

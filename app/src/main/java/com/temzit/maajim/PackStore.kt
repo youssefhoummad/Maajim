@@ -61,6 +61,25 @@ class PackStore(private val ctx: Context) {
     }
 
     /**
+     * The phrase that carried each context-only verse, per span: «وأنشد»، «قال ابن أحمر»، «من الطويل».
+     * A pack whose build had no context layer returns an empty map, and then no card shows a label.
+     */
+    @Synchronized
+    fun origins(id: String, entryId: Long): Map<String, String> {
+        val d = db(id) ?: return emptyMap()
+        return runCatching {
+            d.rawQuery(
+                "SELECT text_norm, source FROM citation WHERE entry_id=? AND source LIKE 'ctx|%'",
+                arrayOf(entryId.toString()),
+            ).use { c ->
+                val m = HashMap<String, String>()
+                while (c.moveToNext()) m[c.getString(0)] = c.getString(1).removePrefix("ctx|")
+                m
+            }
+        }.getOrDefault(emptyMap())
+    }
+
+    /**
      * Which occurrences of which name are the man, decided by the build: name -> the ordinals of its
      * occurrences on this page that are the scholar rather than the ordinary word. A pack built
      * before the scholar index returns an empty map, and then the older word-list rule still runs.

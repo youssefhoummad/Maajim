@@ -623,14 +623,15 @@ def build(db_path, quran, hadith, poetry=None):
                 ajuz = line[m.end():].strip(' :()«»"\n،')
                 if not sadr or not ajuz:
                     continue
-                sig, _why = verse_context.judge(lines_before[i], sadr, ajuz)
+                sig, carrier, _why = verse_context.judge(lines_before[i], sadr, ajuz)
                 if not sig:
                     continue
                 s_n, a_n = match_norm(sadr), match_norm(ajuz)
                 if not s_n or not a_n or (s_n + ' | ' + a_n) in have:
                     continue
                 have.add(s_n + ' | ' + a_n)
-                rows.append((eid, 'POETRY', s_n + ' | ' + a_n, None))
+                # «ctx|» تعني: شهد على البيت سياقُ الاستشهاد لا المدوّنة، وما بعدها العبارة الحاملة
+                rows.append((eid, 'POETRY', s_n + ' | ' + a_n, 'ctx|' + carrier))
             # a line the book prints without the break at all - «ولا تحمد المثرين والله فاحمدا» - is a
             # verse too, and a whole line that the corpus knows as a hemistich is evidence enough
             for line in flat.split('\n'):
@@ -660,9 +661,9 @@ def counts(db_path):
     out = dict(db.execute("SELECT kind, count(*) FROM citation GROUP BY kind").fetchall())
     # الشعر مشطور: ما شهدت عليه المدوّنة (source مسمّى) وما شهد عليه سياقُ الاستشهاد وحده (source NULL)
     out['POETRY_corpus'] = db.execute(
-        "SELECT count(*) FROM citation WHERE kind='POETRY' AND source IS NOT NULL").fetchone()[0]
+        "SELECT count(*) FROM citation WHERE kind='POETRY' AND (source IS NULL OR source NOT LIKE 'ctx|%')").fetchone()[0]
     out['POETRY_context'] = db.execute(
-        "SELECT count(*) FROM citation WHERE kind='POETRY' AND source IS NULL").fetchone()[0]
+        "SELECT count(*) FROM citation WHERE kind='POETRY' AND source LIKE 'ctx|%'").fetchone()[0]
     db.close()
     return out
 

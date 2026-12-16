@@ -684,6 +684,24 @@ open_lisan('مطرن')
 assert reach('cite_poetry'), 'لسان draws a verified poetry card'
 shot('42l-lisan-poetry')
 
+# The context layer, on the page: دلعث is two lines in لسان - «وأنشد:» and one verse - and no corpus
+# holds that verse. It draws because the book cites it, and the card says so at its top, in the phrase
+# the book printed. A card the corpus verified carries no such phrase.
+sh('am', 'force-stop', PKG); time.sleep(1)
+open_lisan('دلعث')
+assert reach('cite_poetry'), 'a verse the book itself cites draws as a card'
+card = texts_in('cite_poetry')
+assert any(plain_ar('أنشد') in plain_ar(t) for t in card), ('the card says what carried it', card[:4])
+assert any(DIAC.search(t) for t in card), ('the context card keeps the book tashkeel', card[:3])
+origin = by_id('poetry_origin')
+assert origin, ('the carrier is drawn as its own line', card[:4])
+# the label sits above the verse and must not push it off the card: it is one line, smaller than the verse
+ob = [int(x) for x in re.findall(r'\d+', origin[0].get('bounds'))]
+vb = [int(x) for x in re.findall(r'\d+', [n for n in nodes() if (n.get('resource-id') or '').endswith('poetry_line')][0].get('bounds'))]
+assert ob[3] <= vb[1] + 4, ('the carrier sits above the verse', ob, vb)
+assert (ob[3] - ob[1]) < 90, ('the carrier stays one small line', ob)
+shot('42m-context-poetry-origin')
+
 # The mushaf face on a long ayah: the line box and the braces have to hold up.
 sh('am', 'force-stop', PKG); time.sleep(1)
 # The mushaf face is proven on the كوب cards above. This check used to open a long-ayah entry by
@@ -829,9 +847,10 @@ sh('wm', 'size', '1080x2200'); sh('wm', 'density', '420'); time.sleep(3)
 sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('كوب')
 assert by_id('cite_quran'), 'a verified ayah is drawn in its card'
-# poetry is indexed now, but this page's verse is not in the corpus, so it stays prose: a miss is
-# never a wrong tag
-assert not by_id('cite_poetry'), 'a verse the corpus does not hold stays prose'
+# this page's verse is not in the corpus. It may still draw - the book itself cites it - and a card
+# that did not come from the corpus has to say what carried it, on the card, above the verse.
+if by_id('cite_poetry'):
+    assert by_id('poetry_origin'), ('a card the corpus does not hold says what carried it', texts()[:8])
 shot('42-citations-verified-quran')
 sh('am', 'force-stop', PKG); time.sleep(1)
 # The mushaf face is proven on the كوب cards above. This check used to open a long-ayah entry by
