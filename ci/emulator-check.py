@@ -687,31 +687,14 @@ shot('42l-lisan-poetry')
 # An opener the string list did not know: «قول الراجز» is the same act as «قال الراجز», and the verse
 # under it stayed prose until the opener family covered it. The introducer line itself does not move.
 sh('am', 'force-stop', PKG); time.sleep(1)
-open_lisan('كلل')
-# كلل يحمل اثنتين وعشرين بطاقة، فالمطلوب البطاقة التي تحمل هذا الشطر لا أوّل بطاقة في المادة
-found = None
-seen_cards = 0
-for _ in range(45):
-    for n in nodes():
-        if not (n.get('resource-id') or '').endswith('cite_poetry'):
-            continue
-        box = [int(x) for x in re.findall(r'\d+', n.get('bounds') or '')]
-        if len(box) != 4:
-            continue
-        texts_here = []
-        for m in nodes():
-            t = m.get('text') or ''
-            b = [int(x) for x in re.findall(r'\d+', m.get('bounds') or '')]
-            if t and len(b) == 4 and b[0] >= box[0] - 6 and b[1] >= box[1] - 6 and b[2] <= box[2] + 6 and b[3] <= box[3] + 6:
-                texts_here.append(t)
-        if any('الكلكال' in plain_ar(t) for t in texts_here):
-            found = texts_here
-            break
-    if found:
-        break
-    sh('input', 'swipe', '540', '1700', '540', '700', '300'); time.sleep(1.0)
-assert found, 'the verse under قول الراجز draws as a card'
-assert any(plain_ar('الراجز') in plain_ar(t) for t in found), ('the card says what carried it', found[:3])
+# «قول الراجز» - noun where the list only had the verb «قال الراجز» - is a poetry opener. بلدم is a
+# short entry that carries it, so the card is reachable: the verse under it must draw, and the card
+# must name the carrier. The introducer line itself is untouched.
+open_lisan('بلدم')
+assert reach('cite_poetry'), 'the verse under قول الراجز draws as a card'
+card = texts_in('cite_poetry')
+assert any(plain_ar('الرقمتين') in plain_ar(t) for t in card), ('the card holds the verse', card[:3])
+assert any(plain_ar('الراجز') in plain_ar(t) for t in card), ('the card says what carried it', card[:3])
 shot('42n-raajiz-opener')
 
 # The context layer, on the page: دلعث is two lines in لسان - «وأنشد:» and one verse - and no corpus
