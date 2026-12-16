@@ -173,9 +173,27 @@ def splash_frames(tag, night, names):
 
 splash_frames('splash-light', 'no', ('49-splash-1-book', '50-splash-2-roots', '51-splash-3-stars', '52-splash-4-pulse'))
 splash_frames('splash-dark', 'yes', ('53-splash-dark-1-book', '54-splash-dark-2-roots', '55-splash-dark-3-stars', '56-splash-dark-4-pulse'))
-# real animation, not four stills cut together: every phase differs from the one before it
+
+def graded(name):
+    """True when the frame carries the splash's own vertical gradient rather than the flat ground of
+    Android's launch screen: a frame taken during the handover is the launcher icon, not a phase."""
+    im = Image.open('screenshots/%s.png' % name).convert('RGB')
+    w, h = im.size
+    def mean(y0, y1):
+        px = [im.getpixel((x, y)) for y in range(int(h * y0), int(h * y1), 4) for x in range(0, w, 12)]
+        return [sum(c[i] for c in px) / len(px) for i in range(3)]
+    top, mid = mean(0.05, 0.10), mean(0.60, 0.65)
+    return sum(abs(a - b) for a, b in zip(top, mid)) > 6
+
+# every frame is the app's own splash: the launch screen is flat, the splash is a gradient
+for n in ('49-splash-1-book', '50-splash-2-roots', '51-splash-3-stars', '52-splash-4-pulse',
+          '53-splash-dark-1-book', '54-splash-dark-2-roots', '55-splash-dark-3-stars', '56-splash-dark-4-pulse'):
+    assert graded(n), ('the frame shows the app splash, not the system launch screen', n)
+# real animation, not four stills cut together: every phase differs from the one before it, in both
+# themes - a pair of identical dark frames once slipped past a light-only check
 for a, b in (('49-splash-1-book', '50-splash-2-roots'), ('50-splash-2-roots', '51-splash-3-stars'),
-             ('51-splash-3-stars', '52-splash-4-pulse')):
+             ('51-splash-3-stars', '52-splash-4-pulse'), ('53-splash-dark-1-book', '54-splash-dark-2-roots'),
+             ('54-splash-dark-2-roots', '55-splash-dark-3-stars'), ('55-splash-dark-3-stars', '56-splash-dark-4-pulse')):
     d = px_diff(a, b)
     assert d > 3000, ('the phases are real frames, not one still', a, b, d)
 # and light and dark are two paintings, not one gradient tinted. Compared over all four phases: one
