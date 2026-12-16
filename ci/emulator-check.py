@@ -177,6 +177,7 @@ splash_frames('splash-dark', 'yes', ('53-splash-dark-1-book', '54-splash-dark-2-
 def graded(name):
     """True when the frame carries the splash's own vertical gradient rather than the flat ground of
     Android's launch screen: a frame taken during the handover is the launcher icon, not a phase."""
+    from PIL import Image
     im = Image.open('screenshots/%s.png' % name).convert('RGB')
     w, h = im.size
     def mean(y0, y1):
