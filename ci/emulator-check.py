@@ -535,12 +535,14 @@ def page_text():
     return plain_ar(' '.join(texts()))
 seen_tail = False
 seen_mid = False
-for _ in range(16):
+# a slow drag, not a flick: a 250ms swipe flings the book a thousand entries on and the entry being
+# read goes past the screen between two frames
+for _ in range(30):
     t = page_text()
     if 'العرار والعرارة' in t: seen_mid = True
     if 'ولم تلده أمه مقنعا' in t: seen_tail = True
     if seen_tail and seen_mid: break
-    sh('input', 'swipe', '540', '1600', '540', '900', '250'); time.sleep(0.8)
+    sh('input', 'swipe', '540', '1500', '540', '1000', '700'); time.sleep(0.9)
 shot('46-mukhassas-gap')
 dump_diag('46-mukhassas-gap')
 assert seen_mid, ('the entry runs past its first 1,400 characters', page_text()[-200:])
