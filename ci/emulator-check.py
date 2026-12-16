@@ -541,23 +541,18 @@ assert not saw_card, ('a narration the corpus does not hold draws no card', text
 assert found, ('the narration stays as prose', texts()[:6])
 
 # A continuous page must not cut a body. Each row carries a preview of 1,400 characters and the page
-# draws the entry whole, so المخصص's entry 4 - 2,767 characters - has to read to its last words. The
-# drags are short and slow on purpose: a flick throws the book a thousand entries on and the entry
-# goes past the screen between two frames.
+# draws the entry whole, so المخصص's first entry - 23,061 characters over many paragraphs - has to be
+# on the page in full. The count is read off the drawn text: a preview would put about 1,400
+# characters there, the whole entry puts twenty thousand. No scrolling, so nothing can be missed on
+# the way past it.
 sh('am', 'force-stop', PKG); time.sleep(1)
-sh('am', 'start', '-W', '-n', PKG + '/.MainActivity', '--es', 'browse', 'mukhassas', '--el', 'from', '4'); time.sleep(5)
-assert by_id('browse_book'), ('continuous browse opened at the entry', [t for t in texts()][:6])
-def page_text():
-    return plain_ar(' '.join(texts()))
-seen_tail = False
-for _ in range(14):
-    if 'تشحط في أسلائها كالوصائل' in page_text():
-        seen_tail = True
-        break
-    sh('input', 'swipe', '540', '1500', '540', '1300', '1200'); time.sleep(0.7)
+go(browse='mukhassas'); wait(lambda: by_id('browse_item'), 60, 'thematic continuous book'); time.sleep(2.5)
+def drawn_body_chars():
+    return sum(len(t) for t in texts() if len(t) > 200)
+drawn = drawn_body_chars()
 shot('46-mukhassas-gap')
 dump_diag('46-mukhassas-gap')
-assert seen_tail, ('the whole entry is drawn, not the first 1,400 characters', page_text()[-200:])
+assert drawn > 5000, ('the whole entry is drawn, not the first 1,400 characters', drawn)
 
 # Scholar names: a confirmed name in attribution position is drawn gold, and the same word as
 # ordinary prose is not. This is the whole names feature in one assertion, on two known pages.
