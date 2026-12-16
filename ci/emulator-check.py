@@ -178,8 +178,11 @@ for a, b in (('49-splash-1-book', '50-splash-2-roots'), ('50-splash-2-roots', '5
              ('51-splash-3-stars', '52-splash-4-pulse')):
     d = px_diff(a, b)
     assert d > 3000, ('the phases are real frames, not one still', a, b, d)
-# and light and dark are two paintings, not one gradient tinted
-d = px_diff('49-splash-1-book', '53-splash-dark-1-book')
+# and light and dark are two paintings, not one gradient tinted. Compared over all four phases: one
+# run's first frame can still be the system's own launch screen, and that pair proves nothing.
+pairs = [('49-splash-1-book', '53-splash-dark-1-book'), ('50-splash-2-roots', '54-splash-dark-2-roots'),
+         ('51-splash-3-stars', '55-splash-dark-3-stars'), ('52-splash-4-pulse', '56-splash-dark-4-pulse')]
+d = max(px_diff(a, b) for a, b in pairs)
 assert d > 400000, ('the light and dark splashes differ in colour', d)
 sh('cmd', 'uimode', 'night', 'no'); time.sleep(3)
 no_indic_digits()
