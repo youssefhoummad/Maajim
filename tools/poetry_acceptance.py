@@ -17,7 +17,13 @@ import zipfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from norm import norm  # noqa: E402
 
-# his eight verses from the two screenshots of لسان «أ» (entry 2591, المادة 1 من 9344)
+# His eight verses from the two screenshots of لسان «أ» (entry 2591, المادة 1 من 9344).
+#
+# Measured against Ashaar (106,000 of its poems) on 16 Dec: six of these eight are not in the corpus in
+# any ending - searched for the book's wording and for the standard wording, «فاحمدن» for «فاحمدا» and
+# so on, and neither is there. Only «قفا نبك» and «ينباع من ذفري غضوب» are, and those are the two that
+# card. So the unmatched six are a corpus gap, not a matcher gap: no ending rule can find a verse the
+# corpus does not hold.
 VERSES = [
     ("ولا تحمد المثرين والله فاحمدا", "single hemistich, no break in the book"),
     ("وقمير بدا ابن خمس وعشرين فقالت له الفتاتان قوما", "two halves with commas inside them"),
