@@ -85,29 +85,35 @@ def audit_pack(pack_path, halves, per_source, examples=2):
         for eid, body in db.execute("SELECT id, body FROM entry"):
             if not body:
                 continue
-            flat = ci.app_norm(body)
-            for m in ci.HEMI.finditer(flat):
-                a, b = m.start(), m.end()
-                left, right, sadrs, ajuzs = windows(flat, a, b)
-                cand_s = [x for x in sadrs if known(halves, x)]
-                cand_a = [x for x in ajuzs if known(halves, x)]
-                paired = False
-                for sd in cand_s:
-                    for az in cand_a:
-                        if pair_src(per_source, sd, az):
-                            paired = True
+            # the printed breaks, then the wide gaps the build reads as breaks too; a gap has to
+            # show both halves before it is a verse, so a lone half there is not a card
+            for text, finder, needs_pair in ((ci.app_norm(body), ci.HEMI, False),
+                                             (ci.app_norm(ci.GAP.sub(' @ ', body)), ci.GAP_MARK, True)):
+                for m in finder.finditer(text):
+                    a, b = m.start(), m.end()
+                    left, right, sadrs, ajuzs = windows(text, a, b)
+                    cand_s = [x for x in sadrs if known(halves, x)]
+                    cand_a = [x for x in ajuzs if known(halves, x)]
+                    paired = False
+                    for sd in cand_s:
+                        for az in cand_a:
+                            if pair_src(per_source, sd, az):
+                                paired = True
+                                break
+                        if paired:
                             break
                     if paired:
-                        break
-                if paired:
-                    counts['carded: whole verse'] += 1
-                elif cand_s or cand_a:
-                    counts['carded: one verified half'] += 1
-                else:
-                    why = diagnose(halves, per_source, flat, a, b)
-                    counts[why] += 1
-                    if len(shown[why]) < examples:
-                        shown[why].append((eid, ' '.join(left[-7:]), ' '.join(right[:7])))
+                        counts['carded: whole verse'] += 1
+                    elif cand_s or cand_a:
+                        if needs_pair:
+                            counts['ruled out: a gap shows one half only'] += 1
+                        else:
+                            counts['carded: one verified half'] += 1
+                    else:
+                        why = diagnose(halves, per_source, text, a, b)
+                        counts[why] += 1
+                        if len(shown[why]) < examples:
+                            shown[why].append((eid, ' '.join(left[-7:]), ' '.join(right[:7])))
         db.close()
     return counts, shown
 
