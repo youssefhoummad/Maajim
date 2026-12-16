@@ -137,6 +137,10 @@ def splash_frames(tag, night, names):
     """One frame per phase. The anchor is the log line the splash writes when its clock starts, and the
     capture is written to the device first: `adb exec-out screencap` takes about two thirds of a second
     and four of those run past the end of a 1.5s animation."""
+    # the emulator runs with animations switched off, which makes a 1.5s animation finish at once and
+    # every frame identical: the scales go back to 1 for the capture
+    for k in ('animator_duration_scale', 'transition_animation_scale', 'window_animation_scale'):
+        sh('settings', 'put', 'global', k, '1')
     sh('cmd', 'uimode', 'night', night); time.sleep(4)
     sh('logcat', '-c')
     sh('am', 'force-stop', PKG); time.sleep(1.5)
