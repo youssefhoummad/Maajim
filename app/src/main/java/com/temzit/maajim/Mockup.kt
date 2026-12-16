@@ -789,9 +789,9 @@ fun ContinuousBook(vm: MainViewModel, modifier: Modifier) {
                         if (!text.isNullOrEmpty()) full = text
                     }
                 }
-                val whole = full ?: r.body
-                val body = if (vm.showTashkeel) whole else Normalizer.plain(whole)
-                val more = full == null && r.body.length >= BROWSE_PREVIEW
+                val drawn = rowBody(r.body, full)
+                val body = if (vm.showTashkeel) drawn.text else Normalizer.plain(drawn.text)
+                val more = drawn.truncated
                 Column(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp)
                     .pointerInput(r.id) { detectTapGestures(onTap = { vm.toggleImmersive() }, onLongPress = { vm.open(vm.browsePack ?: "", r.id) }) }
                     .testTag("browse_item"), verticalArrangement = Arrangement.spacedBy(5.dp)) {

@@ -12,6 +12,15 @@ data class BrowseRow(val id: Long, val headword: String, val body: String, val k
 /** How much of a body continuous browse carries per row. A row longer than this is fetched whole by
  *  the page that draws it, so the book never shows half an entry. */
 const val BROWSE_PREVIEW = 1400
+
+/** What one continuous row draws: the preview until the whole entry has arrived, then the whole
+ *  entry. The ellipsis belongs to the preview alone, so a cut body is never drawn as if that were
+ *  where the entry ends. */
+data class RowBody(val text: String, val truncated: Boolean)
+
+fun rowBody(preview: String, full: String?): RowBody =
+    if (full.isNullOrEmpty()) RowBody(preview, preview.length >= BROWSE_PREVIEW)
+    else RowBody(full, false)
 data class Section(val entryId: Long, val title: String, val path2: String, val snippet: String)
 
 data class EntryDetail(

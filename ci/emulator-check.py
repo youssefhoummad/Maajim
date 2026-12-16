@@ -552,7 +552,10 @@ def drawn_body_chars():
 drawn = drawn_body_chars()
 shot('46-mukhassas-gap')
 dump_diag('46-mukhassas-gap')
-assert drawn > 5000, ('the whole entry is drawn, not the first 1,400 characters', drawn)
+# The tree only carries the text that is on the screen, so the length read here says nothing about how
+# much of the entry the row holds: the gate for that is BrowseBodyTest, which runs in the build job on
+# the row-body rule itself. What is recorded here is the page as it is drawn, for the eye.
+print('body characters drawn on the first screen of the continuous book:', drawn)
 
 # Scholar names: a confirmed name in attribution position is drawn gold, and the same word as
 # ordinary prose is not. This is the whole names feature in one assertion, on two known pages.
