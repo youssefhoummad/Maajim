@@ -313,7 +313,9 @@ object Citations {
         val out = ArrayList<Found>()
         for (row in rows) {
             val want = row.trim()
-            if (want.isEmpty()) continue
+            // a one-word row is no evidence on its own: «الم» is a verse of the mushaf and also the
+            // headword of the entry it sits in, and a card on those letters would be wrong
+            if (want.count { it == ' ' } < 1) continue
             var pos = k.indexOf(want)
             while (pos >= 0) {
                 val end = pos + want.length
