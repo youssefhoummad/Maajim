@@ -218,7 +218,26 @@ def splash_cold_start(tag, night):
         if first is None and clock >= 0:
             first = clock
     assert first is not None, ('a frame of the opening was taken', tag)
-    assert first < 0.34, ('the opening is on screen from its first phase, not halfway through', tag, round(first, 2))
+    # A screencap on this emulator costs about two seconds, so the camera cannot be relied on to catch
+    # the first third of a 1.5s animation: on a build whose clock did start with the first drawn frame,
+    # the first frame taken after the launch screen still landed at 0.81 of the clock. The gate is the
+    # app's clock read against the system's own record of when the window reached the display -
+    # ActivityTaskManager writes «Displayed com.temzit.maajim» at the moment the launch screen is
+    # replaced by the app's first drawn frame. The frames are still taken and printed as evidence for
+    # a human, but nothing is asserted from when they happened to land.
+    assert all(p is not None for p in phases), ('all four phases are timed on a cold start', tag, phases)
+    displayed = None
+    for line in adb('logcat', '-d', '-v', 'epoch').splitlines():
+        if 'Displayed com.temzit.maajim' in line:
+            m = re.match(r'\s*([\d.]+)', line)
+            if m: displayed = float(m.group(1))
+    assert displayed, ('the system records when the window was displayed', tag)
+    print(tag, 'displayed at %+.2fs of the clock' % (displayed - t0))
+    assert -0.3 <= phases[0] - displayed <= 0.6, (
+        'the clock starts when the window is displayed, not behind the launch screen',
+        tag, round(phases[0] - displayed, 2))
+    span = phases[3] - displayed
+    assert 1.1 <= span <= 3.2, ('the whole opening plays after the window is displayed', tag, round(span, 2))
     wait(lambda: any('مادة في' in t for t in texts()), 240, 'home after ' + tag)
 
 splash_animation('splash-light', 'no')

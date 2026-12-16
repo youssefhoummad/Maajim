@@ -400,6 +400,11 @@ def quran_runs(flat, qtext, qverses):
                         seen += 1
                         inword = True
                     i += 1
+                # that count stops on the first letter of the verse's last word, so walk to the end
+                # of that word first: leaving it half-cut resumed the scan inside «الله،» and the
+                # ayah after it never verified, which is why «أأنتم أنشأتم شجرتها» had no card
+                while i < len(flat) and flat[i] != ' ':
+                    i += 1
                 while i < len(flat) and flat[i] in ' .؛،:\n':
                     i += 1
                 if i > cur:
