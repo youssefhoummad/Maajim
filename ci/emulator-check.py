@@ -690,7 +690,8 @@ sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('كلل')
 # كلل يحمل اثنتين وعشرين بطاقة، فالمطلوب البطاقة التي تحمل هذا الشطر لا أوّل بطاقة في المادة
 found = None
-for _ in range(14):
+seen_cards = 0
+for _ in range(45):
     for n in nodes():
         if not (n.get('resource-id') or '').endswith('cite_poetry'):
             continue
@@ -708,7 +709,7 @@ for _ in range(14):
             break
     if found:
         break
-    sh('input', 'swipe', '540', '1500', '540', '900', '400'); time.sleep(1.2)
+    sh('input', 'swipe', '540', '1700', '540', '700', '300'); time.sleep(1.0)
 assert found, 'the verse under قول الراجز draws as a card'
 assert any(plain_ar('الراجز') in plain_ar(t) for t in found), ('the card says what carried it', found[:3])
 shot('42n-raajiz-opener')
