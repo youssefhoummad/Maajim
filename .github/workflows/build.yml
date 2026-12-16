@@ -50,6 +50,11 @@ jobs:
         run: |
           python3 tools/poetry_acceptance.py packs/packs
           ls -l packs/packs/*.maj
+      # the measurement, in the log of every build: how many verse breaks the books print, how many
+      # card, and for the rest whether a rule could have found them or the corpora do not hold them
+      - name: Poetry audit
+        continue-on-error: true
+        run: python3 tools/poetry_audit.py packs/packs
       - uses: actions/upload-artifact@v4
         with: { name: packs, path: packs/packs/*.maj }
   build:
