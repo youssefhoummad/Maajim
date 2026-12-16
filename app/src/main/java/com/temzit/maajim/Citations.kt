@@ -54,7 +54,9 @@ object Citations {
      *  instead, and its other asterisks are footnote marks, so three or more are the break. */
     // الصحاح والمقاييس والقاموس تفصل بين الصدر والعجز بفرجة عريضة ولا تضع علامة. الفرجة لا ترسم
     // بيتاً بنفسها: البناء لا يضع صفاً إلا إذا شهدت الدور على الشطرين، وهنا لا يُطابق إلا صف موجود.
-    private val HEMI = Regex("""\s*(?:\.\.\.|\*{3,}|  +)\s*""")
+    private val HEMI = Regex("""\s*(?:\.{3,}|\u2026|\*{3,}|  +)\s*""")
+    /** سطر لا يحمل إلا النقط: بعض الكتب تضع الفاصل بين الشطرين في سطر وحده. */
+    private val DOTS_ONLY = Regex("""[.\u2026\s]+""")
 
     // Openers, written against the normalized text (no tashkeel, أ/إ/آ→ا, ى→ي, ة→ه).
     private val QURAN = Regex(
@@ -499,8 +501,34 @@ object Citations {
      * prose, and poetry cards stay off until the diwans are indexed. Null keeps every kind, for the
      * tests that pin the boundary rules.
      */
+    /** سطر لا يحمل إلا النقط فاصلٌ بين الشطرين، لا سطراً من النثر: يُضمّ إلى السطر قبله وبعده في
+     *  سطر واحد كما لو طُبع الفاصل بينهما. ولا يُضمّ إلا إذا طابق الشطران صفاً في المعجم، فما لا
+     *  يُطابق يبقى على سطوره كما طبعه الكتاب. */
+    private fun joinLoneDots(lines: List<String>, verified: Map<String, Set<String>>?): List<String> {
+        val rows = verified?.get("POETRY") ?: return lines
+        if (rows.isEmpty()) return lines
+        val out = ArrayList<String>(lines.size)
+        var i = 0
+        while (i < lines.size) {
+            val l = lines[i]
+            if (l.isNotEmpty() && DOTS_ONLY.matches(l) && out.isNotEmpty() && i + 1 < lines.size) {
+                val prev = out[out.size - 1]
+                val next = lines[i + 1]
+                if (prev.isNotBlank() && next.isNotBlank() &&
+                    poetryMatch(Verse(clean(prev), clean(next)), rows) != null) {
+                    out[out.size - 1] = prev + " ... " + next
+                    i += 2
+                    continue
+                }
+            }
+            out.add(l)
+            i++
+        }
+        return out
+    }
+
     fun parseBody(body: String, verified: Map<String, Set<String>>? = null): List<Block> {
-        val lines = body.split('\n').map { it.trim() }
+        val lines = joinLoneDots(body.split('\n').map { it.trim() }, verified)
         val out = ArrayList<Block>()
         var poet = ""
         var run = ArrayList<String>()

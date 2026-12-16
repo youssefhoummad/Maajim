@@ -45,7 +45,12 @@ POETRY_BOOKS = [
 ]
 # the hemistich break as each book prints it: لسان and its kin use ' ... ', القاموس uses a run of
 # asterisks. مقاييس and الصحاح print no break at all, so their verse stays prose.
+# الفاصل بين الشطرين كما تطبعه الكتب: ثلاث نقط أو النجوم. والنقط قد تقع في سطر وحدها بين الشطرين،
+# والسطر يُسطَّح قبل البحث فتصلح الحالتان.
 HEMI = re.compile(r'\s*(?:\.\.\.|\*{3,})\s*')
+# نقطة الحذف المفردة «…» فاصلٌ أيضاً - المقاييس تطبعها - لكنها تقع في النثر كما تقع بين شطرين، فلا
+# يُرسم منها بيت إلا بشطريه، بخلاف نقط الكتاب نفسه: علامته على الكسر شهادةٌ على الشطر الواحد.
+ELLIPSIS = re.compile(r'\s*\u2026\s*')
 # الصحاح والمقاييس والقاموس تطبع البيت بفرجة عريضة بين الصدر والعجز ولا تضع علامة عليه. الفرجة
 # مرشَّح لا دليل، كـ«وفيه» في القرآن: لا يُرسم بيت من فرجة إلا إذا شهدت الدور على الشطرين معاً.
 GAP = re.compile(r'  +')
@@ -590,6 +595,15 @@ def build(db_path, quran, hadith, poetry=None):
             for m in GAP_MARK.finditer(gapped):
                 seen += 1
                 pair = poetry_pair(gapped, m.start(), m.end(), halves, per_source)
+                if pair:
+                    rows.append((eid, 'POETRY', pair[0], pair[1]))
+                else:
+                    dropped += 1
+            # «…» بين شطرين: الفاصل نفسه بغير نقط الكتاب
+            dotted = app_norm(body)
+            for m in ELLIPSIS.finditer(dotted):
+                seen += 1
+                pair = poetry_pair(dotted, m.start(), m.end(), halves, per_source)
                 if pair:
                     rows.append((eid, 'POETRY', pair[0], pair[1]))
                 else:
