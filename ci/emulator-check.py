@@ -134,23 +134,29 @@ def px_diff(a, b):
 
 
 def splash_frames(tag, night, names):
-    """One frame per phase, taken the moment the app logs that phase, because a screencap takes about
-    a third of a second and fixed offsets drift into the next phase or past the end."""
+    """One frame per phase. The anchor is the log line the splash writes when its clock starts, and the
+    capture is written to the device first: `adb exec-out screencap` takes about two thirds of a second
+    and four of those run past the end of a 1.5s animation."""
     sh('cmd', 'uimode', 'night', night); time.sleep(4)
     sh('logcat', '-c')
     sh('am', 'force-stop', PKG); time.sleep(1.5)
     sh('am', 'start', '-n', PKG + '/.MainActivity')
-    taken = set()
-    end = time.time() + 60
-    while len(taken) < 4 and time.time() < end:
+    t0 = None
+    end_t = time.time() + 45
+    while time.time() < end_t:
         out = subprocess.run(['adb', 'logcat', '-d', '-s', 'maajim:I'], capture_output=True, text=True).stdout
-        for line in out.splitlines():
-            for k in range(4):
-                if ('splash-phase %d' % k) in line and k not in taken:
-                    taken.add(k)
-                    shot(names[k])
+        if 'splash-start' in out:
+            t0 = time.time()
+            break
         time.sleep(0.05)
-    assert len(taken) == 4, ('a frame for every phase', tag, sorted(taken))
+    assert t0, 'splash start marker for ' + tag
+    for k, offset in enumerate((0.10, 0.45, 0.80, 1.15)):
+        while time.time() - t0 < offset:
+            time.sleep(0.01)
+        sh('screencap', '-p', '/sdcard/sp%d.png' % k)
+    for k, name in enumerate(names):
+        adb('pull', '/sdcard/sp%d.png' % k, 'screenshots/%s.png' % name)
+        assert os.path.exists('screenshots/%s.png' % name), 'frame pulled: ' + name
     wait(lambda: any('مادة في' in t for t in texts()), 240, 'home after ' + tag)
     assert not by_id('splash'), ('the splash leaves once the packs are loaded', tag)
 
