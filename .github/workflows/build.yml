@@ -69,6 +69,14 @@ jobs:
       - run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"'
       - uses: actions/download-artifact@v4
         with: { name: packs, path: build-packs/packs }
+      # the packs' rev and the app's are one number in two places, and a build that ships packs the app
+      # will not replace is the fault that kept 0.1.31's citation index off his phone
+      - name: The app carries the rev of the packs it ships
+        run: |
+          rev=$(python3 -c "import json,zipfile;print(json.loads(zipfile.ZipFile('build-packs/packs/lisan.maj').read('manifest.json'))['rev'])")
+          app=$(sed -n 's/.*BundledPackRev = \([0-9][0-9]*\).*/\1/p' app/src/main/java/com/temzit/maajim/PackStore.kt)
+          echo "packs rev $rev, app BundledPackRev $app"
+          test "$rev" = "$app" || { echo "the app would keep the old packs on an installed phone"; exit 1; }
       - name: Unit tests
         run: gradle :app:testDebugUnitTest --no-daemon
       - name: Restore signing key

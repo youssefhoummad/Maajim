@@ -960,4 +960,73 @@ shot('45-scholar-names')
 
 sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset')
 ime_on(IME_IDS)
+
+
+def upgrade_path(candidate='app.apk'):
+    """The install that matters is the one already on his phone: the old build, its rev-4 packs on
+    disk and his saved state, then the candidate installed over it with nothing cleared. A fresh
+    install proves nothing about the pack replacement that failed on his device."""
+    import urllib.request
+    old = 'Maajim-0.1.31.apk'
+    if not os.path.exists(old):
+        urllib.request.urlretrieve(
+            'https://github.com/youssefhoummad/Maajim-assets/releases/download/v0.1.31/Maajim-0.1.31.apk', old)
+    subprocess.run(['adb', 'uninstall', PKG], check=False, stdout=subprocess.DEVNULL)
+    time.sleep(2)
+    subprocess.run(['adb', 'install', '-r', old], check=True, stdout=subprocess.DEVNULL)
+    go(); time.sleep(3)
+    wait(lambda: any('مادة في 7 معاجم' in t for t in texts()), 420, 'the old build installs its packs')
+    shot('61-upgrade-old-home')
+    # a bookmark and a search on the old build: both live in user.db, which the upgrade must leave alone
+    go(tab='search', q='الدغل', level='ortho', text='0'); wait(lambda: by_id('hit'), 30, 'old build hits')
+    tap(by_id('hit')[0]); wait(lambda: by_id('entry_body'), 25, 'old build entry')
+    if by_id('fav_toggle'):
+        tap(by_id('fav_toggle')[0])
+    elif by_id('entry_more'):
+        tap(by_id('entry_more')[0]); time.sleep(2)
+        sh('input', 'tap', '200', '403'); time.sleep(2)  # «مفضلة» in the ⋮ menu
+    time.sleep(2)
+    sh('input', 'keyevent', '4'); time.sleep(1)
+    go(tab='favorites'); time.sleep(3)
+    fav_before = any(plain_ar('الدغل') in plain_ar(t) for t in texts())
+    shot('62-upgrade-old-favorites')
+    print('bookmark on the old build:', fav_before)
+    # the candidate over it, nothing cleared
+    subprocess.run(['adb', 'install', '-r', candidate], check=True, stdout=subprocess.DEVNULL)
+    go(); time.sleep(3)
+    wait(lambda: any('مادة في 7 معاجم' in t for t in texts()), 600, 'the new build replaces the packs')
+    shot('63-upgrade-new-home')
+    try:
+        print('on-device pack manifest:', adb('shell', 'run-as', PKG, 'cat', 'files/packs/lisan.json')[:240])
+    except Exception as e:
+        print('on-device pack manifest not readable:', e)
+    go(tab='favorites'); time.sleep(3)
+    after = [t for t in texts() if t]
+    shot('64-upgrade-new-favorites')
+    if fav_before:
+        assert any(plain_ar('الدغل') in plain_ar(t) for t in after), ('the bookmark survives the upgrade', after[:8])
+    go(tab='search'); time.sleep(3)
+    recent = [t for t in texts() if t]
+    shot('65-upgrade-new-recents')
+    assert any(plain_ar('الدغل') in plain_ar(t) for t in recent), ('the search history survives the upgrade', recent[:8])
+    # the packs really were replaced on the device: rev 5 gives بلدم a second poetry card, rev 4 has only the first
+    open_lisan('بلدم')
+    assert reach('cite_poetry'), 'the upgraded install draws a poetry card'
+    n = len(card_boxes('cite_poetry'))
+    for _ in range(6):
+        if n >= 2: break
+        sh('input', 'swipe', '540', '1700', '540', '1100', '300'); time.sleep(1.2)
+        n = max(n, len(card_boxes('cite_poetry')))
+    shot('66-upgrade-new-raajiz')
+    assert n >= 2, ('the installed pack was replaced on the device', n)
+    # and the new code draws the ayat inline, with no card
+    sh('am', 'force-stop', PKG); time.sleep(1)
+    open_lisan('آ')
+    assert not by_id('cite_quran'), 'the upgraded install draws no ayah card'
+    assert any(plain_ar('اصطفي') in plain_ar(t) for t in texts()), ('the ayah is inline after the upgrade', texts()[:8])
+    shot('67-upgrade-new-inline-ayat')
+    print('upgrade path: bookmark and history kept, packs replaced, ayat inline')
+
+
+upgrade_path()
 print('PASS')

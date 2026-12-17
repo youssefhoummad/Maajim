@@ -16,8 +16,13 @@ data class PackInfo(
 /** Installed dictionary packs. A pack is a .maj file: a zip with pack.db (SQLite) and manifest.json. */
 class PackStore(private val ctx: Context) {
     private companion object {
-        /** Bumped whenever the bundled packs change in a way an installed copy must pick up. */
-        const val BundledPackRev = 4
+        /**
+         * Bumped whenever the bundled packs change in a way an installed copy must pick up, and it
+         * must equal the rev in the packs' own manifest: a build that ships new packs at a rev the app
+         * still compares against the old number leaves the old packs on the phone, which is exactly how
+         * 0.1.31 kept its citation index off his device.
+         */
+        const val BundledPackRev = 5
         /** Bundled up to 0.1.14, no longer shipped: كتاب العين, معجم الغني, جمهرة اللغة. */
         val DroppedPacks = listOf("ayn", "ghani", "jamhara")
     }
