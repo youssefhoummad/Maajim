@@ -182,15 +182,15 @@ class CitationsTest {
         // introduces them, so nothing may be tagged: the opener is the evidence of citation.
         val body = "الم: الألف واللام والميم حروف هجاء، والميم من الحروف الشفوية"
         val set = mapOf("QURAN" to setOf(Citations.key("الم")))
-        assertTrue(Citations.parseBody(body, set).none { it.kind == Citations.Kind.QURAN })
+        assertTrue(Citations.parseBody(body, set).none { it.ayahs.isNotEmpty() })
     }
 
     @Test fun theOpenerMakesItACitationAndTheCardStopsAtTheAyah() {
         val body = "وَفِي التَّنْزِيلِ: الم* أَي حروف الهجاء"
         val set = mapOf("QURAN" to setOf(Citations.key("الم")))
-        val q = Citations.parseBody(body, set).filter { it.kind == Citations.Kind.QURAN }
+        val q = ayahs(Citations.parseBody(body, set))
         assertEquals(1, q.size)
-        assertEquals(norm("الم"), norm(q[0].text).trim())
+        assertEquals(norm("الم"), norm(q[0]).trim())
     }
 
     @Test fun proverbIsRecognised() {
@@ -213,17 +213,17 @@ class CitationsTest {
                 norm("أأنتم أنشأتم شجرتها"),
             )
         )
-        val cards = Citations.parseBody(body, verified).filter { it.kind == Citations.Kind.QURAN }
-        assertEquals("one card per verified ayah", 3, cards.size)
-        assertTrue(norm(cards[1].text).contains(norm("أأنتم أعلم أم الله")))
-        assertTrue(norm(cards[2].text).contains(norm("أأنتم أنشأتم شجرتها")))
+        val cards = ayahs(Citations.parseBody(body, verified))
+        assertEquals("each verified ayah gets its own mark", 3, cards.size)
+        assertTrue(norm(cards[1]).contains(norm("أأنتم أعلم أم الله")))
+        assertTrue(norm(cards[2]).contains(norm("أأنتم أنشأتم شجرتها")))
     }
 
     /** A verse the pack did not verify stays prose, opener or no opener. */
     @Test fun anUnverifiedVerseStaysProse() {
         val body = "وَقَوْلِهِ: أَأَنْتُمْ أَعْلَمُ أَمِ اللَّهُ، أَأَنْتُمْ أَنْشَأْتُمْ شَجَرَتَها؛ وَقَالَ غَيْرُهُ."
         val verified = mapOf("QURAN" to setOf(norm("أأنتم أعلم أم الله")))
-        val cards = Citations.parseBody(body, verified).filter { it.kind == Citations.Kind.QURAN }
+        val cards = ayahs(Citations.parseBody(body, verified))
         assertEquals(1, cards.size)
         val prose = Citations.parseBody(body, verified).filter { it.kind == Citations.Kind.PROSE }
             .joinToString(" ") { it.text }
