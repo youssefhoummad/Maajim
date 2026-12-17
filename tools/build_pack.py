@@ -86,7 +86,7 @@ def finish(db, pid, p, n, nforms, path, lic=LICENSE, cite=None, kind=None):
     db.execute('CREATE INDEX idx_path ON entry(path1, path2)'); db.execute('CREATE INDEX idx_plain ON entry(hw_plain)'); db.execute('CREATE INDEX idx_hw ON entry(hw_norm)'); db.execute('CREATE INDEX idx_root ON entry(root_norm)')
     db.execute('CREATE INDEX idx_form ON form(w_norm)')
     man = dict(id=pid, title=p['title'], author=p['author'], kind=kind or p['kind'], order=p['order'], entries=n, forms=nforms,
-      format=1, rev=4, license=lic, citation=cite or 'لا تتوفر أرقام الأجزاء والصفحات في هذا المصدر؛ يُحال إلى المعجم والمادة فقط.')
+      format=1, rev=5, license=lic, citation=cite or 'لا تتوفر أرقام الأجزاء والصفحات في هذا المصدر؛ يُحال إلى المعجم والمادة فقط.')
     for k, v in man.items(): db.execute('INSERT INTO meta VALUES(?,?)', (k, json.dumps(v, ensure_ascii=False)))
     db.commit()
     # the citation index, for every pack: every candidate the display-time recogniser would draw is
