@@ -757,8 +757,8 @@ assert not by_id('cite_quran'), 'the wrapped ayah is still no card'
 # under it stayed prose until the opener family covered it. The introducer line itself does not move.
 sh('am', 'force-stop', PKG); time.sleep(1)
 # «قول الراجز» - noun where the list only had the verb «قال الراجز» - is a poetry opener. بلدم is a
-# short entry that carries it, so the card is reachable: the verse under it must draw, and the card
-# must name the carrier. The introducer line itself is untouched.
+# short entry that carries it, so the card is reachable: the verse under it must draw, and the card is
+# the verse alone - the phrase that carried it stays in the running text.
 open_lisan('بلدم')
 assert reach('cite_poetry'), 'the verse under قول الراجز draws as a card'
 print('poetry cards on a fresh install:', len(card_boxes('cite_poetry')))
@@ -769,7 +769,7 @@ assert any(plain_ar('الرقمتين') in plain_ar(t) for t in card), ('the car
 # on the screen must draw its lines rather than a bare frame
 for box, got in cards_with_text('cite_poetry'):
     assert got, ('a poetry card draws its lines', box)
-assert any(plain_ar('الراجز') in plain_ar(t) for t in card), ('the card says what carried it', card[:3])
+assert not any(plain_ar('الراجز') in plain_ar(t) for t in card), ('the card carries no carrier line', card[:3])
 shot('42n-raajiz-opener')
 
 # The context layer, on the page: دلعث is two lines in لسان - «وأنشد:» and one verse - and no corpus
