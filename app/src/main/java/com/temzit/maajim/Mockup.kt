@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -272,7 +273,7 @@ fun SplashScreen(onDone: () -> Unit = {}) {
                 }
                 built.also { watermark[0] = it }
             }
-            androidx.compose.ui.graphics.drawscope.withTransform({ scale(tile / 72f, tile / 72f, pivot = Offset.Zero) }) {
+            withTransform({ scale(tile / 72f, tile / 72f, pivot = Offset.Zero) }) {
                 drawPath(wm, accent.copy(alpha = 0.06f), style = Stroke(width = 0.9f))
             }
             // the warm glow behind the mark, pulsing once over the last fifth of the clock
@@ -287,7 +288,7 @@ fun SplashScreen(onDone: () -> Unit = {}) {
             // is on the screen: he asked for the drawing and the movement alone, no wordmark, no line.
             val scale = minOf(w * 0.865f / OPEN_W, h * 0.92f / OPEN_H)
             val pulse = 1f + wave * 0.025f
-            androidx.compose.ui.graphics.drawscope.withTransform({
+            withTransform({
                 scale(pulse, pulse, pivot = Offset(cx, cy))
                 translate(cx - OPEN_W * scale / 2f, cy - OPEN_H * scale / 2f)
                 scale(scale, scale, pivot = Offset.Zero)
@@ -328,7 +329,7 @@ fun SplashScreen(onDone: () -> Unit = {}) {
                             s = 1f + (grow - 1f) * v
                         }
                     }
-                    androidx.compose.ui.graphics.drawscope.withTransform({
+                    withTransform({
                         scale(s, s, pivot = Offset(star.cx, star.cy))
                     }) {
                         val colour = if (star.gold) accent else ink
