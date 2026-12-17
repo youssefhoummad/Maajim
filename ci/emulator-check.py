@@ -983,27 +983,39 @@ def upgrade_path(candidate='app.apk'):
     # a bookmark and a page in the history on the old build: both live in user.db, which the upgrade
     # must leave alone. The heart sits in the ⋮ menu, and that popup is invisible to uiautomator, so
     # the item is found by trying the few places it can sit and keeping the one that lands.
+    def close_entry():
+        sh('input', 'keyevent', '4'); time.sleep(1.2)
+
     def open_old_entry():
         go(tab='search', q='الدغل', level='ortho', text='0'); wait(lambda: by_id('hit'), 30, 'old build hits')
         tap(by_id('hit')[0]); wait(lambda: by_id('entry_body'), 25, 'old build entry'); time.sleep(2)
 
+    def on_favorites_screen():
+        # the entry page wins over the tab while it is open, so the page has to be closed first: an
+        # open entry carries its own headword and would answer "is الدغل in the favorites?" for it
+        close_entry()
+        go(tab='favorites'); time.sleep(2.5)
+        return (not by_id('entry_body')) and any(plain_ar('الدغل') in plain_ar(t) for t in texts())
+
+    print('screen:', sh('wm', 'size'), sh('wm', 'density'))
     open_old_entry()
     fav_before = False
-    for y in ('403', '470', '340', '300'):
-        if by_id('fav_toggle'):
-            tap(by_id('fav_toggle')[0])
-        elif by_id('entry_more'):
-            tap(by_id('entry_more')[0]); time.sleep(2)
-            sh('input', 'tap', '200', y); time.sleep(2)
-        else:
+    for attempt in range(1, 7):
+        more = by_id('entry_more')
+        assert more, 'the entry offers the ⋮ menu on the old build'
+        b = bounds(more[0])
+        tap(more[0]); time.sleep(2)
+        dy = 60 + 40 * (attempt - 1)
+        sh('input', 'tap', str((b[0] + b[2]) // 2), str(b[3] + dy)); time.sleep(2)
+        if on_favorites_screen():
+            fav_before = True
+            print('bookmark landed at anchor+%d' % dy)
             break
-        time.sleep(1)
-        go(tab='favorites'); time.sleep(2.5)
-        if any(plain_ar('الدغل') in plain_ar(t) for t in texts()):
-            fav_before = True; break
+        print('attempt %d at anchor+%d: favorites still empty' % (attempt, dy))
         open_old_entry()
     shot('62-upgrade-old-favorites')
     print('bookmark on the old build:', fav_before)
+    close_entry()
     go(tab='history'); time.sleep(3)
     hist_before = any(plain_ar('الدغل') in plain_ar(t) for t in texts())
     shot('62b-upgrade-old-history')
@@ -1017,10 +1029,12 @@ def upgrade_path(candidate='app.apk'):
         print('on-device pack manifest:', adb('shell', 'run-as', PKG, 'cat', 'files/packs/lisan.json')[:240])
     except Exception as e:
         print('on-device pack manifest not readable:', e)
+    close_entry()
     go(tab='favorites'); time.sleep(3)
     after = [t for t in texts() if t]
     shot('64-upgrade-new-favorites')
     if fav_before:
+        assert not by_id('entry_body'), 'the favorites screen is the one being read'
         assert any(plain_ar('الدغل') in plain_ar(t) for t in after), ('the bookmark survives the upgrade', after[:8])
     go(tab='history'); time.sleep(3)
     recent = [t for t in texts() if t]
