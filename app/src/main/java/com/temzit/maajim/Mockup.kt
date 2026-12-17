@@ -153,7 +153,9 @@ fun SplashScreen(onDone: () -> Unit = {}) {
             if (v >= 1f) break
             kotlinx.coroutines.delay(16)
         }
-        onDone()
+        // a held opening is left on the screen for its frame to be taken, and the hold ends it itself:
+        // otherwise a hold at the very end of the clock would close the opening before it was photographed
+        if (SplashHold.at == null) onDone()
     }
     Box(Modifier.fillMaxSize().background(bg)
             .then(Modifier.drawWithContent { if (!painted.isCompleted) painted.complete(Unit); drawContent() })
