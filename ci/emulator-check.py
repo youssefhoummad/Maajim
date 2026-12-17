@@ -24,24 +24,48 @@ def plain_ar(s):
 
 def by_id(i): return [n for n in nodes() if n.get('resource-id') == i]
 def texts(): return [n.get('text') or '' for n in nodes()]
-def texts_in(tag):
-    """Every text drawn inside the tagged block. The tag is on a Row that holds the two hemistichs
-    and has no text of its own, so the card's bounds are the way in."""
-    ns = nodes()
-    box = None
-    for n in ns:
+def card_boxes(tag):
+    """The bounds of every block carrying the tag: a page can hold more than one card."""
+    out = []
+    for n in nodes():
         if (n.get('resource-id') or '').endswith(tag):
             b = [int(x) for x in re.findall(r'\d+', n.get('bounds') or '')]
-            if len(b) == 4: box = b
-    if box is None: return []
+            if len(b) == 4: out.append(b)
+    return out
+
+
+def _inside(b, box, pad=6):
+    return b[0] >= box[0] - pad and b[1] >= box[1] - pad and b[2] <= box[2] + pad and b[3] <= box[3] + pad
+
+
+def texts_in(tag):
+    """Every text drawn inside any block carrying the tag. The tag is on a Row that holds the two
+    hemistichs and has no text of its own, so the cards' bounds are the way in - all of them, since a
+    page can hold two cards and the last one is not always the one in view."""
+    boxes = card_boxes(tag)
+    if not boxes: return []
     out = []
-    for n in ns:
+    for n in nodes():
         t = n.get('text') or ''
         b = [int(x) for x in re.findall(r'\d+', n.get('bounds') or '')]
         if not t or len(b) != 4: continue
-        if b[0] >= box[0] - 6 and b[1] >= box[1] - 6 and b[2] <= box[2] + 6 and b[3] <= box[3] + 6:
+        if any(_inside(b, box) for box in boxes):
             out.append(t)
     return out
+
+
+def cards_with_text(tag, screen_h=2400):
+    """(box, texts) for each card that is wholly on the screen, so an empty card is caught."""
+    res = []
+    for box in card_boxes(tag):
+        if box[1] < 0 or box[3] > screen_h: continue
+        got = []
+        for n in nodes():
+            t = n.get('text') or ''
+            b = [int(x) for x in re.findall(r'\d+', n.get('bounds') or '')]
+            if t and len(b) == 4 and _inside(b, box): got.append(t)
+        res.append((box, got))
+    return res
 def center(n):
     x1, y1, x2, y2 = map(int, re.findall(r'\d+', n.get('bounds'))); return (x1 + x2) // 2, (y1 + y2) // 2
 def tap(n): x, y = center(n); sh('input', 'tap', str(x), str(y)); time.sleep(1.5)
@@ -172,7 +196,7 @@ def splash_phases(tag, night, names):
     stars and the pulse - so the app holds its own clock at each phase point and the frame is taken
     from the held drawing."""
     sh('cmd', 'uimode', 'night', night); time.sleep(4)
-    for frac, name in zip((0.15, 0.55, 0.75, 0.95), names):
+    for frac, name in zip((0.15, 0.35, 0.50, 0.65, 0.85, 1.00), names):
         sh('am', 'force-stop', PKG); time.sleep(1.2)
         sh('am', 'start', '-n', PKG + '/.MainActivity', '--es', 'splashhold', str(frac)); time.sleep(3)
         assert by_id('splash'), ('the held splash is on screen', name)
@@ -241,10 +265,12 @@ def splash_cold_start(tag, night):
     wait(lambda: any('مادة في' in t for t in texts()), 240, 'home after ' + tag)
 
 splash_animation('splash-light', 'no')
-splash_phases('splash-light', 'no', ('49-splash-1-book', '50-splash-2-roots', '51-splash-3-stars', '52-splash-4-pulse'))
+splash_phases('splash-light', 'no', ('49-splash-a-book', '50-splash-b-roots', '51-splash-c-lines',
+                                      '52-splash-d-stars', '53-splash-e-twinkle', '54-splash-f-settled'))
 splash_cold_start('cold-light', 'no')
 splash_animation('splash-dark', 'yes')
-splash_phases('splash-dark', 'yes', ('53-splash-dark-1-book', '54-splash-dark-2-roots', '55-splash-dark-3-stars', '56-splash-dark-4-pulse'))
+splash_phases('splash-dark', 'yes', ('55-splash-dark-a-book', '56-splash-dark-b-roots', '57-splash-dark-c-lines',
+                                       '58-splash-dark-d-stars', '59-splash-dark-e-twinkle', '60-splash-dark-f-settled'))
 
 def graded(name):
     """True when the frame carries the splash's own vertical gradient rather than the flat ground of
@@ -259,25 +285,30 @@ def graded(name):
     return sum(abs(a - b) for a, b in zip(top, mid)) > 6
 
 # every still is the app's own splash, drawn at its own phase point, not Android's launch screen
-for n in ('49-splash-1-book', '50-splash-2-roots', '51-splash-3-stars', '52-splash-4-pulse',
-          '53-splash-dark-1-book', '54-splash-dark-2-roots', '55-splash-dark-3-stars', '56-splash-dark-4-pulse'):
+for n in ('49-splash-a-book', '50-splash-b-roots', '51-splash-c-lines', '52-splash-d-stars',
+          '53-splash-e-twinkle', '54-splash-f-settled', '55-splash-dark-a-book', '56-splash-dark-b-roots',
+          '57-splash-dark-c-lines', '58-splash-dark-d-stars', '59-splash-dark-e-twinkle', '60-splash-dark-f-settled'):
     assert graded(n), ('the frame shows the app splash, not the system launch screen', n)
 # and the four phases are four different drawings, in both themes
-for a, b in (('49-splash-1-book', '50-splash-2-roots'), ('50-splash-2-roots', '51-splash-3-stars'),
-             ('51-splash-3-stars', '52-splash-4-pulse'), ('53-splash-dark-1-book', '54-splash-dark-2-roots'),
-             ('54-splash-dark-2-roots', '55-splash-dark-3-stars'), ('55-splash-dark-3-stars', '56-splash-dark-4-pulse')):
+for a, b in (('49-splash-a-book', '50-splash-b-roots'), ('50-splash-b-roots', '51-splash-c-lines'),
+             ('51-splash-c-lines', '52-splash-d-stars'), ('52-splash-d-stars', '53-splash-e-twinkle'),
+             ('55-splash-dark-a-book', '56-splash-dark-b-roots'), ('56-splash-dark-b-roots', '57-splash-dark-c-lines'),
+             ('57-splash-dark-c-lines', '58-splash-dark-d-stars'), ('58-splash-dark-d-stars', '59-splash-dark-e-twinkle')):
     d = px_diff(a, b)
     print('frame difference', a, 'to', b, d)
     assert d > 1000, ('the phases are different drawings', a, b, d)
-d = max(px_diff(a, b) for a, b in (('49-splash-1-book', '53-splash-dark-1-book'),
-                                   ('50-splash-2-roots', '54-splash-dark-2-roots'),
-                                   ('51-splash-3-stars', '55-splash-dark-3-stars'),
-                                   ('52-splash-4-pulse', '56-splash-dark-4-pulse')))
+d = max(px_diff(a, b) for a, b in (('49-splash-a-book', '55-splash-dark-a-book'),
+                                   ('50-splash-b-roots', '56-splash-dark-b-roots'),
+                                   ('51-splash-c-lines', '57-splash-dark-c-lines'),
+                                   ('52-splash-d-stars', '58-splash-dark-d-stars'),
+                                   ('53-splash-e-twinkle', '59-splash-dark-e-twinkle'),
+                                   ('54-splash-f-settled', '60-splash-dark-f-settled')))
 assert d > 400000, ('the light and dark splashes differ in colour', d)
 # and light and dark are two paintings, not one gradient tinted. Compared over all four phases: one
 # run's first frame can still be the system's own launch screen, and that pair proves nothing.
-pairs = [('49-splash-1-book', '53-splash-dark-1-book'), ('50-splash-2-roots', '54-splash-dark-2-roots'),
-         ('51-splash-3-stars', '55-splash-dark-3-stars'), ('52-splash-4-pulse', '56-splash-dark-4-pulse')]
+pairs = [('49-splash-a-book', '55-splash-dark-a-book'), ('50-splash-b-roots', '56-splash-dark-b-roots'),
+         ('51-splash-c-lines', '57-splash-dark-c-lines'), ('52-splash-d-stars', '58-splash-dark-d-stars'),
+         ('53-splash-e-twinkle', '59-splash-dark-e-twinkle'), ('54-splash-f-settled', '60-splash-dark-f-settled')]
 d = max(px_diff(a, b) for a, b in pairs)
 assert d > 400000, ('the light and dark splashes differ in colour', d)
 sh('cmd', 'uimode', 'night', 'no'); time.sleep(3)
@@ -700,16 +731,14 @@ ts = [t for t in texts() if t]
 assert any(plain_ar('اصطفي') in plain_ar(t) for t in ts), ('the ayah is in the running text', ts[:6])
 assert any(plain_ar('اعلم') in plain_ar(t) for t in ts), ('the second ayah is on the page too', ts[:6])
 shot('42o-inline-ayat')
-# الفقرة التي فيها أكثر من آية: يُنزل إليها حتى تظهر الآيتان في شاشة واحدة، فتُظهر الصورة وسمين في
-# سطر واحد لا بطاقة
-for _ in range(40):
-    if any(plain_ar('اصطفي') in plain_ar(t) and plain_ar('اعلم') in plain_ar(t) for t in texts()):
-        break
-    sh('input', 'swipe', '540', '1700', '540', '800', '300'); time.sleep(1.0)
+# الفقرة التي فيها أكثر من آية: الآيتان متجاورتان في متن واحد، والنزول خطوةً خطوةً يحمل الشاشة
+# إليهما ويحفظ كل إطار، فالصورة تُظهر وسمين في متن واحد لا بطاقة
+for _ in range(8):
+    shot('42p-ayah-%02d' % _)
+    sh('input', 'swipe', '540', '1700', '540', '1250', '300'); time.sleep(0.7)
 ts2 = [t for t in texts() if t]
 assert any(plain_ar('اصطفي') in plain_ar(t) for t in ts2), ('the two-ayah paragraph is on screen', ts2[:6])
 assert not by_id('cite_quran'), 'no ayah card in the two-ayah paragraph either'
-shot('42p-inline-two-ayat')
 
 # An opener the string list did not know: «قول الراجز» is the same act as «قال الراجز», and the verse
 # under it stayed prose until the opener family covered it. The introducer line itself does not move.
@@ -719,8 +748,13 @@ sh('am', 'force-stop', PKG); time.sleep(1)
 # must name the carrier. The introducer line itself is untouched.
 open_lisan('بلدم')
 assert reach('cite_poetry'), 'the verse under قول الراجز draws as a card'
+shot('42q-lisan-raajiz')
 card = texts_in('cite_poetry')
 assert any(plain_ar('الرقمتين') in plain_ar(t) for t in card), ('the card holds the verse', card[:3])
+# «وأنشد الجوهري» is the same introducer family, so this short entry now carries two cards; each one
+# on the screen must draw its lines rather than a bare frame
+for box, got in cards_with_text('cite_poetry'):
+    assert got, ('a poetry card draws its lines', box)
 assert any(plain_ar('الراجز') in plain_ar(t) for t in card), ('the card says what carried it', card[:3])
 shot('42n-raajiz-opener')
 
