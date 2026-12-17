@@ -700,6 +700,16 @@ ts = [t for t in texts() if t]
 assert any(plain_ar('اصطفي') in plain_ar(t) for t in ts), ('the ayah is in the running text', ts[:6])
 assert any(plain_ar('اعلم') in plain_ar(t) for t in ts), ('the second ayah is on the page too', ts[:6])
 shot('42o-inline-ayat')
+# الفقرة التي فيها أكثر من آية: يُنزل إليها حتى تظهر الآيتان في شاشة واحدة، فتُظهر الصورة وسمين في
+# سطر واحد لا بطاقة
+for _ in range(40):
+    if any(plain_ar('اصطفي') in plain_ar(t) and plain_ar('اعلم') in plain_ar(t) for t in texts()):
+        break
+    sh('input', 'swipe', '540', '1700', '540', '800', '300'); time.sleep(1.0)
+ts2 = [t for t in texts() if t]
+assert any(plain_ar('اصطفي') in plain_ar(t) for t in ts2), ('the two-ayah paragraph is on screen', ts2[:6])
+assert not by_id('cite_quran'), 'no ayah card in the two-ayah paragraph either'
+shot('42p-inline-two-ayat')
 
 # An opener the string list did not know: «قول الراجز» is the same act as «قال الراجز», and the verse
 # under it stayed prose until the opener family covered it. The introducer line itself does not move.
