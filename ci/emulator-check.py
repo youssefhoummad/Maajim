@@ -575,8 +575,14 @@ shot('42j-sihah-verified-quran')
 sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('طيب')
 assert reach('cite_hadith'), 'a verified hadith is drawn in its card'
-# the card holds the whole narration, not the first clause of it (the card writes «للغرباء»)
+# the card holds the whole narration, not the first clause of it (the card writes «للغرباء»).
+# A card caught half off the screen yields no inner texts, so nudge it into the band before reading.
 card = texts_in('cite_hadith')
+for _ in range(6):
+    if any('غرباء' in plain_ar(t) for t in card):
+        break
+    sh('input', 'swipe', '540', '1300', '540', '950', '300'); time.sleep(1.0)
+    card = texts_in('cite_hadith')
 assert any('غرباء' in plain_ar(t) for t in card), ('the hadith card holds the whole narration', card[:3])
 shot('43-citation-hadith')
 
