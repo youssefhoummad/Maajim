@@ -744,6 +744,14 @@ for _ in range(8):
 ts2 = [t for t in texts() if t]
 assert any(plain_ar('اصطفي') in plain_ar(t) for t in ts2), ('the two-ayah paragraph is on screen', ts2[:6])
 assert not by_id('cite_quran'), 'no ayah card in the two-ayah paragraph either'
+# آية تمتدّ سطرين: يُكبَّر المتن خطوتين حتى تنكسر الآية، فالشريط يفتح ويغلق على كل سطر من سطريها
+tap(by_id('aa')[0]); time.sleep(1.5); tap(by_id('aa')[0]); time.sleep(2.5)
+for i in range(8):
+    shot('42q-wrapped-%02d' % i)
+    sh('input', 'swipe', '540', '1700', '540', '1250', '300'); time.sleep(0.8)
+for _ in range(3):
+    tap(by_id('aa')[0]); time.sleep(1.2)
+assert not by_id('cite_quran'), 'the wrapped ayah is still no card'
 
 # An opener the string list did not know: «قول الراجز» is the same act as «قال الراجز», and the verse
 # under it stayed prose until the opener family covered it. The introducer line itself does not move.
