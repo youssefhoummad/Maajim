@@ -765,35 +765,15 @@ assert any(plain_ar('الراجز') in plain_ar(t) for t in card), ('the card sa
 shot('42n-raajiz-opener')
 
 # The context layer, on the page: دلعث is two lines in لسان - «وأنشد:» and one verse - and no corpus
-# holds that verse. It draws because the book cites it, and the card says so at its top, in the phrase
-# the book printed. A card the corpus verified carries no such phrase.
+# holds that verse. It draws because the book cites it, and the card is the verse alone: the phrase that
+# carried it stays in the running text where the book printed it, not above the verse.
 sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('دلعث')
 assert reach('cite_poetry'), 'a verse the book itself cites draws as a card'
 card = texts_in('cite_poetry')
-assert any(plain_ar('أنشد') in plain_ar(t) for t in card), ('the card says what carried it', card[:4])
 assert any(DIAC.search(t) for t in card), ('the context card keeps the book tashkeel', card[:3])
-origin = by_id('poetry_origin')
-assert origin, ('the carrier is drawn as its own line', card[:4])
-# the label sits above the verse and must not push it off the card: one small line, the verse under it.
-# A verse whose two halves do not fit draws as two lines with no poetry_line row, so the verse is found
-# as the first drawn text inside the card that is not the carrier itself.
-ob = [int(x) for x in re.findall(r'\d+', origin[0].get('bounds'))]
-assert (ob[3] - ob[1]) < 90, ('the carrier stays one small line', ob)
-obox = [int(x) for x in re.findall(r'\d+', by_id('cite_poetry')[0].get('bounds'))]
-ocarrier = origin[0].get('text') or ''
-inside = []
-for n in nodes():
-    t = (n.get('text') or '').strip()
-    b = [int(x) for x in re.findall(r'\d+', n.get('bounds') or '')]
-    if not t or len(b) != 4 or t == ocarrier:
-        continue
-    if b[0] >= obox[0] - 6 and b[1] >= obox[1] - 6 and b[2] <= obox[2] + 6 and b[3] <= obox[3] + 6:
-        inside.append((t, b))
-assert inside, ('the verse draws inside the card', card[:4])
-vb = min((b for t, b in inside), key=lambda b: b[1])
-assert ob[3] <= vb[1] + 4, ('the carrier sits above the verse', ob, vb)
-shot('42m-context-poetry-origin')
+assert not by_id('poetry_origin'), ('the card carries no carrier line above the verse', card[:4])
+shot('42m-context-poetry')
 
 # The mushaf face on a long ayah: the line box and the braces have to hold up.
 sh('am', 'force-stop', PKG); time.sleep(1)
@@ -944,7 +924,7 @@ assert any(plain_ar('يطاف') in plain_ar(t) for t in texts()), ('the ayah sta
 # this page's verse is not in the corpus. It may still draw - the book itself cites it - and a card
 # that did not come from the corpus has to say what carried it, on the card, above the verse.
 if by_id('cite_poetry'):
-    assert by_id('poetry_origin'), ('a card the corpus does not hold says what carried it', texts()[:8])
+    assert not by_id('poetry_origin'), ('the card is the verse, with no carrier line above it', texts()[:8])
 shot('42-citations-verified-quran')
 sh('am', 'force-stop', PKG); time.sleep(1)
 # The mushaf face is proven on the كوب cards above. This check used to open a long-ayah entry by

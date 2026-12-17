@@ -742,17 +742,8 @@ fun PoetryBlock(block: Citations.Block, fam: FontFamily, size: TextUnit, lineHei
             val gapPx = with(LocalDensity.current) { 28.dp.toPx() }
             val widthPx = with(LocalDensity.current) { maxWidth.toPx() }
             Column {
-                // من أين جاء البيت: العبارة التي حملته، على البطاقات التي لم تشهد عليها المدوّنة وحدها
-                if (block.origin.isNotEmpty()) {
-                    Text(
-                        block.origin,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(bottom = 6.dp).testTag("poetry_origin"),
-                    )
-                }
+                // البطاقة بيتٌ لا غير: لا سطر حامل فوقه. العبارة التي حملت البيت («قول الراجز»،
+                // «أنشده الفرّاء»...) تبقى في المتن حيث طبعها الكتاب، ولا تنتقل إلى البطاقة.
                 block.verses.forEachIndexed { i, v ->
                     if (i > 0) Spacer(Modifier.height(10.dp))
                     // A bayt is one line of print: the صدر to the right and the عجز to the left of it,
