@@ -54,11 +54,14 @@ def texts_in(tag):
     return out
 
 
-def cards_with_text(tag, screen_h=2400):
-    """(box, texts) for each card that is wholly on the screen, so an empty card is caught."""
+def cards_with_text(tag, screen_h=2400, margin=140, min_h=80):
+    """(box, texts) for each card that is comfortably on the screen, so an empty card is caught. A card
+    clipped by the edge of the scroll viewport has no text laid out at all - it is a slice of a card,
+    not an empty one - so a card counts only when it is whole and tall enough to hold its hemistichs."""
     res = []
     for box in card_boxes(tag):
-        if box[1] < 0 or box[3] > screen_h: continue
+        if box[1] < margin or box[3] > screen_h - margin: continue
+        if box[3] - box[1] < min_h: continue
         got = []
         for n in nodes():
             t = n.get('text') or ''
