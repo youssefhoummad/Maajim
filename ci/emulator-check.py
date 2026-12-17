@@ -733,6 +733,8 @@ assert not by_id('cite_quran'), 'the ayah page draws no ayah card'
 ts = [t for t in texts() if t]
 assert any(plain_ar('اصطفي') in plain_ar(t) for t in ts), ('the ayah is in the running text', ts[:6])
 assert any(plain_ar('اعلم') in plain_ar(t) for t in ts), ('the second ayah is on the page too', ts[:6])
+# الآية بين قوسين مزخرفين في السطر نفسه، لا في بطاقة
+assert any('\uFD3F' in t and '\uFD3E' in t for t in ts), ('the ayah is set between the ornate brackets', ts[:6])
 shot('42o-inline-ayat')
 # الفقرة التي فيها أكثر من آية: الآيتان متجاورتان في متن واحد، والنزول خطوةً خطوةً يحمل الشاشة
 # إليهما ويحفظ كل إطار، فالصورة تُظهر وسمين في متن واحد لا بطاقة
@@ -1080,6 +1082,7 @@ def upgrade_path(candidate='app.apk'):
     open_lisan('آ')
     assert not by_id('cite_quran'), 'the upgraded install draws no ayah card'
     assert any(plain_ar('اصطفي') in plain_ar(t) for t in texts()), ('the ayah is inline after the upgrade', texts()[:8])
+    assert any('\uFD3F' in t for t in texts()), 'the ayah keeps its ornate brackets after the upgrade'
     shot('67-upgrade-new-inline-ayat')
     print('upgrade path: packs replaced on the device, ayat inline, and the database checked above')
 

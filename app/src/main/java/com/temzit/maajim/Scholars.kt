@@ -177,6 +177,16 @@ object Scholars {
  * Entry prose with the scholars' names in gold and a dotted rule under them, drawn under each
  * line the name occupies so a wrapped name keeps its rule on both lines.
  */
+/**
+ * The two ornate Quranic brackets, in the order the app's Quran card already uses: the bidi mirroring
+ * of an RTL paragraph puts the opening bracket at the ayah's right end and the closing one at its left.
+ */
+private const val OPEN_AYAH = "\uFD3F"
+private const val CLOSE_AYAH = "\uFD3E"
+
+/** The band behind a marked ayah. The brackets and the mushaf face do not depend on it. */
+private var AyahBand = true
+
 @Composable
 fun ScholarText(
     text: String,
@@ -197,30 +207,83 @@ fun ScholarText(
     val marks = remember(text, spans) { spans ?: Scholars.spans(text) }
     // اللون يُقرأ خارج remember: MaterialTheme لا يُنادى من داخل تعبير غير @Composable
     val ayahBg = MaterialTheme.colorScheme.secondary.copy(alpha = 0.18f)
-    val ann = remember(text, terms, headword, ayahs, ayahBg) {
+    // الآيات في هذه الفقرة، مرتّبة ولا متداخلة: الوسم يُوضع على موضعها في السطر نفسه
+    val ayat = remember(text, ayahs) {
+        ayahs.filter { it.first >= 0 && it.last >= it.first && it.last < text.length }.sortedBy { it.first }
+    }
+    // القوسان يُدخلان حرفين في السطر، فما بعدهما يزحف موضعين؛ هذا يحوّل موضعًا في المتن إلى موضعه
+    // في السطر المرسوم، لتعمل الخطوط الذهبية تحت أسماء الأعلام في مكانها
+    fun laid(i: Int): Int {
+        var s = 0
+        for (a in ayat) {
+            if (a.last < i) s += 2 else if (a.first < i) s += 1
+        }
+        return i + s
+    }
+    val ann = remember(text, terms, headword, ayat, ayahBg) {
         val base = highlight(text, terms, hl)
         val withHead = if (headword != null) leadHeadword(text, headword, base, leadColor) else base
         buildAnnotatedString {
-            append(withHead)
-            // الآية تبقى في السطر، وتُعرف بخلفية خفيفة على موضعها وحده، لا ببطاقة تُخرجها من الفقرة
-            for (r in ayahs) {
-                addStyle(
-                    SpanStyle(background = ayahBg),
-                    r.first.coerceIn(0, text.length),
-                    (r.last + 1).coerceIn(0, text.length),
-                )
+            // الآية تبقى في السطر بين قوسين مزخرفين وبخط المصحف، لا ببطاقة تُخرجها من الفقرة.
+            // الترتيب المنطقي هو ترتيب المصحف: القوس الفاتح أولًا ثم الآية ثم القوس الخاتم،
+            // والاتجاه RTL يضعهما في طرفي الآية، وإن امتدت الآية سطرين فتحا وأغلقا في طرفيها.
+            var at = 0
+            for (a in ayat) {
+                if (a.first < at) continue
+                append(withHead.subSequence(at, a.first))
+                withStyle(SpanStyle(fontFamily = QuranFamily)) {
+                    append(OPEN_AYAH)
+                    append(withHead.subSequence(a.first, a.last + 1))
+                    append(CLOSE_AYAH)
+                }
+                at = a.last + 1
             }
+            append(withHead.subSequence(at, text.length))
             for (r in marks) {
                 addStyle(
                     SpanStyle(color = Gold, fontWeight = FontWeight.Medium),
-                    r.first.coerceIn(0, text.length),
-                    (r.last + 1).coerceIn(0, text.length),
+                    laid(r.first).coerceIn(0, length),
+                    laid(r.last + 1).coerceIn(0, length),
                 )
             }
         }
     }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     Box(Modifier.fillMaxWidth()) {
+        // وسم الآية شريط خلف الحروف بزوايا مستديرة قليلًا: يُرسم قبل النص فلا يحجب حرفًا، ولكل
+        // سطر شريطه المستقل، فإذا امتدت الآية سطرين استدار طرف كل سطر على حدة
+        Canvas(Modifier.matchParentSize()) {
+            val lr = layout ?: return@Canvas
+            if (!AyahBand) return@Canvas
+            val r = 6.dp.toPx()
+            val padX = 2.dp.toPx()
+            val padY = 1.5.dp.toPx()
+            for (a in ayat) {
+                var lineTop = Float.NaN
+                var left = 0f; var right = 0f; var bottom = 0f
+                fun band() {
+                    if (lineTop.isNaN()) return
+                    drawRoundRect(
+                        ayahBg,
+                        topLeft = Offset(left - padX, lineTop - padY),
+                        size = androidx.compose.ui.geometry.Size(right - left + padX * 2, bottom - lineTop + padY * 2),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r),
+                    )
+                }
+                for (i0 in a.first..a.last) {
+                    val i = laid(i0)
+                    if (i < 0 || i >= lr.layoutInput.text.length) break
+                    val b = lr.getBoundingBox(i)
+                    if (b.top != lineTop) {
+                        band()
+                        lineTop = b.top; left = b.left; right = b.right; bottom = b.bottom
+                    } else {
+                        left = minOf(left, b.left); right = maxOf(right, b.right); bottom = maxOf(bottom, b.bottom)
+                    }
+                }
+                band()
+            }
+        }
         Text(
             ann, fontFamily = fam, fontSize = size, lineHeight = lineHeight, textAlign = TextAlign.Justify,
             color = MaterialTheme.colorScheme.onSurface, onTextLayout = { layout = it },
@@ -239,7 +302,8 @@ fun ScholarText(
             for (r in marks) {
                 var lineTop = Float.NaN
                 var left = 0f; var right = 0f; var bottom = 0f
-                for (i in r) {
+                for (i0 in r) {
+                    val i = laid(i0)
                     if (i < 0 || i >= lr.layoutInput.text.length) break
                     val b = lr.getBoundingBox(i)
                     if (b.top != lineTop) {
