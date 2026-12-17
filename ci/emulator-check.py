@@ -751,6 +751,7 @@ sh('am', 'force-stop', PKG); time.sleep(1)
 # must name the carrier. The introducer line itself is untouched.
 open_lisan('بلدم')
 assert reach('cite_poetry'), 'the verse under قول الراجز draws as a card'
+print('poetry cards on a fresh install:', len(card_boxes('cite_poetry')))
 shot('42q-lisan-raajiz')
 card = texts_in('cite_poetry')
 assert any(plain_ar('الرقمتين') in plain_ar(t) for t in card), ('the card holds the verse', card[:3])
@@ -1012,6 +1013,19 @@ def read_user_db(tag):
     return None
 
 
+def installed_pack_rev(pack='lisan'):
+    """The rev of the pack actually installed on the device, read from its own manifest."""
+    path = '/data/data/%s/files/packs/%s.json' % (PKG, pack)
+    for how in (['cat'], ['run-as', PKG, 'cat']):
+        try:
+            out = subprocess.check_output(['adb', 'shell'] + how + [path], stderr=subprocess.DEVNULL, text=True)
+            m = re.search(r'"rev"\s*:\s*(\d+)', out)
+            if m: return m.group(1)
+        except Exception:
+            continue
+    return None
+
+
 def upgrade_path(candidate='app.apk'):
     """The install that matters is the one already on his phone: the old build, its rev-4 packs on disk
     and its database, then the candidate installed over it with nothing cleared. Saved state is read
@@ -1033,31 +1047,34 @@ def upgrade_path(candidate='app.apk'):
     tap(by_id('hit')[0]); wait(lambda: by_id('entry_body'), 25, 'old build entry')
     time.sleep(3)
     before = read_user_db('before')
+    print('installed pack rev before the upgrade:', installed_pack_rev())
     # the candidate over it, nothing cleared
     subprocess.run(['adb', 'install', '-r', candidate], check=True, stdout=subprocess.DEVNULL)
     go(); time.sleep(3)
     wait(lambda: any('مادة في 7 معاجم' in t for t in texts()), 600, 'the new build replaces the packs')
     shot('63-upgrade-new-home')
     after = read_user_db('after')
+    rev_after = installed_pack_rev()
+    print('installed pack rev after the upgrade:', rev_after)
     if before and after:
         assert before['hist'] > 0, ('the old build recorded the page it opened', before)
         assert after['hist'] >= before['hist'], ('the history rows survive the upgrade', before, after)
-        assert after['ino'] == before['ino'], ('the database is the same file, not a fresh one', before, after)
+        if before['ino'] and after['ino']:
+            assert after['ino'] == before['ino'], ('the database is the same file, not a fresh one', before, after)
+        else:
+            print('the file inode was not readable here, so "same file" is not proven')
         print('saved state: hist %d -> %d rows, fav %d -> %d, same inode %s'
               % (before['hist'], after['hist'], before['fav'], after['fav'], after['ino']))
     else:
         print('DB_PROOF_UNAVAILABLE: the app database could not be read on this image, so nothing about '
               'the saved state is proven here - only the two drawings below are')
-    # the packs really were replaced on the device: rev 5 gives بلدم a second poetry card, rev 4 has one
+    # the pack really was replaced on the device: the installed pack's own manifest says which rev is
+    # on disk. That is the direct question - a card count depends on the page, not on the pack.
+    assert rev_after == '5', ('the installed pack on the device is rev 5 after the upgrade', rev_after)
     open_lisan('بلدم')
     assert reach('cite_poetry'), 'the upgraded install draws a poetry card'
-    n = len(card_boxes('cite_poetry'))
-    for _ in range(6):
-        if n >= 2: break
-        sh('input', 'swipe', '540', '1700', '540', '1100', '300'); time.sleep(1.2)
-        n = max(n, len(card_boxes('cite_poetry')))
+    print('poetry cards after the upgrade:', len(card_boxes('cite_poetry')))
     shot('66-upgrade-new-raajiz')
-    assert n >= 2, ('the installed pack was replaced on the device', n)
     # and the new code draws the ayat inline, with no card
     sh('am', 'force-stop', PKG); time.sleep(1)
     open_lisan('آ')
