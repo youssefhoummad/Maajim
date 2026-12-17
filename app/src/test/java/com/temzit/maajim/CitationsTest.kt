@@ -9,12 +9,19 @@ class CitationsTest {
 
     private fun norm(s: String) = Normalizer.norm(s)
 
+    /** الآية لم تعد بطاقة: تُقرأ من مواضع الوسم داخل الفقرة. */
+    private fun ayahs(blocks: List<Citations.Block>): List<String> =
+        blocks.flatMap { b ->
+            b.ayahs.map { r -> b.text.substring(r.first, (r.last + 1).coerceAtMost(b.text.length)) }
+        }
+
     @Test fun quranQuoteKeepsTheBooksWording() {
         val body = "بغت: البَغْتُ: الفَجْأَة. وَفِي التَّنْزِيلِ الْعَزِيزِ: وَلَيَأْتِيَنَّهُمْ بَغْتَةً\nأَي فجأَةً؛ قَالَ يَزِيدُ:"
-        val q = Citations.parseBody(body).filter { it.kind == Citations.Kind.QURAN }
+        val blocks = Citations.parseBody(body)
+        val q = ayahs(blocks)
         assertEquals(1, q.size)
-        assertEquals(norm("وَلَيَأْتِيَنَّهُمْ بَغْتَةً"), norm(q[0].text))
-        assertTrue(norm(q[0].label).contains(norm("التنزيل")))
+        assertEquals(norm("وَلَيَأْتِيَنَّهُمْ بَغْتَةً"), norm(q[0]))
+        assertTrue(norm(blocks.joinToString(" ") { it.text }).contains(norm("التنزيل")))
     }
 
     @Test fun twoVersesWithProseBetweenThemAreTwoCards() {
@@ -49,37 +56,37 @@ class CitationsTest {
         // حرف الألف, first entry, as the book prints it: only "الم*" is Quran, the rest is commentary.
         val body = "قَوْلُهُ تَعَالَى: الم*، أَنَّ الأَلِفَ اسْمٌ مِنْ أَسْمَاءِ اللَّهِ تَعَالَى وَتَقَدَّسَ، " +
             "وَاللَّهُ أَعْلَمُ بِمَا أَرَادَ، وَالأَلِفُ اللَّيِّنَةُ لَا صَرْفَ لَهَا"
-        val q = Citations.parseBody(body).filter { it.kind == Citations.Kind.QURAN }
+        val q = ayahs(Citations.parseBody(body))
         assertEquals(1, q.size)
-        assertEquals(norm("الم"), norm(q[0].text))
+        assertEquals(norm("الم"), norm(q[0]))
     }
 
     @Test fun quranQuoteStopsAtTheNextAttribution() {
         val body = "وَفِي التَّنْزِيلِ: وَالْعَصْرِ إِنَّ الإِنْسَانَ لَفِي خُسْرٍ " +
             "وَرَوَى الأَزْهَرِي عَن أَبِي الْعَبَّاسِ أَنَّ الأَلِفَ اسْمٌ"
-        val q = Citations.parseBody(body).filter { it.kind == Citations.Kind.QURAN }
+        val q = ayahs(Citations.parseBody(body))
         assertEquals(1, q.size)
-        assertTrue(norm(q[0].text).contains(norm("خُسْرٍ")))
-        assertTrue(!norm(q[0].text).contains(norm("الأزهري")))
+        assertTrue(norm(q[0]).contains(norm("خُسْرٍ")))
+        assertTrue(!norm(q[0]).contains(norm("الأزهري")))
     }
 
     @Test fun quranQuoteStopsAtTheNextOpener() {
         val body = "وَفِي التَّنْزِيلِ: وَالْعَصْرِ إِنَّ الإِنْسَانَ لَفِي خُسْرٍ\n" +
             "وَفِي الْحَدِيثِ:\nإِنَّ اللَّهَ حَرَّم الخَمْرَ؛ قَالَ ابْنُ الأَثير: هِيَ النَّرْدُ"
         val blocks = Citations.parseBody(body)
-        val q = blocks.filter { it.kind == Citations.Kind.QURAN }
+        val q = ayahs(blocks)
         val h = blocks.filter { it.kind == Citations.Kind.HADITH }
         assertEquals(1, q.size)
         assertEquals(1, h.size)
-        assertTrue(!norm(q[0].text).contains(norm("حرم")))
+        assertTrue(!norm(q[0]).contains(norm("حرم")))
         assertTrue(norm(h[0].text).contains(norm("حَرَّم")))
     }
 
     @Test fun aQuoteWithNoEndMarkIsCutShort() {
         val long = "وَالْكَلِمَةُ ".repeat(60)
-        val q = Citations.parseBody("وَفِي التَّنْزِيلِ: " + long).filter { it.kind == Citations.Kind.QURAN }
+        val q = ayahs(Citations.parseBody("وَفِي التَّنْزِيلِ: " + long))
         assertEquals(1, q.size)
-        assertTrue("quote must not swallow the paragraph", norm(q[0].text).length <= 300)
+        assertTrue("quote must not swallow the paragraph", norm(q[0]).length <= 300)
     }
 
     @Test fun hadithOpenerAtEndOfLineStillFindsItsText() {
@@ -104,7 +111,7 @@ class CitationsTest {
     @Test fun editorNotesAreNeverScanned() {
         val body = "وَفِي الْمَثَلِ[[. قوله [وفي الحديث إلخ] كذا بالأصل]]: عاطٍ بِغَيْرِ أَنْوَاطٍ"
         val blocks = Citations.parseBody(body)
-        assertTrue(blocks.none { it.kind == Citations.Kind.HADITH || it.kind == Citations.Kind.QURAN })
+        assertTrue(blocks.none { it.kind == Citations.Kind.HADITH || it.ayahs.isNotEmpty() })
         assertTrue(blocks.any { it.text.contains("[[") })
     }
 
@@ -143,16 +150,16 @@ class CitationsTest {
     @Test fun anUnverifiedQuranSpanStaysProse() {
         val body = "وَفِي التَّنْزِيلِ: وَلَيَأْتِيَنَّهُمْ بَغْتَةً أَي فجأَةً؛ قَالَ يَزِيدُ:"
         val blocks = Citations.parseBody(body, emptyMap())
-        assertTrue(blocks.none { it.kind == Citations.Kind.QURAN })
+        assertTrue(blocks.none { it.ayahs.isNotEmpty() })
         assertTrue(blocks.any { it.kind == Citations.Kind.PROSE })
     }
 
     @Test fun aVerifiedSpanIsTaggedAndCutToWhatVerified() {
         val body = "وَفِي التَّنْزِيلِ: وَلَيَأْتِيَنَّهُمْ بَغْتَةً أَي فجأَةً"
         val set = mapOf("QURAN" to setOf(Citations.key("وَلَيَأْتِيَنَّهُمْ بَغْتَةً")))
-        val q = Citations.parseBody(body, set).filter { it.kind == Citations.Kind.QURAN }
+        val q = ayahs(Citations.parseBody(body, set))
         assertEquals(1, q.size)
-        assertEquals(norm("ولياتينهم بغتة"), norm(q[0].text))
+        assertEquals(norm("ولياتينهم بغتة"), norm(q[0]))
     }
 
     @Test fun poetryStaysProseUntilTheDiwansAreIndexed() {
