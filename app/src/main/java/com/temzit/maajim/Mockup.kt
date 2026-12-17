@@ -32,6 +32,7 @@ import kotlin.math.sin
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -96,53 +97,129 @@ fun BookGlyph(modifier: Modifier, color: Color = Gold) {
     }
 }
 
+// ---------------------------------------------------------------------------
+// The opening, as he drew it. Every path below is the mock's own 320x330 viewBox geometry, path for
+// path and star for star, and the motion is the mock's own clock: the same phase windows, the same
+// ease-out on each stroke, the same spring on the six stars, the same pulse and settle. Nothing here
+// is drawn by eye.
+// ---------------------------------------------------------------------------
+private class OpeningStroke(val phase: Int, val gold: Boolean, val d: String)
+private class OpeningStar(val cx: Float, val cy: Float, val delay: Float, val gold: Boolean, val filled: Boolean, val d: String)
+
+private const val OPEN_W = 320f
+private const val OPEN_H = 330f
+private const val OPEN_SW = 3.2f
+
+// The mock's own 8-point watermark tile (72x72 viewBox, gold, stroke 0.9), tiled every 68px.
+private const val OPEN_WATERMARK = "M36 4L45 27L68 36L45 45L36 68L27 45L4 36L27 27Z M36 26 A10 10 0 1 0 36 46 A10 10 0 1 0 36 26"
+
+// Drawn in the mock's own document order: the constellation group first, then the book, then the
+// roots. Where two strokes overlap, the one the mock paints last is the one on top.
+private val OpeningStrokes = listOf(
+    OpeningStroke(3, false, "M 125 66 L 139 72"),
+    OpeningStroke(3, false, "M 156 69 L 175 55"),
+    OpeningStroke(3, true, "M 185 61 L 187 82"),
+    OpeningStroke(3, true, "M 174 100 L 150 108"),
+    OpeningStroke(3, false, "M 195 56 L 208 66"),
+    OpeningStroke(1, false, "M 160 124 L 160 194"),
+    OpeningStroke(1, false, "M 160 124 C 145 114, 120 112, 102 116 L 102 186 C 120 182, 145 184, 160 194"),
+    OpeningStroke(1, false, "M 160 124 C 175 114, 200 112, 218 116 L 218 186 C 200 182, 175 184, 160 194"),
+    OpeningStroke(1, false, "M 102 128 L 93 128 Q 92 128 92 131 L 92 191 Q 92 196 98 195 C 118 191, 142 193, 160 203"),
+    OpeningStroke(1, false, "M 218 128 L 227 128 Q 228 128 228 131 L 228 191 Q 228 196 222 195 C 202 191, 178 193, 160 203"),
+    OpeningStroke(2, false, "M 160 204 C 160 214, 163 224, 159 235"),
+    OpeningStroke(2, false, "M 160 211 C 148 213, 136 218, 127 227"),
+    OpeningStroke(2, false, "M 145 215 C 143 223, 141 230, 137 236"),
+    OpeningStroke(2, false, "M 160 222 C 155 228, 151 234, 148 240"),
+    OpeningStroke(2, false, "M 161 212 C 173 214, 184 219, 193 228"),
+    OpeningStroke(2, false, "M 175 216 C 177 224, 178 231, 181 237"),
+    OpeningStroke(4, true, "M 127 227 C 123 231, 120 235, 117 239"),
+    OpeningStroke(4, true, "M 137 236 C 135 240, 133 243, 131 246"),
+    OpeningStroke(4, true, "M 148 240 C 146 244, 145 247, 144 250"),
+    OpeningStroke(4, true, "M 159 235 C 158 240, 156 245, 155 249"),
+    OpeningStroke(4, true, "M 181 237 C 183 241, 184 244, 186 247"),
+    OpeningStroke(4, true, "M 193 228 C 197 232, 200 236, 203 240"),
+)
+
+private val OpeningStars = listOf(
+    OpeningStar(116f, 62f, 0.00f, false, false, "M 116 55 Q 116 62 123 62 Q 116 62 116 69 Q 116 62 109 62 Q 116 62 116 55 Z"),
+    OpeningStar(148f, 76f, 0.12f, false, false, "M 148 69 Q 148 76 155 76 Q 148 76 148 83 Q 148 76 141 76 Q 148 76 148 69 Z"),
+    OpeningStar(184f, 48f, 0.22f, true, false, "M 184 38 Q 184 48 194 48 Q 184 48 184 58 Q 184 48 174 48 Q 184 48 184 38 Z"),
+    OpeningStar(188f, 96f, 0.32f, true, false, "M 188 85 Q 188 96 199 96 Q 188 96 188 107 Q 188 96 177 96 Q 188 96 188 85 Z"),
+    OpeningStar(136f, 112f, 0.42f, true, true, "M 136 101 Q 136 112 147 112 Q 136 112 136 123 Q 136 112 125 112 Q 136 112 136 101 Z"),
+    OpeningStar(216f, 72f, 0.50f, false, false, "M 216 66 Q 216 72 222 72 Q 216 72 216 78 Q 216 72 210 72 Q 216 72 216 66 Z"),
+)
+
+// The mock's own twinkle loops, star by star: (duration, delay, gold pulse rather than gentle fade).
+private val OpeningTwinkle = listOf(
+    Triple(2.2f, 0.1f, false),
+    Triple(2.6f, 0.4f, false),
+    Triple(2.3f, 0.15f, true),
+    Triple(2.7f, 0.6f, true),
+    Triple(2.5f, 0.9f, true),
+    Triple(2.1f, 0.7f, false),
+)
+
+private fun easeOutCubic(t: Float): Float {
+    val x = t.coerceIn(0f, 1f)
+    return 1f - (1f - x) * (1f - x) * (1f - x)
+}
+
+/** The mock's star spring: c1 1.9, so each star overshoots its size before it settles. */
+private fun easeSpringStar(t: Float): Float {
+    val x = t.coerceIn(0f, 1f)
+    if (x == 0f) return 0f
+    if (x == 1f) return 1f
+    val c1 = 1.9f
+    val c3 = c1 + 1f
+    val u = x - 1f
+    return 1f + c3 * u * u * u + c1 * u * u
+}
+
 @Composable
 fun SplashScreen(onDone: () -> Unit = {}) {
-    // His four phases over 1.5s, and two paintings rather than one gradient tinted: the light splash
-    // is cream with deep-petrol ink, the dark one is petrol with gold. Every mark below is a function
-    // of one clock, so the phases flow into each other instead of cutting.
+    // His mock's opening over 1.5s, in two paintings rather than one gradient tinted: the light one is
+    // cream paper with deep-petrol ink, the dark one petrol with gold. The colours stay the app's own;
+    // what is taken from the mock is the drawing and the movement.
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val ink = if (dark) Gold else Color(0xFF17564F)
     val accent = if (dark) Color(0xFFD8B979) else Color(0xFFB99458)
+    val paper = if (dark) Color(0xFF0B3B36) else Color(0xFFF6F2E6)
     val bg = if (dark) Brush.verticalGradient(listOf(Color(0xFF06201E), Color(0xFF0B3B36), Color(0xFF0D2E2A)))
              else Brush.verticalGradient(listOf(Color(0xFFFDFBF4), Color(0xFFF6F2E6), Color(0xFFEFE8D7)))
     val clock = remember { Animatable(0f) }
-    // The clock starts when the splash has actually been drawn once, not when it is composed: Android
+    // The clock starts when the opening has actually been drawn once, not when it is composed: Android
     // keeps its own launch screen over the window until the app reports a drawn frame, so a clock
-    // started earlier spends its first half-second behind that screen and he sees an opening that
-    // stops halfway. The draw callback is the first moment the splash is on his display.
+    // started earlier spends its first half-second behind that screen.
     val painted = remember { kotlinx.coroutines.CompletableDeferred<Unit>() }
     LaunchedEffect(Unit) {
         painted.await()
         android.util.Log.i("maajim", "splash-start")
-        // The UI test can hold the splash at one point of its clock instead of letting it run. A
-        // screencap on the test emulator costs longer than the phase it is meant to land in, so the
-        // phases are photographed held still; the animation itself is timed from the phase markers.
+        // The UI test holds the opening at one point of its clock instead of letting it run, so a frame
+        // can be photographed where the drawing is at a known moment.
         val hold = SplashHold.at
         if (hold != null) {
             clock.snapTo(hold.coerceIn(0f, 1f))
-            kotlinx.coroutines.delay(6000)
+            kotlinx.coroutines.delay(9000)
             onDone()
             return@LaunchedEffect
         }
         clock.animateTo(1f, tween(1500, easing = LinearEasing))
     }
-    // The clock is watched from a coroutine, not from the composition: a recomposition can be skipped
-    // and a skipped phase is a frame the check never gets to photograph.
+    // The mock's four phase windows, as fractions of the 1.5s clock: the book 0.000-0.300, the upper
+    // roots 0.267-0.450, the gold tips 0.417-0.567, the constellation 0.500-0.833, the pulse 0.800-1.000.
     LaunchedEffect(Unit) {
         var logged = -1
         while (true) {
             val v = clock.value
             val p = when {
-                v < 0.33f -> 0
-                v < 0.60f -> 1
-                v < 0.84f -> 2
+                v < 0.267f -> 0
+                v < 0.500f -> 1
+                v < 0.800f -> 2
                 else -> 3
             }
             if (p != logged) {
                 // a stalled frame can carry the clock past a whole phase between two looks, so every
-                // phase the clock has passed is written: the log always carries all four, and the
-                // check times the run from them
+                // phase the clock has passed is written: the log always carries all four
                 var q = logged + 1
                 while (q <= p) {
                     android.util.Log.i("maajim", "splash-phase " + q)
@@ -157,111 +234,123 @@ fun SplashScreen(onDone: () -> Unit = {}) {
         // otherwise a hold at the very end of the clock would close the opening before it was photographed
         if (SplashHold.at == null) onDone()
     }
+    val strokes = remember { OpeningStrokes.map { it to PathParser().parsePathString(it.d).toPath() } }
+    val starPaths = remember { OpeningStars.map { PathParser().parsePathString(it.d).toPath() } }
+    val measures = remember {
+        strokes.map { (_, path) ->
+            val pm = androidx.compose.ui.graphics.PathMeasure()
+            pm.setPath(path, false)
+            Triple(pm, Path(), pm.length)
+        }
+    }
+    val watermark = remember { arrayOfNulls<Path>(1) }
     Box(Modifier.fillMaxSize().background(bg)
             .then(Modifier.drawWithContent { if (!painted.isCompleted) painted.complete(Unit); drawContent() })
-            .testTag("splash"), contentAlignment = Alignment.Center) {
+            .testTag("splash")) {
         Canvas(Modifier.fillMaxSize()) {
             val t = clock.value
             val w = size.width
             val h = size.height
-            val cx = w / 2
-            val cy = h * 0.34f
-            val bw = w * 0.20f
-            val bh = h * 0.075f
-            // phase 1: the book draws itself, page edge then the other
-            val bookP = (t / 0.33f).coerceIn(0f, 1f)
-            // phase 2: roots grow under the spine, each on its own stagger
-            val rootsP = ((t - 0.30f) / 0.34f).coerceIn(0f, 1f)
-            // phase 3: stars rise around the mark
-            val starsP = ((t - 0.60f) / 0.28f).coerceIn(0f, 1f)
-            // phase 4: the mark pulses, twice
-            val pulseP = ((t - 0.84f) / 0.16f).coerceIn(0f, 1f)
-            // the shelf the splash stands on, faint from the start
-            var x = 0f
-            var i = 0
-            while (x < w * 0.22f) {
-                val bar = h * (0.10f + 0.04f * ((i * 7) % 4)) * (0.6f + 0.4f * bookP)
-                drawRoundRect(accent.copy(alpha = 0.10f), Offset(x, h - bar), androidx.compose.ui.geometry.Size(w * 0.035f, bar), androidx.compose.ui.geometry.CornerRadius(4f))
-                x += w * 0.045f; i++
+            val unit = w / 370f // the mock's screen is 370 wide inside its frame; every CSS px scales from that
+            val cx = w / 2f
+            val cy = h / 2f
+            // the mock's own phase windows, each eased with its own ease-out cubic
+            val p1 = easeOutCubic((t - 0.000f) / 0.300f)
+            val p2 = easeOutCubic((t - 0.267f) / 0.183f)
+            val p4 = easeOutCubic((t - 0.417f) / 0.150f)
+            val p3 = easeOutCubic((t - 0.500f) / 0.250f)
+            val p5 = ((t - 0.800f) / 0.200f).coerceIn(0f, 1f)
+            // the watermark the mock lays under everything: 68px tiles at 6% gold
+            val tile = 68f * unit
+            val wm = watermark[0] ?: run {
+                // the tiles are laid in the mock's own 72-unit tile space and the whole field is scaled
+                // once when it is drawn, so the geometry stays the mock's numbers
+                val built = Path()
+                val one = PathParser().parsePathString(OPEN_WATERMARK).toPath()
+                for (i in 0..(w / tile).toInt() + 1) for (j in 0..(h / tile).toInt() + 1) {
+                    built.addPath(one, Offset(i * 72f, j * 72f))
+                }
+                built.also { watermark[0] = it }
             }
-            x = w; i = 0
-            while (x > w * 0.78f) {
-                val bar = h * (0.08f + 0.04f * ((i * 5) % 4)) * (0.6f + 0.4f * bookP)
-                x -= w * 0.045f
-                drawRoundRect(accent.copy(alpha = 0.10f), Offset(x, h - bar), androidx.compose.ui.geometry.Size(w * 0.035f, bar), androidx.compose.ui.geometry.CornerRadius(4f))
-                i++
+            androidx.compose.ui.graphics.drawscope.withTransform({ scale(tile / 72f, tile / 72f, pivot = Offset.Zero) }) {
+                drawPath(wm, accent.copy(alpha = 0.06f), style = Stroke(width = 0.9f))
             }
-            // the two pages, drawn in order by one measure so the pen appears to travel
-            val pages = Path().apply {
-                moveTo(cx, cy - bh * 0.30f)
-                cubicTo(cx - bw * 0.55f, cy - bh * 0.95f, cx - bw, cy - bh * 0.70f, cx - bw, cy - bh * 0.55f)
-                lineTo(cx - bw, cy + bh * 0.55f)
-                cubicTo(cx - bw * 0.60f, cy + bh * 0.30f, cx - bw * 0.25f, cy + bh * 0.20f, cx, cy + bh * 0.42f)
-                cubicTo(cx + bw * 0.25f, cy + bh * 0.20f, cx + bw * 0.60f, cy + bh * 0.30f, cx + bw, cy + bh * 0.55f)
-                lineTo(cx + bw, cy - bh * 0.55f)
-                cubicTo(cx + bw, cy - bh * 0.70f, cx + bw * 0.55f, cy - bh * 0.95f, cx, cy - bh * 0.30f)
-            }
-            val pm = androidx.compose.ui.graphics.PathMeasure()
-            pm.setPath(pages, false)
-            if (bookP > 0f) {
-                val drawn = Path()
-                pm.getSegment(0f, pm.length * bookP, drawn, true)
-                drawPath(drawn, ink, style = Stroke(width = 3.2f.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
-            }
-            // the spine, once the pages are drawn
-            if (bookP >= 0.98f) drawLine(ink, Offset(cx, cy - bh * 0.30f), Offset(cx, cy + bh * 0.42f), strokeWidth = 2.4f.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
-            // roots: five curves, each revealed by its own share of the phase
-            if (rootsP > 0f) {
-                val spread = bw * 0.95f
-                for (k in 0 until 5) {
-                    val f = ((rootsP - k * 0.07f) / 0.65f).coerceIn(0f, 1f)
-                    if (f <= 0f) continue
-                    val dx = (-spread + 2f * spread * k / 4f)
-                    val root = Path().apply {
-                        moveTo(cx, cy + bh * 0.42f)
-                        cubicTo(cx + dx * 0.25f, cy + bh * 0.95f, cx + dx * 0.70f, cy + bh * 1.25f, cx + dx, cy + bh * (1.25f + 0.10f * (k % 2)))
+            // the warm glow behind the mark, pulsing once over the last fifth of the clock
+            val wave = sin((p5 * PI).toFloat())
+            val glowR = 150f * unit * (1f + wave * 0.14f)
+            drawCircle(
+                Brush.radialGradient(
+                    *arrayOf(0f to accent.copy(alpha = 0.22f * (0.55f + wave * 0.4f)), 0.72f to Color.Transparent),
+                    center = Offset(cx, cy), radius = glowR),
+                glowR, Offset(cx, cy))
+            // the emblem, in the mock's viewBox units, settling by 2.5% as the pulse peaks. Nothing else
+            // is on the screen: he asked for the drawing and the movement alone, no wordmark, no line.
+            val scale = minOf(w * 0.865f / OPEN_W, h * 0.92f / OPEN_H)
+            val pulse = 1f + wave * 0.025f
+            androidx.compose.ui.graphics.drawscope.withTransform({
+                scale(pulse, pulse, pivot = Offset(cx, cy))
+                translate(cx - OPEN_W * scale / 2f, cy - OPEN_H * scale / 2f)
+                scale(scale, scale, pivot = Offset.Zero)
+            }) {
+                fun progress(phase: Int): Float = when (phase) {
+                    1 -> p1
+                    2 -> p2
+                    3 -> p3
+                    else -> p4
+                }
+                // the constellation group paints first in the mock's document order
+                strokes.forEachIndexed { i, (s, _) ->
+                    if (s.phase != 3) return@forEachIndexed
+                    val prog = progress(s.phase)
+                    if (prog <= 0.01f) return@forEachIndexed
+                    val (pm, seg, len) = measures[i]
+                    seg.reset()
+                    pm.getSegment(0f, len * prog, seg, true)
+                    drawPath(seg, if (s.gold) accent else ink,
+                        style = Stroke(OPEN_SW, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                }
+                OpeningStars.forEachIndexed { i, star ->
+                    val startNorm = 0.52f + star.delay * 0.35f
+                    val localP = ((t - startNorm) / 0.16f).coerceIn(0f, 1f)
+                    if (localP <= 0f) return@forEachIndexed
+                    var s = easeSpringStar(localP)
+                    var a = (localP * 1.5f).coerceIn(0f, 1f)
+                    // once the stars are in, the mock sets them twinkling on their own loops
+                    if (t >= 0.84f) {
+                        val loop = OpeningTwinkle[i]
+                        val since = (t - 0.84f) * 1.5f - loop.second
+                        if (since >= 0f) {
+                            val phase = (since % loop.first) / loop.first
+                            val v = 0.5f - 0.5f * cos((2f * PI * phase).toFloat())
+                            val dim = if (loop.third) 0.65f else 0.42f
+                            val grow = if (loop.third) 1.14f else 0.84f
+                            a = 1f - (1f - dim) * v
+                            s = 1f + (grow - 1f) * v
+                        }
                     }
-                    val rm = androidx.compose.ui.graphics.PathMeasure()
-                    rm.setPath(root, false)
-                    val seg = Path()
-                    rm.getSegment(0f, rm.length * f, seg, true)
-                    drawPath(seg, ink.copy(alpha = 0.55f + 0.45f * f), style = Stroke(width = 2.2f.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                    androidx.compose.ui.graphics.drawscope.withTransform({
+                        scale(s, s, pivot = Offset(star.cx, star.cy))
+                    }) {
+                        val colour = if (star.gold) accent else ink
+                        if (star.filled) drawPath(starPaths[i], paper)
+                        drawPath(starPaths[i], colour.copy(alpha = colour.alpha * a),
+                            style = Stroke(OPEN_SW, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                    }
+                }
+                // then the book, then the roots, exactly as the mock stacks them
+                listOf(1, 2, 4).forEach { phase ->
+                    strokes.forEachIndexed { i, (s, _) ->
+                        if (s.phase != phase) return@forEachIndexed
+                        val prog = progress(s.phase)
+                        if (prog <= 0.01f) return@forEachIndexed
+                        val (pm, seg, len) = measures[i]
+                        seg.reset()
+                        pm.getSegment(0f, len * prog, seg, true)
+                        drawPath(seg, if (s.gold) accent else ink,
+                            style = Stroke(OPEN_SW, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+                    }
                 }
             }
-            // stars: twelve points rising and twinkling, each with its own phase of the twinkle
-            if (starsP > 0f) {
-                val rad = minOf(w, h) * 0.26f
-                for (k in 0 until 12) {
-                    val a = -PI.toFloat() / 2f + k * (2f * PI.toFloat() / 12f) + 0.28f
-                    val sx = cx + cos(a) * rad * 1.25f
-                    val sy = cy + sin(a) * rad * 0.80f - h * 0.02f * starsP
-                    val twinkle = 0.55f + 0.45f * sin((t * 9f + k).toDouble()).toFloat()
-                    val alpha = starsP * twinkle
-                    val r = 2.4f.dp.toPx() * (0.5f + 0.5f * starsP)
-                    drawCircle(accent.copy(alpha = alpha * 0.9f), r, Offset(sx, sy))
-                    drawLine(accent.copy(alpha = alpha * 0.5f), Offset(sx - r * 2.2f, sy), Offset(sx + r * 2.2f, sy), strokeWidth = 1.2f.dp.toPx())
-                    drawLine(accent.copy(alpha = alpha * 0.5f), Offset(sx, sy - r * 2.2f), Offset(sx, sy + r * 2.2f), strokeWidth = 1.2f.dp.toPx())
-                }
-            }
-            // the pulse: two rings leaving the mark
-            if (pulseP > 0f) {
-                val base = bw * 1.05f
-                for (k in 0 until 2) {
-                    val f = ((pulseP - k * 0.18f) / 0.82f).coerceIn(0f, 1f)
-                    if (f <= 0f) continue
-                    drawCircle(ink.copy(alpha = 0.35f * (1f - f)), base * (0.55f + 1.15f * f), Offset(cx, cy + bh * 0.10f), style = Stroke(width = 1.6f.dp.toPx()))
-                }
-            }
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(32.dp)) {
-            Spacer(Modifier.height(215.dp))
-            Text("معاجم", fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 64.sp, color = ink,
-                modifier = Modifier.alpha(((clock.value - 0.10f) / 0.25f).coerceIn(0f, 1f)))
-            Spacer(Modifier.height(10.dp))
-            Text("بوابتك إلى أصول الألفاظ\nوعوالم معانيها",
-                color = ink.copy(alpha = 0.75f), fontFamily = PlexFamily, fontSize = 17.sp, lineHeight = 26.sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.alpha(((clock.value - 0.28f) / 0.30f).coerceIn(0f, 1f)))
         }
     }
 }
