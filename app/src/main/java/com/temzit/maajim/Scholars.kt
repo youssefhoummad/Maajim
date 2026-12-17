@@ -257,7 +257,8 @@ fun ScholarText(
             val lr = layout ?: return@Canvas
             if (!AyahBand) return@Canvas
             val r = 6.dp.toPx()
-            val padX = 2.dp.toPx()
+            // لا زيادة في الطول: الشريط يبدأ عند القوس الفاتح وينتهي عند الخاتم، لا يتجاوزهما
+            val padX = 0f
             val padY = 1.5.dp.toPx()
             for (a in ayat) {
                 var lineTop = Float.NaN
@@ -271,8 +272,10 @@ fun ScholarText(
                         cornerRadius = androidx.compose.ui.geometry.CornerRadius(r, r),
                     )
                 }
-                for (i0 in a.first..a.last) {
-                    val i = laid(i0)
+                // من القوس الفاتح إلى القوس الخاتم: القوسان داخل الشريط، والآية كلها بينهما
+                val from = (laid(a.first) - 1).coerceAtLeast(0)
+                val to = (laid(a.last) + 1).coerceAtMost(lr.layoutInput.text.length - 1)
+                for (i in from..to) {
                     if (i < 0 || i >= lr.layoutInput.text.length) break
                     val b = lr.getBoundingBox(i)
                     if (b.top != lineTop) {
