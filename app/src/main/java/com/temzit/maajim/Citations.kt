@@ -51,6 +51,8 @@ object Citations {
         val poet: String = "",
         /** العبارة التي حملت البيت حين لم تشهد عليه المدوّنة: «وأنشد»، «قال ابن أحمر»، «من الطويل». */
         val origin: String = "",
+        /** مواضع الآيات داخل نصّ الفقرة: الآية تبقى في السطر وتُوسم حيث وقعت، ولا تُرفع إلى بطاقة. */
+        val ayahs: List<IntRange> = emptyList(),
     )
 
     /** Hemistich separator in the printed book: صدر ... عجز. القاموس prints a run of asterisks
@@ -64,8 +66,11 @@ object Citations {
     // Openers, written against the normalized text (no tashkeel, أ/إ/آ→ا, ى→ي, ة→ه).
     private val QURAN = Regex(
         "(?:و?منه قوله(?: تعالي| عز وجل)?|و?قوله تعالي|و?قوله عز وجل|و?قوله عز اسمه" +
-            "|و?في التنزيل(?: العزيز| الكريم| الحكيم)?|و?قال الله(?: تعالي| عز وجل)?|و?قال تعالي" +
-            "|و?قوله|و?قولها|و?قولهم)\\s*:"
+            "|و?في التن[زس]يل(?: العزيز| الكريم| الحكيم)?|و?قال الله(?: تعالي| عز وجل)?|و?قال تعالي" +
+            "|و?قوله|و?قولها|و?قولهم" +
+            // أفعال القراءة والاقتباس التي تطبعها الكتب: «وقرئ»، «قرأ بعض القراء»، «من قرأها»،
+            // «يقال»، «فيقال»، «ذكر الله» - نفس قائمة البناء في tools/quran_context.py
+            "|و?قرئ|و?قرأ|و?من قرأها|و?يقال|و?فيقال|و?ذكر الله|و?القرآن|و?في القرآن)\\s*:"
     )
     /** Weak openers: وفيه then a quote. Only used when the pack carries an index, which decides. */
     private val WEAK_QURAN = Regex("(?:و?فيه|و?وفيها|و?فيهما|و?فيه ايضا)\\s*:")
@@ -442,6 +447,41 @@ object Citations {
         return limit
     }
 
+    /** الآية لا تُرفع من السطر: تُدمج مع ما حولها في فقرة واحدة وتُوسم في موضعها، وعدّة آيات في فقرة
+     *  واحدة تُوسم كلٌّ على حدة. بطاقات الحديث والمثل والشعر تبقى كما هي. */
+    private fun inlineAyat(blocks: List<Block>): List<Block> {
+        if (blocks.none { it.kind == Kind.QURAN }) return blocks
+        val out = ArrayList<Block>(blocks.size)
+        var buf: StringBuilder? = null
+        var ranges = ArrayList<IntRange>()
+        fun flush() {
+            val b = buf ?: return
+            out.add(Block(Kind.PROSE, text = b.toString(), ayahs = ranges))
+            buf = null
+            ranges = ArrayList()
+        }
+        for (b in blocks) {
+            when (b.kind) {
+                Kind.PROSE -> {
+                    val s = buf ?: StringBuilder().also { buf = it }
+                    if (s.isNotEmpty() && !s.endsWith(" ") && b.text.isNotEmpty()) s.append(' ')
+                    s.append(b.text)
+                }
+                Kind.QURAN -> {
+                    val s = buf ?: StringBuilder().also { buf = it }
+                    if (s.isNotEmpty() && !s.endsWith(" ")) s.append(' ')
+                    if (b.label.isNotEmpty()) s.append(b.label).append(": ")
+                    val start = s.length
+                    s.append(b.text)
+                    ranges.add(start until s.length)
+                }
+                else -> { flush(); out.add(b) }
+            }
+        }
+        flush()
+        return out
+    }
+
     /** A run of prose lines split into prose and the citations found in it. */
     private fun scanText(text: String, verified: Map<String, Set<String>>?): List<Block> {
         val (norm, map) = Normalizer.normWithMap(text)
@@ -501,7 +541,7 @@ object Citations {
             val rest = slice(text, map, cursor, norm.length).trimStart(' ', '\n', '؛', '.', '،', ':')
             if (rest.isNotBlank()) out.add(Block(Kind.PROSE, text = rest))
         }
-        return out
+        return inlineAyat(out)
     }
 
     /**

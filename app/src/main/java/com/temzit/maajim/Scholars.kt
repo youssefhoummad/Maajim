@@ -181,6 +181,8 @@ object Scholars {
 fun ScholarText(
     text: String,
     spans: List<IntRange>? = null,
+    /** مواضع الآيات في هذه الفقرة: تُوسم في السطر نفسه بخلفية خفيفة، لكل آية وسمها. */
+    ayahs: List<IntRange> = emptyList(),
     terms: List<String>,
     hl: Color,
     headword: String?,
@@ -193,11 +195,20 @@ fun ScholarText(
     // the caller resolves the names against the whole entry, because the pack's answer is per entry
     // while this draws one paragraph of it; a paragraph with nothing in it gets no work at all
     val marks = remember(text, spans) { spans ?: Scholars.spans(text) }
-    val ann = remember(text, terms, headword) {
+    val ann = remember(text, terms, headword, ayahs) {
         val base = highlight(text, terms, hl)
         val withHead = if (headword != null) leadHeadword(text, headword, base, leadColor) else base
         buildAnnotatedString {
             append(withHead)
+            // الآية تبقى في السطر، وتُعرف بخلفية خفيفة على موضعها وحده، لا ببطاقة تُخرجها من الفقرة
+            val ayahBg = MaterialTheme.colorScheme.secondary.copy(alpha = 0.18f)
+            for (r in ayahs) {
+                addStyle(
+                    SpanStyle(background = ayahBg),
+                    r.first.coerceIn(0, text.length),
+                    (r.last + 1).coerceIn(0, text.length),
+                )
+            }
             for (r in marks) {
                 addStyle(
                     SpanStyle(color = Gold, fontWeight = FontWeight.Medium),

@@ -560,15 +560,16 @@ def open_lisan(q, pack='لسان العرب'):
 sh('wm', 'size', '1080x2200'); sh('wm', 'density', '420'); time.sleep(3)
 sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('كوب')
-# Cards come only from the build-time verified index. The ayah on this page has one; the verse, the
-# hadith and the proverb do not yet, so their words stay on the page as prose.
-assert by_id('cite_quran'), 'a verified ayah is drawn in its card'
+# الآية لم تعد بطاقة تُخرجها من السطر: تبقى في المتن وتُوسم في موضعها.
+assert not by_id('cite_quran'), 'an ayah is not lifted into a card'
+assert any(plain_ar('يطاف') in plain_ar(t) for t in texts()), ('the ayah stays in the running text', texts()[:8])
 shot('42-citations-verified-quran')
 
 # Not a one-pack result: الصحاح runs the same pipeline and draws its own verified card.
 sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('قوم', pack='الصحاح')
-assert reach('cite_quran'), 'الصحاح draws a verified ayah card from its own index'
+sh('input', 'swipe', '540', '1500', '540', '1100', '400'); time.sleep(1)
+assert not by_id('cite_quran'), 'الصحاح draws its ayah in the line, not in a card'
 shot('42j-sihah-verified-quran')
 
 # A verified hadith is a card too: طيب carries «إن الإسلام بدأ غريبا», which is in the collections.
@@ -689,6 +690,16 @@ sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('مطرن')
 assert reach('cite_poetry'), 'لسان draws a verified poetry card'
 shot('42l-lisan-poetry')
+
+# صفحته التي أرسلها: فقرة فيها أكثر من آية. لا بطاقة آية، والنصّ كلّه في المتن، وكل آية موسومة
+# في موضعها (الوسم خلفيةٌ على الحروف، تظهر في الصورة لا في شجرة الواجهة).
+sh('am', 'force-stop', PKG); time.sleep(1)
+open_lisan('آ')
+assert not by_id('cite_quran'), 'the ayah page draws no ayah card'
+ts = [t for t in texts() if t]
+assert any(plain_ar('اصطفي') in plain_ar(t) for t in ts), ('the ayah is in the running text', ts[:6])
+assert any(plain_ar('اعلم') in plain_ar(t) for t in ts), ('the second ayah is on the page too', ts[:6])
+shot('42o-inline-ayat')
 
 # An opener the string list did not know: «قول الراجز» is the same act as «قال الراجز», and the verse
 # under it stayed prose until the opener family covered it. The introducer line itself does not move.
@@ -878,7 +889,8 @@ def open_lisan(q, pack='لسان العرب'):
 sh('wm', 'size', '1080x2200'); sh('wm', 'density', '420'); time.sleep(3)
 sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('كوب')
-assert by_id('cite_quran'), 'a verified ayah is drawn in its card'
+assert not by_id('cite_quran'), 'an ayah is not lifted into a card'
+assert any(plain_ar('يطاف') in plain_ar(t) for t in texts()), ('the ayah stays in the running text', texts()[:8])
 # this page's verse is not in the corpus. It may still draw - the book itself cites it - and a card
 # that did not come from the corpus has to say what carried it, on the card, above the verse.
 if by_id('cite_poetry'):

@@ -117,6 +117,7 @@ fun EntryBody(
                         ScholarText(
                             text = b.text + if (trailingEllipsis && last) " \u2026" else "",
                             spans = localMarks,
+                            ayahs = b.ayahs,
                             terms = terms, hl = hl,
                             headword = if (lead) headword else null,
                             leadColor = leadColor, fam = fam, size = size, lineHeight = lineHeight,
