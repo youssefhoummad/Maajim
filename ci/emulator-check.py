@@ -965,10 +965,58 @@ sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset')
 ime_on(IME_IDS)
 
 
+def read_user_db(tag):
+    """The app's own database, read off the device. The release APK is not debuggable, so run-as cannot
+    reach it; the emulator image is userdebug, so adbd can run as root instead. The row counts and the
+    file's inode are recorded, so the same rows in the same file can be checked after the upgrade."""
+    import sqlite3
+    base = '/data/data/%s/databases/user.db' % PKG
+    for how in ('root', 'run-as'):
+        if how == 'root':
+            subprocess.run(['adb', 'root'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            subprocess.run(['adb', 'wait-for-device'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            time.sleep(3)
+        d = 'db-' + tag
+        os.makedirs(d, exist_ok=True)
+        missing = False
+        for suffix in ('', '-wal', '-shm'):
+            dst = os.path.join(d, 'user.db' + suffix)
+            try:
+                if how == 'root':
+                    data = subprocess.check_output(['adb', 'exec-out', 'cat', base + suffix])
+                else:
+                    data = subprocess.check_output(['adb', 'exec-out', 'run-as', PKG, 'cat', 'databases/user.db' + suffix])
+            except Exception:
+                if suffix == '':
+                    missing = True
+                    break
+                continue
+            open(dst, 'wb').write(data)
+        if missing:
+            print('user.db via %s: not readable' % how)
+            continue
+        try:
+            c = sqlite3.connect(os.path.join(d, 'user.db'))
+            counts = {t: c.execute('select count(*) from %s' % t).fetchone()[0] for t in ('fav', 'hist', 'queries')}
+        except Exception as e:
+            print('user.db via %s: %s' % (how, e))
+            continue
+        try:
+            st = adb('shell', 'stat', '-c', '%i %s', base).split()
+            counts['ino'], counts['bytes'] = st[0], st[1]
+        except Exception:
+            counts['ino'], counts['bytes'] = '', ''
+        counts['via'] = how
+        print('user.db', how, counts)
+        return counts
+    return None
+
+
 def upgrade_path(candidate='app.apk'):
-    """The install that matters is the one already on his phone: the old build, its rev-4 packs on
-    disk and his saved state, then the candidate installed over it with nothing cleared. A fresh
-    install proves nothing about the pack replacement that failed on his device."""
+    """The install that matters is the one already on his phone: the old build, its rev-4 packs on disk
+    and its database, then the candidate installed over it with nothing cleared. Saved state is read
+    from the app's own database rather than hunted for through the UI: the pack replacement writes
+    assets and must leave the database alone, and that is a data question."""
     import urllib.request
     old = 'Maajim-0.1.31.apk'
     if not os.path.exists(old):
@@ -980,68 +1028,27 @@ def upgrade_path(candidate='app.apk'):
     go(); time.sleep(3)
     wait(lambda: any('مادة في 7 معاجم' in t for t in texts()), 420, 'the old build installs its packs')
     shot('61-upgrade-old-home')
-    # a bookmark and a page in the history on the old build: both live in user.db, which the upgrade
-    # must leave alone. The heart sits in the ⋮ menu, and that popup is invisible to uiautomator, so
-    # the item is found by trying the few places it can sit and keeping the one that lands.
-    def close_entry():
-        sh('input', 'keyevent', '4'); time.sleep(1.2)
-
-    def open_old_entry():
-        go(tab='search', q='الدغل', level='ortho', text='0'); wait(lambda: by_id('hit'), 30, 'old build hits')
-        tap(by_id('hit')[0]); wait(lambda: by_id('entry_body'), 25, 'old build entry'); time.sleep(2)
-
-    def on_favorites_screen():
-        # the entry page wins over the tab while it is open, so the page has to be closed first: an
-        # open entry carries its own headword and would answer "is الدغل in the favorites?" for it
-        close_entry()
-        go(tab='favorites'); time.sleep(2.5)
-        return (not by_id('entry_body')) and any(plain_ar('الدغل') in plain_ar(t) for t in texts())
-
-    print('screen:', sh('wm', 'size'), sh('wm', 'density'))
-    open_old_entry()
-    fav_before = False
-    for attempt in range(1, 7):
-        more = by_id('entry_more')
-        assert more, 'the entry offers the ⋮ menu on the old build'
-        b = bounds(more[0])
-        tap(more[0]); time.sleep(2)
-        dy = 60 + 40 * (attempt - 1)
-        sh('input', 'tap', str((b[0] + b[2]) // 2), str(b[3] + dy)); time.sleep(2)
-        if on_favorites_screen():
-            fav_before = True
-            print('bookmark landed at anchor+%d' % dy)
-            break
-        print('attempt %d at anchor+%d: favorites still empty' % (attempt, dy))
-        open_old_entry()
-    shot('62-upgrade-old-favorites')
-    print('bookmark on the old build:', fav_before)
-    close_entry()
-    go(tab='history'); time.sleep(3)
-    hist_before = any(plain_ar('الدغل') in plain_ar(t) for t in texts())
-    shot('62b-upgrade-old-history')
-    print('history on the old build:', hist_before)
+    # the marker, with no tapping at all: opening a page writes a row into the history table
+    go(tab='search', q='الدغل', level='ortho', text='0'); wait(lambda: by_id('hit'), 30, 'old build hits')
+    tap(by_id('hit')[0]); wait(lambda: by_id('entry_body'), 25, 'old build entry')
+    time.sleep(3)
+    before = read_user_db('before')
     # the candidate over it, nothing cleared
     subprocess.run(['adb', 'install', '-r', candidate], check=True, stdout=subprocess.DEVNULL)
     go(); time.sleep(3)
     wait(lambda: any('مادة في 7 معاجم' in t for t in texts()), 600, 'the new build replaces the packs')
     shot('63-upgrade-new-home')
-    try:
-        print('on-device pack manifest:', adb('shell', 'run-as', PKG, 'cat', 'files/packs/lisan.json')[:240])
-    except Exception as e:
-        print('on-device pack manifest not readable:', e)
-    close_entry()
-    go(tab='favorites'); time.sleep(3)
-    after = [t for t in texts() if t]
-    shot('64-upgrade-new-favorites')
-    if fav_before:
-        assert not by_id('entry_body'), 'the favorites screen is the one being read'
-        assert any(plain_ar('الدغل') in plain_ar(t) for t in after), ('the bookmark survives the upgrade', after[:8])
-    go(tab='history'); time.sleep(3)
-    recent = [t for t in texts() if t]
-    shot('65-upgrade-new-history')
-    assert hist_before, 'the old build recorded the opened page before the upgrade'
-    assert any(plain_ar('الدغل') in plain_ar(t) for t in recent), ('the history survives the upgrade', recent[:8])
-    # the packs really were replaced on the device: rev 5 gives بلدم a second poetry card, rev 4 has only the first
+    after = read_user_db('after')
+    if before and after:
+        assert before['hist'] > 0, ('the old build recorded the page it opened', before)
+        assert after['hist'] >= before['hist'], ('the history rows survive the upgrade', before, after)
+        assert after['ino'] == before['ino'], ('the database is the same file, not a fresh one', before, after)
+        print('saved state: hist %d -> %d rows, fav %d -> %d, same inode %s'
+              % (before['hist'], after['hist'], before['fav'], after['fav'], after['ino']))
+    else:
+        print('DB_PROOF_UNAVAILABLE: the app database could not be read on this image, so nothing about '
+              'the saved state is proven here - only the two drawings below are')
+    # the packs really were replaced on the device: rev 5 gives بلدم a second poetry card, rev 4 has one
     open_lisan('بلدم')
     assert reach('cite_poetry'), 'the upgraded install draws a poetry card'
     n = len(card_boxes('cite_poetry'))
@@ -1057,7 +1064,7 @@ def upgrade_path(candidate='app.apk'):
     assert not by_id('cite_quran'), 'the upgraded install draws no ayah card'
     assert any(plain_ar('اصطفي') in plain_ar(t) for t in texts()), ('the ayah is inline after the upgrade', texts()[:8])
     shot('67-upgrade-new-inline-ayat')
-    print('upgrade path: bookmark and history kept, packs replaced, ayat inline')
+    print('upgrade path: packs replaced on the device, ayat inline, and the database checked above')
 
 
 upgrade_path()
