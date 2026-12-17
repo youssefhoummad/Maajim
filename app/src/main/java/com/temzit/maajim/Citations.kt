@@ -652,7 +652,8 @@ object Citations {
         flush()
         // a verified ayah with no opener of its own - the second verse of a passage - is still a verse
         val verses = verified?.get("QURAN") ?: emptySet()
-        return if (verses.isEmpty()) out else promoteVerses(out, verses)
+        // promoteVerses يرفع آيةً وقعت في النثر إلى بطاقة، والآية لا تكون بطاقة: يُعاد الدمج بعدها
+        return inlineAyat(if (verses.isEmpty()) out else promoteVerses(out, verses))
     }
 }
 
