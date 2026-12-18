@@ -185,6 +185,25 @@ object Citations {
         return name.ifBlank { null }
     }
 
+    /** فاصل الشطرين حين يطبعه الكتاب نقطاً. الفرجة العريضة تُستثنى هنا: النثر يلتقي فيها كثيراً. */
+    private val ELLIPSIS = Regex("""\s*(?:\.{3,}|\u2026|\*{3,})\s*""")
+
+    /** سطر مطبوع على هيئة بيت لا تشهد عليه الحزمة: صدر، ثم فاصل النقط، ثم عجز.
+     *  الشكل وحده هو الدليل، فالشروط ضيّقة حتى لا يبتلع النثر: فاصل نقط واحد لا غير، والشطران
+     *  قصيران ولا نقطة فيهما ولا نقطتان في آخرهما (سطر حامل)، ولا حاشية محقّق. */
+    private fun printedBayt(line: String): Boolean {
+        val l = line.trim()
+        if (l.isEmpty() || l.endsWith(":") || l.contains("[[")) return false
+        if (ELLIPSIS.findAll(l).count() != 1) return false
+        val m = ELLIPSIS.find(l) ?: return false
+        fun ok(h: String): Boolean {
+            if (h.isEmpty() || h.contains(':') || h.contains("؛") || h.contains('.')) return false
+            val n = h.split(Regex("\\s+")).count { w -> w.any { it.isLetter() } }
+            return n in 2..14
+        }
+        return ok(l.substring(0, m.range.first)) && ok(l.substring(m.range.last + 1))
+    }
+
     private fun isVerse(line: String): Boolean {
         val m = HEMI.find(line) ?: return false
         if (inNote(noteRanges(line), m.range.first)) return false
@@ -604,13 +623,16 @@ object Citations {
                 val rest = StringBuilder()
                 var cardPoet = ""
                 var cardOrigin = ""
+                // بيتٌ رسمه الشكل لا الشهادة: البطاقة تُرسم، والشاعر يبقى فارغاً
+                var unverified = false
                 fun closeCard() {
                     if (verses.isEmpty()) return
-                    val name = cardPoet.ifEmpty { poet.ifEmpty { "شاعر مجهول" } }
+                    val name = if (unverified) "" else cardPoet.ifEmpty { poet.ifEmpty { "شاعر مجهول" } }
                     out.add(Block(Kind.POETRY, verses = ArrayList(verses), poet = name, origin = cardOrigin))
                     verses.clear()
                     cardPoet = ""
                     cardOrigin = ""
+                    unverified = false
                     // commentary that shared the verse's line is still the page's text, and may itself
                     // open a citation (وفي الحديث ...), so it goes back through the scanner
                     if (rest.isNotBlank()) { out.addAll(scanText(rest.toString(), verified)); rest.clear() }
@@ -623,7 +645,18 @@ object Citations {
                     // a verse the build could not match in a diwan gets no card: its line stays prose
                     val hit = if (verified == null) null else poetryMatch(v, verified["POETRY"] ?: emptySet(), origins)
                     if (verified != null && hit == null) {
-                        run.add(rawLines[i])          // بلا بطاقة: السطر كما طبعه الكتاب، بحاشيته
+                        if (!printedBayt(lines[i])) {
+                            run.add(rawLines[i])      // بلا بطاقة: السطر كما طبعه الكتاب، بحاشيته
+                            i++
+                            continue
+                        }
+                        // بيت مطبوع على هيئة «صدر ... عجز» لا تحمل الحزمة له شاهداً: يُرسم بطاقةً
+                        // كبقية الأبيات، بلا شاعر وبلا أصل، فلا يدّعي ما ليس له
+                        if (verses.isNotEmpty() && rest.isNotBlank()) closeCard()
+                        val (pv, ptail) = verseOf(lines[i])
+                        verses.add(pv)
+                        unverified = true
+                        if (ptail.isNotBlank()) { if (rest.isNotEmpty()) rest.append(' '); rest.append(ptail) }
                         i++
                         continue
                     }
