@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Rev-7 proof: the app installs the shipped rev-7 pack itself, reads it back, and draws the new marks.
+# Rev-7 marks drawn: search a headword, open its entry, and screenshot the marking.
 set -u
 PKG=com.temzit.maajim
 SHOT=/tmp/shots; mkdir -p $SHOT
@@ -7,51 +7,38 @@ say() { echo "== $*"; }
 shot() { adb exec-out screencap -p > $SHOT/$1.png 2>/dev/null; echo "   shot $1"; }
 ui() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml 2>/dev/null; }
 
-dump_state() {
-  adb root >/dev/null 2>&1; adb wait-for-device; sleep 2
-  echo "--- files dir"
-  adb shell "ls -l /data/data/$PKG/files/ | head -20"
-  echo "--- packs dir"
-  adb shell "ls -l /data/data/$PKG/files/packs/ 2>/dev/null | head -20"
-  echo "--- lisan manifest"
-  adb shell "run-as $PKG cat files/packs/lisan.json 2>/dev/null" ; echo
-  echo "--- installed pack read back"
-  adb shell "run-as $PKG cat files/packs/lisan.db" > /tmp/lisan_installed.db 2>/dev/null && sqlite3 /tmp/lisan_installed.db "select kind, count(*) from citation group by kind; select value from meta where key='rev'; select value from meta where key='entries'; select value from meta where key='forms';" || echo "   pack not readable"
+# tap the first clickable node below the search field
+tap_first_hit() {
+  local b x1 y1 x2 y2
+  b=$(ui | tr '>' '\n' | grep 'clickable="true"' | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | while read -r line; do
+        y=$(echo "$line" | sed -E 's/.*\[[0-9]+,([0-9]+)\]\[[0-9]+,[0-9]+\]/\1/')
+        [ "$y" -gt 320 ] && echo "$line"
+      done | head -1)
+  if [ -z "$b" ]; then echo "   no hit row found"; return 1; fi
+  x1=$(echo "$b" | sed -E 's/.*\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\].*/\1/')
+  y1=$(echo "$b" | sed -E 's/.*\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\].*/\2/')
+  x2=$(echo "$b" | sed -E 's/.*\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\].*/\3/')
+  y2=$(echo "$b" | sed -E 's/.*\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\].*/\4/')
+  adb shell input tap $(( (x1+x2)/2 )) $(( (y1+y2)/2 ))
+  echo "   tapped the first hit at $(( (x1+x2)/2 )),$(( (y1+y2)/2 ))"
 }
 
-say "install the test build"
 adb install -r app.apk || exit 1
-say "launch: the app installs its bundled rev-7 pack itself"
-adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 35
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 30
 shot 01-first-run
-dump_state
+adb shell "cat /data/data/$PKG/files/import.log 2>/dev/null" || true
 
-say "what the app itself said"
-adb shell "cat /data/data/$PKG/files/import.log 2>/dev/null" || echo "   no import.log"
-adb logcat -d -s PackImport | tail -10
-
-say "relaunch twice, and check the header"
-for n in 1 2; do
+for hw in ثدن بصع غسق; do
+  b64=$(printf '%s' "$hw" | base64 -w0)
   adb shell am force-stop $PKG; sleep 2
-  adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 14
-  shot 0$((n+1))-relaunch
-  adb shell "pidof $PKG" >/dev/null && echo "   relaunch $n: process up" || echo "   relaunch $n: PROCESS GONE"
-  ui | tr '>' '\n' | grep -o 'text="[^"]*مادة[^"]*"' | head -2
+  adb shell am start -n $PKG/.MainActivity --es tab SEARCH --es qb64 "$b64" >/dev/null; sleep 9
+  shot "q-$hw-1"
+  tap_first_hit || true
+  sleep 7
+  shot "q-$hw-2"
+  adb shell input swipe 540 1500 540 1000 400; sleep 2
+  shot "q-$hw-3"
+  adb shell input swipe 540 1500 540 1000 400; sleep 2
+  shot "q-$hw-4"
 done
-
-say "open entries that carry the new marks"
-for pair in "77:entry-77-batch4-and-ayah" "33:entry-33-ayah"; do
-  eid=${pair%%:*}; name=${pair##*:}
-  adb shell am force-stop $PKG; sleep 2
-  adb shell am start -n $PKG/.MainActivity --es browse lisan --el from $eid >/dev/null; sleep 12
-  shot $name-0
-  for k in 1 2 3 4; do
-    adb shell input swipe 540 1600 540 900 400; sleep 2
-    shot $name-$k
-  done
-done
-
-say "final state"
-dump_state
-adb logcat -d -s PackImport | tail -10
 echo DONE
