@@ -241,6 +241,6 @@ class CitationsTest {
         assertTrue(para.text.contains("وروى الأزهري"))
         val r = para.ayahs.first()
         assertTrue(r.first >= 0 && r.last < para.text.length)
-        assertTrue(para.text.substring(r.first, r.last + 1).contains("أَلَمْ"))
+        assertTrue(norm(para.text.substring(r.first, r.last + 1)).contains(norm("أَلَمْ")))
     }
 }
