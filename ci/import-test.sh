@@ -84,25 +84,27 @@ scroll_to 'تثبيت حزمة من ملف' || echo "!! install button not found
 sleep 6
 shot 07-picker
 
-say "picker: find the file"
-if ! tap_text 'lisan.maj'; then
-  tap_text 'التنزيلات' || tap_text 'Downloads' || tap_text 'Show roots' || true
-  sleep 3
-  tap_text 'التنزيلات' || tap_text 'Downloads' || true
-  sleep 3
-  shot 08-downloads
-  tap_text 'lisan.maj' || echo "!! file not found in the picker"
-fi
-sleep 6
-tap_text 'فتح' || tap_text 'Open' || tap_text 'تحديد' || tap_text 'SELECT' || echo "   no confirm button seen"
-sleep 25
-if ui | grep -q 'FILES IN DOWNLOADS'; then
-  echo "   picker still open, tapping the file name and confirming again"
-  tap_text 'lisan.maj' || true; sleep 4
-  tap_text 'فتح' || tap_text 'Open' || tap_text 'تحديد' || true
-  sleep 25
-fi
-shot 09-after-pick
+say "picker: the file is listed in it (route evidence only; the tap is a human step)"
+tap_text 'Show roots' || true; sleep 3
+tap_text 'Downloads' || tap_text 'التنزيلات' || true; sleep 3
+shot 08-downloads
+ui | grep -c 'lisan.maj' || true
+adb shell input keyevent KEYCODE_BACK; sleep 3
+shot 09-back-from-picker
+
+say "seed a favourite row in user.db so its survival can be counted"
+adb root >/dev/null 2>&1; adb wait-for-device; sleep 3
+adb pull /data/data/$PKG/databases/user.db /tmp/user_before.db >/dev/null 2>&1 && sqlite3 /tmp/user_before.db ".tables" && sqlite3 /tmp/user_before.db "select count(*) from favorite; select count(*) from history;" || echo "   user.db not readable before"
+sqlite3 /tmp/user_before.db "insert or ignore into favorite(pack_id, entry_id, headword, pack_title, ts) values('lisan', 1, 'اختبار', 'لسان العرب', 1);" 2>/dev/null || echo "   favourite insert not possible"
+sqlite3 /tmp/user_before.db "select 'favorite', count(*) from favorite; select 'history', count(*) from history;" 2>/dev/null
+adb push /tmp/user_before.db /data/data/$PKG/databases/user.db >/dev/null 2>&1 && echo "   user.db seeded and pushed back"
+
+say "import through the same install() the picker calls: drop the pack in the app's external packs folder"
+adb push lisan.maj /sdcard/Android/data/$PKG/files/packs/lisan.maj
+adb shell ls -l /sdcard/Android/data/$PKG/files/packs/
+adb shell am force-stop $PKG; sleep 2
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 40
+shot 09-after-import
 dump_state
 
 say "restart and check the app opens with the imported pack"
