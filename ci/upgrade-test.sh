@@ -43,8 +43,8 @@ say "seed a favourite and a history row"
 adb shell "cat /data/data/$PKG/databases/user.db" > /tmp/u0.db 2>/dev/null
 if [ -s /tmp/u0.db ]; then
   sqlite3 /tmp/u0.db ".tables"
-  sqlite3 /tmp/u0.db "insert or ignore into favorite(pack_id, entry_id, headword, pack_title, ts) values('lisan', 1, 'اختبار', 'لسان العرب', 1);" 2>/dev/null || echo "   insert failed"
-  sqlite3 /tmp/u0.db "select 'favorite', count(*) from favorite;" 2>/dev/null
+  sqlite3 /tmp/u0.db "insert or ignore into fav(pack_id, entry_id, headword, pack_title, ts) values('lisan', 1, 'اختبار', 'لسان العرب', 1);" || echo "   fav insert failed"
+  sqlite3 /tmp/u0.db "select 'fav', count(*) from fav; select 'hist', count(*) from hist;" || echo "   counts failed"
   adb shell "cat > /data/data/$PKG/databases/user.db" < /tmp/u0.db
   adb shell "chown $UID_APP:$UID_APP /data/data/$PKG/databases/user.db; chmod 600 /data/data/$PKG/databases/user.db"
 else
