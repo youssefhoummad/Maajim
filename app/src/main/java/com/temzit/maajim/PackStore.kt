@@ -22,7 +22,7 @@ class PackStore(private val ctx: Context) {
          * still compares against the old number leaves the old packs on the phone, which is exactly how
          * 0.1.31 kept its citation index off his device.
          */
-        const val BundledPackRev = 5
+        const val BundledPackRev = 6
         /** Bundled up to 0.1.14, no longer shipped: كتاب العين, معجم الغني, جمهرة اللغة. */
         val DroppedPacks = listOf("ayn", "ghani", "jamhara")
     }
@@ -173,7 +173,9 @@ class PackStore(private val ctx: Context) {
             // not in the asset: reading the manifest out of the .maj means decompressing the whole
             // pack database first, which is not worth doing on every launch.
             if (id in have && installedRev(id) >= BundledPackRev) continue
-            runCatching { ctx.assets.open("packs/$n").use { install(it) } }.onSuccess { done.add(it.id) }
+            runCatching { ctx.assets.open("packs/$n").use { install(it) } }
+                .onSuccess { done.add(it.id); android.util.Log.i("PackImport", "asset install ok id=" + it.id + " rev=" + installedRev(it.id)) }
+                .onFailure { android.util.Log.i("PackImport", "asset install FAILED " + it::class.java.name + ": " + it.message) }
         }
         val ext = ctx.getExternalFilesDir("packs")
         // TEST BRANCH ONLY: say what the folder walk sees and what the install returns, so a silent
