@@ -104,7 +104,7 @@ say "import through the same install() the picker calls: drop the pack in the ap
 # adb push leaves the file unreadable to the app on /sdcard (FUSE ownership, chmod is a no-op there),
 # so the copy is made as the app's own uid through run-as, which is what a real download looks like
 adb push lisan.maj /data/local/tmp/lisan.maj
-adb shell run-as $PKG sh -c "cat /data/local/tmp/lisan.maj > /storage/emulated/0/Android/data/$PKG/files/packs/lisan.maj"
+timeout 90 adb shell "run-as $PKG cp /data/local/tmp/lisan.maj /storage/emulated/0/Android/data/$PKG/files/packs/lisan.maj" || echo "   cp through run-as failed"
 adb shell run-as $PKG ls -l /storage/emulated/0/Android/data/$PKG/files/packs/
 adb shell am force-stop $PKG; sleep 2
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 40
