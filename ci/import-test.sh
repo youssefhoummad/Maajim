@@ -12,7 +12,9 @@ ui() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat 
 # tap the first node whose text or content-desc contains the string; echo whether it was found
 tap_text() {
   local want="$1" x1 y1 x2 y2 b
-  b=$(ui | tr '>' '\n' | grep -F "$want" | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | head -1)
+  # the label itself first: a tile's content-desc spans the icon, its text sits on the file name
+  b=$(ui | tr '>' '\n' | grep -F "text=\"$want\"" | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | head -1)
+  [ -z "$b" ] && b=$(ui | tr '>' '\n' | grep -F "$want" | grep -o 'bounds="\[[0-9]*,[0-9]*\]\[[0-9]*,[0-9]*\]"' | head -1)
   if [ -n "$b" ]; then
     x1=$(echo "$b" | sed -E 's/.*\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\].*/\1/')
     y1=$(echo "$b" | sed -E 's/.*\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\].*/\2/')
@@ -37,7 +39,7 @@ scroll_to() {
 }
 
 dump_state() {
-  adb root >/dev/null 2>&1; sleep 2
+  adb root >/dev/null 2>&1; adb wait-for-device; sleep 3
   echo "--- files dir"
   adb shell "ls -l /data/data/$PKG/files/ | head -20"
   echo "--- packs dir"
@@ -90,7 +92,12 @@ if ! tap_text 'lisan.maj'; then
   shot 08-downloads
   tap_text 'lisan.maj' || echo "!! file not found in the picker"
 fi
-sleep 10
+sleep 20
+if ui | grep -q 'FILES IN DOWNLOADS'; then
+  echo "   picker still open, tapping the file name again"
+  tap_text 'lisan.maj' || true
+  sleep 20
+fi
 shot 09-after-pick
 dump_state
 
