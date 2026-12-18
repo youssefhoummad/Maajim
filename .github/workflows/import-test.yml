@@ -1,0 +1,36 @@
+name: Import route test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  import-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download the 0.1.34 build
+        run: curl -sSL --fail --retry 5 -o app.apk "https://github.com/youssefhoummad/Maajim-assets/releases/download/v0.1.34/Maajim-0.1.34.apk" && ls -l app.apk lisan.maj
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install, seed state, import the pack through the picker
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: default
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          script: bash ci/import-test.sh
+      - name: Upload the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: import-test-shots
+          path: /tmp/shots
+          if-no-files-found: warn
