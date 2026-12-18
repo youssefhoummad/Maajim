@@ -253,6 +253,7 @@ class CitationsTest {
         val body = res("lisan-2591-body.txt")
         val verified = res("lisan-2591-citations.tsv").lines().filter { it.isNotBlank() }
             .groupBy({ it.substringBefore('\t') }, { it.substringAfter('\t') })
+            .mapValues { it.value.toSet() }
         return body to verified
     }
 
