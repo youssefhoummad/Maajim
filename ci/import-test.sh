@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# Two frames: the verse colon kept inside the card (entry 2591), and a long-tail colon still refused.
+# 0.1.36 proofs: a printed bare half that is exactly a marked half now draws, in 283 «قوا» and in
+# 2591 «آ»; marked bayts on the same pages unchanged; a prose line near one stays prose.
 set -u
 PKG=com.temzit.maajim
 SHOT=/tmp/shots; mkdir -p $SHOT
 shot() { adb exec-out screencap -p > $SHOT/$1.png 2>/dev/null; echo "   shot $1"; }
 
 adb install -r app.apk || exit 1
+adb logcat -c
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 20
 
 open_hw() {
@@ -24,6 +26,9 @@ open_hw() {
   done
 }
 
-open_hw عذط ayn 3
-open_hw ثمعد ktb 3
+open_hw قوا qwa 9
+open_hw آ ayn 13
+open_hw مرض marad 6
+echo "== Citations (should be empty)"
+adb logcat -d -s Citations | head -8
 echo DONE
