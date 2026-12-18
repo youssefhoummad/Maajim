@@ -24,6 +24,6 @@ open_hw() {
   done
 }
 
-open_hw آ ayn 15
-open_hw كتب ktb 12
+open_hw عذط ayn 3
+open_hw ثمعد ktb 3
 echo DONE
