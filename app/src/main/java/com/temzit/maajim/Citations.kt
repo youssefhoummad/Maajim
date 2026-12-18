@@ -98,9 +98,16 @@ object Citations {
     /** The same marks, minus the ones a verse can contain: إلى and أي are ordinary words inside a
      *  hemistich ("فأَصْفِغيه فاك أَيَّ صَفْغِ", "إِذْ صَعِدَ الدَّهْر إِلى عِفْراتِه"), so a verse only
      *  ends at the asterisk, a full stop, a semicolon, an attribution or a new quote. */
+    private val FORMULA_WORDS = setOf("قال", "وقال", "أنشد", "وأنشد", "قيل", "وقيل")
+
+    /** أين ينتهي الشطر قبل أي صيغة نسبة: علامات الوقف وحدها. */
+    private val HARD_STOPS = listOf("؛", ".", "*")
+
     private val VERSE_STOPS = listOf(
         "؛", ".", "*",
         " قال ", " وقال ", " قال:", " وقال:", " قيل", " وقيل",
+        // صيغة تُنسب بعد البيت («قال ثعلب:»، «وأنشد الأصمعي:»): العجز ينتهي قبلها وهي نثر بعد البطاقة
+        " أنشد ", " وأنشد ", " أنشد:", " وأنشد:",
         " قوله:", " وقوله:", " قرا ",
     )
 
@@ -188,8 +195,10 @@ object Citations {
         return name.ifBlank { null }
     }
 
-    /** فاصل الشطرين حين يطبعه الكتاب نقطاً. الفرجة العريضة تُستثنى هنا: النثر يلتقي فيها كثيراً. */
+    /** فاصل البيت: النقط المطبوعة إن وُجدت، والفرجة العريضة بديلاً عنها فقط حين لا نقط.
+     *  فرجةٌ داخل الشطر لا تسبق النقط التي تقسم البيت فعلاً. */
     private val ELLIPSIS = Regex("""\s*(?:\.{3,}|\u2026|\*{3,})\s*""")
+    private fun hemi(line: String): MatchResult? = ELLIPSIS.find(line) ?: HEMI.find(line)
 
     /** سطر مطبوع على هيئة بيت لا تشهد عليه الحزمة: صدر، ثم فاصل النقط، ثم عجز.
      *  الشكل وحده هو الدليل، فالشروط ضيّقة حتى لا يبتلع النثر: فاصل نقط واحد لا غير، والشطران
@@ -199,16 +208,39 @@ object Citations {
         if (l.isEmpty() || l.endsWith(":") || l.contains("[[")) return false
         if (ELLIPSIS.findAll(l).count() != 1) return false
         val m = ELLIPSIS.find(l) ?: return false
-        fun ok(h: String): Boolean {
-            if (h.isEmpty() || h.contains(':') || h.contains("؛") || h.contains('.')) return false
-            val n = h.split(Regex("\\s+")).count { w -> w.any { it.isLetter() } }
-            return n in 2..14
+        // صيغة النسبة تُقطع قبل الفحص، فالعجز ينتهي قبلها ولا تدخل في البطاقة
+        return okHalf(l.substring(0, m.range.first)) && okHalf(cutFormula(l.substring(m.range.last + 1)))
+    }
+
+    /** شطر مقبول: قصير، بلا وقف ولا نقطة، والنقطتان في الآخر سطر حامل.
+     *  النقطتان داخل الشطر مقبولتان حين لا يتبعهما إلا ثلاث كلمات إلى آخره: قول الشاعر نفسه
+     *  («فقالت له الفتاتان: قوما»)، ولا حاشية ابن منظور التي تمضي بعدها الكلام طويلاً. */
+    private fun okHalf(h: String): Boolean {
+        val t = h.trim()
+        if (t.isEmpty() || t.contains("؛") || t.contains('.')) return false
+        if (t.contains(':')) {
+            val after = t.split(':').last().trim().split(Regex("\\s+")).filter { w -> w.any { it.isLetter() } }
+            if (t.count { it == ':' } > 1 || after.size > 3) return false
         }
-        return ok(l.substring(0, m.range.first)) && ok(l.substring(m.range.last + 1))
+        val n = t.split(Regex("\\s+")).count { w -> w.any { it.isLetter() } }
+        return n in 2..14
+    }
+
+    /** العجز ينتهي قبل صيغة النسبة: «قال ثعلب:»، «وقال»، «أنشد»، وما أشبهها، ثم اسم ونقطتان. */
+    private fun cutFormula(ajuz: String): String {
+        val words = ajuz.trim().split(Regex("\\s+")).toMutableList()
+        for (i in words.indices) {
+            val w = Normalizer.norm(words[i])
+            if (w in FORMULA_WORDS) {
+                val tail = words.subList(i, minOf(i + 4, words.size)).joinToString(" ")
+                if (tail.contains(':')) return words.subList(0, i).joinToString(" ")
+            }
+        }
+        return ajuz
     }
 
     private fun isVerse(line: String): Boolean {
-        val m = HEMI.find(line) ?: return false
+        val m = hemi(line) ?: return false
         if (inNote(noteRanges(line), m.range.first)) return false
         return line.substring(0, m.range.first).trim().isNotEmpty() &&
             line.substring(m.range.last + 1).trim().isNotEmpty()
@@ -217,21 +249,29 @@ object Citations {
     /** The two hemistichs of a verse line, and whatever the book puts after the عجز on that same line -
      *  commentary, an attribution, another citation. The verse card holds the verse; the rest goes back
      *  to the page as prose, because the same end rules apply here as to the Quran card. */
-    private fun verseOf(line: String): Pair<Verse, String> {
-        val m = HEMI.find(line) ?: return Verse(clean(line), "") to ""
+    private fun verseOf(line: String): Triple<Verse, String, String> {
+        val m = hemi(line) ?: return Triple(Verse(clean(line), ""), "", "")
         val (norm, map) = Normalizer.normWithMap(line)
-        val hm = HEMI.find(norm)
-        if (hm == null) return Verse(clean(line.substring(0, m.range.first)), clean(line.substring(m.range.last + 1))) to ""
+        val hm = hemi(norm)
+        if (hm == null) return Triple(Verse(clean(line.substring(0, m.range.first)), clean(line.substring(m.range.last + 1))), "", "")
         val h = hm.range.first
         val start = hm.range.last + 1
-        if (start >= norm.length) return Verse(clean(line.substring(0, m.range.first)), "") to ""
+        if (start >= norm.length) return Triple(Verse(clean(line.substring(0, m.range.first)), ""), "", "")
+        // العجز كما طبعته الصفحة إلى علامة الوقف فقط، والعجز نفسه موقوفاً قبل صيغة النسبة؛
+        // المطابق يجرّب التام أولاً فتبقى الصفوف التي تحمل الصيغة في نصها، ثم الموقوف
+        var endFull = firstStop(norm, start, stops = HARD_STOPS)
         var end = firstStop(norm, start, stops = VERSE_STOPS)
         val past = start + (h * 8) / 10
         val gloss = if (maxOf(start + 1, past) <= norm.length) VERSE_TAIL_START.find(norm, maxOf(start + 1, past)) else null
-        if (gloss != null && gloss.range.first in start until end) end = gloss.range.first
+        if (gloss != null) {
+            if (gloss.range.first in start until end) end = gloss.range.first
+            if (gloss.range.first in start until endFull) endFull = gloss.range.first
+        }
+        if (endFull < end) endFull = end
         val ajuz = clean(slice(line, map, start, end))
+        val ajuzFull = clean(slice(line, map, start, endFull))
         val rest = if (end < norm.length) clean(slice(line, map, end, norm.length)) else ""
-        return Verse(clean(line.substring(0, m.range.first)), ajuz) to rest
+        return Triple(Verse(clean(line.substring(0, m.range.first)), ajuz), rest, ajuzFull)
     }
 
     /** A printed verse as the build verified it, plus the words the card does not hold. */
@@ -243,13 +283,26 @@ object Citations {
     /** The book glues its own prose to both ends of a verse, and the build matched the verse with that
      *  prose trimmed off. Try the same trims here so a verified verse is drawn as a card, and keep the
      *  trimmed words so they can go back to the page where they belong. */
-    private fun poetryMatch(v: Verse, verified: Set<String>, origins: Map<String, String>? = null): PoetryHit? {
+    private fun poetryMatch(v: Verse, verified: Set<String>, origins: Map<String, String>? = null,
+                            fullAjuz: String? = null): PoetryHit? {
+        val tries = LinkedHashSet<String>()
+        if (fullAjuz != null && fullAjuz.isNotBlank()) tries.add(fullAjuz)
+        tries.add(v.ajuz)
+        for (ajuzTry in tries) {
+            val hit = poetryMatchOne(v, ajuzTry, verified, origins)
+            if (hit != null) return hit
+        }
+        return null
+    }
+
+    private fun poetryMatchOne(v: Verse, ajuzTry: String, verified: Set<String>,
+                               origins: Map<String, String>?): PoetryHit? {
         // a stored row keeps its two halves apart with a bar, for the card; the match is on the words
         val keys = verified.map { it.split(" | ").joinToString(" ") }.toSet()
         // a verse the corpus does not hold carries the phrase that carried it; the corpus's own does not
         val carriers = origins?.let { m -> m.entries.associate { it.key.split(" | ").joinToString(" ") to it.value } }
         val sWords = v.sadr.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
-        val aWords = v.ajuz.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        val aWords = ajuzTry.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
         if (sWords.isEmpty() || aWords.isEmpty()) return null
         // the book can run a whole clause of prose into the صدر before the verse starts, so the trim
         // has to reach as far as the build's window did
@@ -644,23 +697,27 @@ object Citations {
                 while (i < lines.size && isVerse(lines[i])) {
                     // two verses only share a card when nothing but the verse sits between them
                     if (verses.isNotEmpty() && rest.isNotBlank()) closeCard()
-                    val (v, tail) = verseOf(lines[i])
+                    val (v, tail, ajuzFull) = verseOf(lines[i])
                     val note = notes[i]
-                    // a verse the build could not match in a diwan gets no card: its line stays prose
-                    val hit = if (verified == null) null else poetryMatch(v, verified["POETRY"] ?: emptySet(), origins)
+                    // a verse the build could not match in a diwan gets no card, unless the printed
+                    // shape itself is a bayt: then it draws, with no poet and no origin, claiming nothing
+                    val hit = if (verified == null) null else poetryMatch(v, verified["POETRY"] ?: emptySet(), origins, ajuzFull)
                     if (verified != null && hit == null) {
                         if (!printedBayt(lines[i])) {
                             run.add(rawLines[i])      // بلا بطاقة: السطر كما طبعه الكتاب، بحاشيته
                             i++
                             continue
                         }
-                        // بيت مطبوع على هيئة «صدر ... عجز» لا تحمل الحزمة له شاهداً: يُرسم بطاقةً
-                        // كبقية الأبيات، بلا شاعر وبلا أصل، فلا يدّعي ما ليس له
                         if (verses.isNotEmpty() && rest.isNotBlank()) closeCard()
-                        val (pv, ptail) = verseOf(lines[i])
-                        verses.add(pv)
+                        val pm = ELLIPSIS.find(lines[i])
+                        val sadrRaw = if (pm == null) lines[i] else lines[i].substring(0, pm.range.first)
+                        val ajuzRaw = if (pm == null) "" else cutFormula(lines[i].substring(pm.range.last + 1))
+                        verses.add(Verse(clean(sadrRaw), clean(ajuzRaw)))
                         unverified = true
-                        if (ptail.isNotBlank()) { if (rest.isNotEmpty()) rest.append(' '); rest.append(ptail) }
+                        // the formula that followed the verse stays prose on the same line
+                        val after = if (pm == null) "" else lines[i].substring(pm.range.last + 1)
+                        val formula = after.substring(cutFormula(after).length).trim()
+                        if (formula.isNotEmpty()) { if (rest.isNotEmpty()) rest.append(' '); rest.append(formula) }
                         i++
                         continue
                     }
