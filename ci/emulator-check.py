@@ -1088,6 +1088,23 @@ def upgrade_path(candidate='app.apk'):
 upgrade_path()
 print('PASS')
 
+# The pack on his phone is rev 12, not the rev the build bundles: the app installs any .maj it finds in
+# its external packs folder, so the same file he has is put there and the pages below are read with the
+# data he actually reads. Without this the emulator would prove the fix against the bundled rev, where
+# entry «آ» carries one name and the ayah paragraph would be checked for marks the pack never shipped.
+import urllib.request
+REV12 = 'lisan-rev12.maj'
+if not os.path.exists(REV12):
+    urllib.request.urlretrieve(
+        'https://github.com/youssefhoummad/Maajim-assets/releases/download/lisan-rev12/lisan-rev12.maj', REV12)
+ext = '/sdcard/Android/data/%s/files/packs' % PKG
+sh('mkdir', '-p', ext)
+subprocess.run(['adb', 'push', REV12, ext + '/' + REV12], check=True, stdout=subprocess.DEVNULL)
+sh('am', 'force-stop', PKG); time.sleep(1)
+go(); time.sleep(4)
+wait(lambda: installed_pack_rev() == '12', 180, 'the rev-12 pack is the one installed')
+print('installed pack rev with the rev-12 file on disk:', installed_pack_rev())
+
 # 0.1.37: a paragraph that carries an ayah used to lose every scholar mark in it, because the merged
 # paragraph's text was rebuilt from pieces and could no longer be found in the entry body. Entry «آ»
 # is the page he reported: «قوله تعالى: أَلَمْ*» and «وروى الأزهري عن أبي العباس…» in one paragraph.
