@@ -588,10 +588,9 @@ def open_lisan(q, pack='لسان العرب'):
     if chips: tap(chips[0]); time.sleep(2.5)
     hits = by_id('hit')
     if not hits:
-        # a page that is still settling - a pack just installed, an index still being written - comes
-        # up blank: the search is asked again rather than read as "no hits"
-        time.sleep(8)
-        go(tab='search', q=q, level='ortho'); time.sleep(5)
+        # a cold start on a large pack spends a while on the splash: the search is waited for, not read
+        # off the first screen. wait() photographs the page and prints logcat if it never arrives.
+        wait(lambda: by_id('hit'), 90, 'hits for ' + q)
         hits = by_id('hit')
     assert hits, ('no hits for ' + q, [t for t in texts()][:8])
     tap(hits[0]); wait(lambda: by_id('entry_body'), 25, 'entry ' + q)
@@ -1109,9 +1108,12 @@ subprocess.run(['adb', 'push', REV12, ext + '/' + REV12], check=True, stdout=sub
 sh('am', 'force-stop', PKG); time.sleep(1)
 go(); time.sleep(4)
 wait(lambda: installed_pack_rev() == '12', 180, 'the rev-12 pack is the one installed')
-# the pack is installed on that launch, and until the app is up and its home counts what it holds the
-# pages below read a blank screen: wait for the home, not for a timer
-wait(lambda: any('مادة في' in t for t in texts()), 420, 'the app comes up with the rev-12 pack')
+# the external folder is read at every launch, so the file stays there and every page below would start
+# while the app was importing 27 MB again: it is removed once installed, as a reader who imported it once
+sh('rm', '-f', ext + '/' + REV12)
+sh('am', 'force-stop', PKG); time.sleep(1)
+go(); time.sleep(3)
+wait(lambda: any('مادة في' in t for t in texts()), 300, 'the app comes up on the rev-12 pack, nothing to import')
 time.sleep(3)
 print('installed pack rev with the rev-12 file on disk:', installed_pack_rev())
 
