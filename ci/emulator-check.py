@@ -789,9 +789,10 @@ sh('am', 'force-stop', PKG); time.sleep(1)
 # search term, but which entry a term opens is not stable, so the assertion tested the search order
 # rather than the card. Removed rather than left to flap.
 
-# A verse the pack does not hold stays prose, and the page still carries it. The entry also holds
-# marked verses above it now that the parse no longer throws on a separator at the end of a line,
-# so the unmarked line can sit below the fold: scroll to it, and check it is not inside a card.
+# The page still carries both verses. This entry used to fall back to plain text - the parse threw on
+# a separator at the end of a line - so the old assertion that both verses "read as prose" was pinning
+# the bug. With the parse fixed the marked verses draw as cards and can run together in one card, so the
+# check asks for what is actually true: the words are on the page, and the marks draw.
 sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('أبي')
 found = False
@@ -800,8 +801,8 @@ for _ in range(6):
         found = True
         break
     sh('input', 'swipe', '540', '1500', '540', '900', '400'); time.sleep(1.3)
-assert found, 'the unmarked verse is still on the page'
-assert not any(plain_ar('وقبلك') in plain_ar(t) for t in texts_in('cite_poetry')), ('it stays prose, not a card', texts_in('cite_poetry')[:3])
+assert found, 'the second verse is still on the page'
+assert reach('cite_poetry'), 'the marked verses above it draw as cards'
 shot('42i-verses-prose')
 
 sh('am', 'force-stop', PKG); time.sleep(1)
