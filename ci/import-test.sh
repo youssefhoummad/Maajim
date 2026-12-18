@@ -107,9 +107,13 @@ scroll_to 'المعاجم' || true; sleep 2
 scroll_to 'تثبيت حزمة من ملف' || true; sleep 6
 tap_text 'Show roots' || true; sleep 3
 tap_text 'Downloads' || tap_text 'التنزيلات' || true; sleep 3
-tap_text 'lisan.maj' || true; sleep 3
+# a multi-select picker wants a long press on the tile before it will select
+adb shell input swipe 295 1000 295 1000 900; sleep 3
 shot 12-selected
-adb shell input tap 1000 130; sleep 20
+adb shell input tap 1000 130; sleep 25
+shot 13-confirmed
+adb shell input keyevent KEYCODE_BACK; sleep 5
+shot 14-back
 shot 13-confirmed
 ui | grep -c 'FILES IN DOWNLOADS' || true
 
