@@ -1087,3 +1087,40 @@ def upgrade_path(candidate='app.apk'):
 
 upgrade_path()
 print('PASS')
+
+# 0.1.37: a paragraph that carries an ayah used to lose every scholar mark in it, because the merged
+# paragraph's text was rebuilt from pieces and could no longer be found in the entry body. Entry «آ»
+# is the page he reported: «قوله تعالى: أَلَمْ*» and «وروى الأزهري عن أبي العباس…» in one paragraph.
+sh('am', 'force-stop', PKG); time.sleep(1)
+open_lisan('آ')
+wait(lambda: by_id('entry_body'), 25, 'entry آ')
+time.sleep(2.5)
+
+def _body():
+    return [t for t in texts() if t]
+
+para = [t for t in _body() if 'أَلَمْ' in t and 'الازهري' in plain_ar(t)]
+for _ in range(3):
+    if para:
+        break
+    sh('input', 'swipe', '540', '1600', '540', '700', '250'); time.sleep(1.2)
+    para = [t for t in _body() if 'أَلَمْ' in t and 'الازهري' in plain_ar(t)]
+assert para, ('the paragraph holding the ayah and al-Azhari is drawn', [plain_ar(t)[:30] for t in _body()][:8])
+g_ayah = gold_pixels()
+shot('46-ayah-paragraph')
+assert g_ayah > 40, ('a name in the paragraph that carries an ayah is drawn gold', g_ayah, plain_ar(para[0])[:40])
+assert any('\uFD3F' in t and '\uFD3E' in t for t in _body()), ('the ayah keeps its brackets', [t[:30] for t in _body()][:6])
+
+# the rest of the entry keeps its marks: the fix must add none and lose none outside the ayah paragraph
+sh('input', 'swipe', '540', '1600', '540', '700', '250'); time.sleep(1.2)
+others = [plain_ar(t) for t in _body()]
+assert any(('الفراء' in t or 'الجوهري' in t or 'الكسائي' in t) for t in others), ('the entry keeps its other names', others[:6])
+
+# a page with no ayah at all: unchanged behaviour, for the eye
+sh('am', 'force-stop', PKG); time.sleep(1)
+open_lisan('وخي')
+wait(lambda: by_id('entry_body'), 25, 'entry wakhi')
+time.sleep(2.5)
+shot('47-no-ayah')
+assert gold_pixels() > 40, ('a name on a page without an ayah is still drawn gold',)
+print('0.1.37: the ayah paragraph keeps its marks, and a page without an ayah is unchanged')
