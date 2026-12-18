@@ -789,10 +789,19 @@ sh('am', 'force-stop', PKG); time.sleep(1)
 # search term, but which entry a term opens is not stable, so the assertion tested the search order
 # rather than the card. Removed rather than left to flap.
 
-# Two verses with prose between them now read as prose, and both verses are still on the page.
+# A verse the pack does not hold stays prose, and the page still carries it. The entry also holds
+# marked verses above it now that the parse no longer throws on a separator at the end of a line,
+# so the unmarked line can sit below the fold: scroll to it, and check it is not inside a card.
 sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('أبي')
-assert any(plain_ar('وقبلك') in plain_ar(t) for t in texts()), 'the second verse is on the page'
+found = False
+for _ in range(6):
+    if any(plain_ar('وقبلك') in plain_ar(t) for t in texts()):
+        found = True
+        break
+    sh('input', 'swipe', '540', '1500', '540', '900', '400'); time.sleep(1.3)
+assert found, 'the unmarked verse is still on the page'
+assert not any(plain_ar('وقبلك') in plain_ar(t) for t in texts_in('cite_poetry')), ('it stays prose, not a card', texts_in('cite_poetry')[:3])
 shot('42i-verses-prose')
 
 sh('am', 'force-stop', PKG); time.sleep(1)
