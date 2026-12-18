@@ -107,26 +107,44 @@ scroll_to 'المعاجم' || true; sleep 2
 scroll_to 'تثبيت حزمة من ملف' || true; sleep 6
 tap_text 'Show roots' || true; sleep 3
 tap_text 'Downloads' || tap_text 'التنزيلات' || true; sleep 3
-# a multi-select picker wants a long press on the tile before it will select
-adb shell input swipe 295 1000 295 1000 900; sleep 3
+# OpenMultipleDocuments: the tap toggles selection, then a toolbar action confirms
+tap_text 'lisan.maj' || true
+sleep 3
 shot 12-selected
-adb shell input tap 1000 130; sleep 25
+ui | tr '>' '\n' | grep -E 'checked="true"|selected="true"' | head -5 || true
+CONFIRMED=0
+for label in 'Select' 'Open' 'فتح' 'تحديد' 'تم' 'إضافة' 'Done'; do
+  if tap_text "$label"; then CONFIRMED=1; break; fi
+done
+if [ "$CONFIRMED" = "0" ]; then echo "   no confirm label found; tapping the toolbar action at the top right"; adb shell input tap 1000 130; fi
+sleep 20
 shot 13-confirmed
-adb shell input keyevent KEYCODE_BACK; sleep 5
-shot 14-back
-shot 13-confirmed
-ui | grep -c 'FILES IN DOWNLOADS' || true
+adb shell "cat /data/data/$PKG/files/pick.log 2>/dev/null" || true
+adb shell "cat /data/data/$PKG/files/import.log 2>/dev/null" || true
+adb logcat -d -s PackImport | tail -8
+if adb shell "cat /data/data/$PKG/files/pick.log 2>/dev/null" | grep -q '^ok '; then
+  echo "   PICKER IMPORT LANDED"
+  PICKED=1
+else
+  echo "   picker import did not land"
+  PICKED=0
+  adb shell input keyevent KEYCODE_BACK; sleep 5
+  shot 13-back
+fi
 
-say "fallback: import through the same install() the picker calls, from the app's external packs folder"
-# adb push leaves the file unreadable to the app on /sdcard (FUSE ownership, chmod is a no-op there),
-# so the copy is made as the app's own uid through run-as, which is what a real download looks like
-adb push lisan.maj /data/local/tmp/lisan.maj
-timeout 90 adb shell "run-as $PKG cp /data/local/tmp/lisan.maj /storage/emulated/0/Android/data/$PKG/files/packs/lisan.maj" || echo "   cp through run-as failed"
+if [ "$PICKED" = "1" ]; then
+  say "picker import landed; skipping the folder-walk fallback"
+else
+say "fallback: write the file as the app's own uid into its external packs dir, then let the launch walk install it"
+# adb push leaves a shell-owned file the app cannot read on FUSE (chmod is a no-op there), so the bytes
+# are piped through run-as stdin: the file is created by the app uid, which is what a real download looks like
+timeout 180 adb shell "run-as $PKG sh -c 'cat > /storage/emulated/0/Android/data/$PKG/files/packs/lisan.maj'" < lisan.maj || echo "   stdin write through run-as failed"
 adb shell run-as $PKG ls -l /storage/emulated/0/Android/data/$PKG/files/packs/
 adb shell am force-stop $PKG; sleep 2
-adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 40
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 45
 shot 09-after-import
 dump_state
+fi
 
 say "what the app itself said about the import"
 adb shell "cat /data/data/$PKG/files/import.log 2>/dev/null" || echo "   no import.log"

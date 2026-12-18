@@ -352,7 +352,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         installing = true
         viewModelScope.launch(Dispatchers.IO) {
             var ok = 0; var bad = 0
-            for (u in uris) runCatching { getApplication<Application>().contentResolver.openInputStream(u)!!.use { store.install(it) } }.onSuccess { ok++ }.onFailure { bad++ }
+            // TEST BRANCH ONLY: record what the picker handed over and what install() said about each one
+            val diag = StringBuilder("picker uris=").append(uris.size).append('\n')
+            for (u in uris) runCatching { getApplication<Application>().contentResolver.openInputStream(u)!!.use { store.install(it) } }
+                .onSuccess { ok++; diag.append("ok ").append(u).append(" id=").append(it.id).append('\n') }
+                .onFailure { bad++; diag.append("FAILED ").append(u).append(' ').append(it::class.java.name).append(": ").append(it.message).append('\n') }
+            runCatching { java.io.File(getApplication<Application>().filesDir, "pick.log").writeText(diag.toString()) }
+            android.util.Log.i("PackImport", diag.toString())
             val removed = (prefs.getStringSet("removed_packs", emptySet()) ?: emptySet()).toMutableSet()
             val p = store.list(); removed.removeAll(p.map { it.id }.toSet()); prefs.edit().putStringSet("removed_packs", removed).apply()
             withContext(Dispatchers.Main) {
