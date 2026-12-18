@@ -15,7 +15,7 @@ state() {
   adb shell "cat /data/data/$PKG/files/packs/lisan.json 2>/dev/null" | head -c 220; echo
   echo "--- user.db"
   adb shell "cat /data/data/$PKG/databases/user.db" > /tmp/user.db 2>/dev/null && \
-    sqlite3 /tmp/user.db "select 'favorite', count(*) from favorite; select 'history', count(*) from history; select 'queries', count(*) from queries;" || echo "   user.db not readable"
+    sqlite3 /tmp/user.db "select 'fav', count(*) from fav; select 'hist', count(*) from hist; select 'queries', count(*) from queries;" || echo "   user.db not readable"
 }
 
 say "root the emulator so the app's data dir can be seeded"
