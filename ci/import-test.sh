@@ -1,27 +1,20 @@
 #!/usr/bin/env bash
-# The printed-bayt rule: entry «أب» drawn as bayts, and a prose line with «...» left as prose.
+# Why does entry «أبب» draw no cards at all? Read what the parser says.
 set -u
 PKG=com.temzit.maajim
 SHOT=/tmp/shots; mkdir -p $SHOT
 shot() { adb exec-out screencap -p > $SHOT/$1.png 2>/dev/null; echo "   shot $1"; }
 
 adb install -r app.apk || exit 1
-adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 25
-
-open_hw() {
-  local hw="$1" tag="$2" b64
-  b64=$(printf '%s' "$hw" | base64 -w0)
-  adb shell am force-stop $PKG; sleep 2
-  adb shell am start -n $PKG/.MainActivity --es tab SEARCH --es qb64 "$b64" >/dev/null; sleep 9
-  adb shell input tap 540 1150
-  sleep 7
-  shot "$tag-0"
-  for k in 1 2 3 4 5; do
-    adb shell input swipe 540 1400 540 800 400; sleep 2
-    shot "$tag-$k"
-  done
-}
-
-open_hw أبب abb
-open_hw مرض marad
+adb logcat -c
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 22
+b64=$(printf '%s' 'أبب' | base64 -w0)
+adb shell am start -n $PKG/.MainActivity --es tab SEARCH --es qb64 "$b64" >/dev/null; sleep 9
+adb shell input tap 540 1150
+sleep 8
+shot abb-0
+echo "== Citations log"
+adb logcat -d -s Citations | tail -30
+echo "== any exception"
+adb logcat -d | grep -iE "Citations|AndroidRuntime|FATAL" | tail -40
 echo DONE
