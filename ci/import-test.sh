@@ -22,6 +22,6 @@ open_hw() {
   done
 }
 
-open_hw أب abb
+open_hw أبب abb
 open_hw مرض marad
 echo DONE
