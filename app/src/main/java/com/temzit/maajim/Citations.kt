@@ -202,7 +202,7 @@ object Citations {
 
     /** أنصاف الأبيات الموقوفة في هذه المادة، مفصولة كما تخزّنها الحزمة: «صدر | عجز». */
     private fun markedHalves(rows: Set<String>): Set<String> =
-        rows.flatMap { row -> row.split('|').map { ' '.join(it.trim().split(Regex("\\s+"))) } }
+        rows.flatMap { row -> row.split('|').map { it.trim().split(Regex("\\s+")).joinToString(" ") } }
             .filter { it.isNotEmpty() }.toSet()
 
     /** سطر مطبوع نصفُ بيت: شطر واحد كما يطبعه الكتاب، لا فاصل فيه ولا نسبة، وهو - بعد التطبيع -
@@ -212,7 +212,7 @@ object Citations {
         if (t.isEmpty() || t.contains("[[")) return false
         if (ELLIPSIS.containsMatchIn(t)) return false
         if (!okHalf(t)) return false
-        val k = ' '.join(Normalizer.norm(t).split(Regex("\\s+")))
+        val k = Normalizer.norm(t).split(Regex("\\s+")).joinToString(" ")
         return halves.contains(k)
     }
 
