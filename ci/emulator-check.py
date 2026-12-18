@@ -1091,30 +1091,35 @@ print('PASS')
 # 0.1.37: a paragraph that carries an ayah used to lose every scholar mark in it, because the merged
 # paragraph's text was rebuilt from pieces and could no longer be found in the entry body. Entry «آ»
 # is the page he reported: «قوله تعالى: أَلَمْ*» and «وروى الأزهري عن أبي العباس…» in one paragraph.
+#
+# The frames and the tree dump are taken before anything is asserted, so a failure still leaves the page
+# it failed on: every text node's length, box, and whether it carries the ayah, the name, the brackets.
+AYAH, AYAH_END = '\uFD3F', '\uFD3E'
+
+
+def _report(tag):
+    ns = [(n.get('text') or '', n.get('bounds') or '') for n in nodes()]
+    ns = [(t, b) for t, b in ns if t]
+    cards = len(by_id('cite_quran'))
+    print(tag, 'text nodes:', len(ns), 'ayah cards on the page:', cards)
+    for t, b in ns:
+        print('  len=%-5d box=%-18s ayah=%-5s name=%-5s brackets=%-5s | %s' % (
+            len(t), b, 'أَلَمْ' in t, 'الازهري' in plain_ar(t), (AYAH in t and AYAH_END in t), plain_ar(t)[:50]))
+    return ns, cards
+
+
 sh('am', 'force-stop', PKG); time.sleep(1)
 open_lisan('آ')
 wait(lambda: by_id('entry_body'), 25, 'entry آ')
 time.sleep(2.5)
-
-def _body():
-    return [t for t in texts() if t]
-
-para = [t for t in _body() if 'أَلَمْ' in t and 'الازهري' in plain_ar(t)]
-for _ in range(3):
-    if para:
-        break
-    sh('input', 'swipe', '540', '1600', '540', '700', '250'); time.sleep(1.2)
-    para = [t for t in _body() if 'أَلَمْ' in t and 'الازهري' in plain_ar(t)]
-assert para, ('the paragraph holding the ayah and al-Azhari is drawn', [plain_ar(t)[:30] for t in _body()][:8])
+seen_ayah, cards_ayah = _report('46-ayah-paragraph (top)')
 g_ayah = gold_pixels()
 shot('46-ayah-paragraph')
-assert g_ayah > 40, ('a name in the paragraph that carries an ayah is drawn gold', g_ayah, plain_ar(para[0])[:40])
-assert any('\uFD3F' in t and '\uFD3E' in t for t in _body()), ('the ayah keeps its brackets', [t[:30] for t in _body()][:6])
-
-# the rest of the entry keeps its marks: the fix must add none and lose none outside the ayah paragraph
+dump_diag('46-ayah-paragraph')
+# the paragraph is long: one swipe past its head, so a page that splits it into pieces shows both parts
 sh('input', 'swipe', '540', '1600', '540', '700', '250'); time.sleep(1.2)
-others = [plain_ar(t) for t in _body()]
-assert any(('الفراء' in t or 'الجوهري' in t or 'الكسائي' in t) for t in others), ('the entry keeps its other names', others[:6])
+seen_more, cards_more = _report('46-ayah-paragraph (after one swipe)')
+shot('46b-ayah-paragraph-scrolled')
 
 # a page with no ayah at all: unchanged behaviour, for the eye
 sh('am', 'force-stop', PKG); time.sleep(1)
@@ -1122,5 +1127,16 @@ open_lisan('وخي')
 wait(lambda: by_id('entry_body'), 25, 'entry wakhi')
 time.sleep(2.5)
 shot('47-no-ayah')
-assert gold_pixels() > 40, ('a name on a page without an ayah is still drawn gold',)
+g_wakhi = gold_pixels()
+seen_wakhi, cards_wakhi = _report('47-no-ayah')
+
+assert cards_ayah + cards_more == 0, ('the ayah is not lifted out of the paragraph into a card', cards_ayah, cards_more)
+para = [t for t, b in seen_ayah + seen_more if AYAH in t and 'الازهري' in plain_ar(t)]
+assert para, ('the paragraph holding the ayah and al-Azhari is drawn',
+              [plain_ar(t)[:40] for t, b in seen_ayah + seen_more][:10])
+assert g_ayah > 40, ('a name in the paragraph that carries an ayah is drawn gold', g_ayah, plain_ar(para[0])[:40])
+# the rest of the entry keeps its marks: the fix must add none and lose none outside the ayah paragraph
+others = [plain_ar(t) for t, b in seen_ayah + seen_more]
+assert any(('الفراء' in t or 'الجوهري' in t or 'الكسايي' in t) for t in others), ('the entry keeps its other names', others[:6])
+assert g_wakhi > 40, ('a name on a page without an ayah is still drawn gold', g_wakhi)
 print('0.1.37: the ayah paragraph keeps its marks, and a page without an ayah is unchanged')
