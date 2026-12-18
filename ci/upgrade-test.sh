@@ -6,16 +6,20 @@ SHOT=/tmp/shots; mkdir -p $SHOT
 say() { echo "== $*"; }
 shot() { adb exec-out screencap -p > $SHOT/$1.png 2>/dev/null; echo "   shot $1"; }
 
+UID_APP=$(adb shell dumpsys package $PKG | sed -n 's/.*userId=\([0-9]*\).*/\1/p' | head -1 | tr -d '\r')
+echo "app uid $UID_APP"
 state() {
   echo "--- packs dir"
-  adb shell "run-as $PKG ls -l files/packs/ 2>/dev/null"
+  adb shell "ls -l /data/data/$PKG/files/packs/ 2>/dev/null"
   echo "--- lisan.json"
-  adb shell "run-as $PKG cat files/packs/lisan.json 2>/dev/null" | head -c 220; echo
+  adb shell "cat /data/data/$PKG/files/packs/lisan.json 2>/dev/null" | head -c 220; echo
   echo "--- user.db"
-  adb shell "run-as $PKG cat databases/user.db" > /tmp/user.db 2>/dev/null && \
+  adb shell "cat /data/data/$PKG/databases/user.db" > /tmp/user.db 2>/dev/null && \
     sqlite3 /tmp/user.db "select 'favorite', count(*) from favorite; select 'history', count(*) from history; select 'queries', count(*) from queries;" || echo "   user.db not readable"
 }
 
+say "root the emulator so the app's data dir can be seeded"
+adb root >/dev/null 2>&1; adb wait-for-device; sleep 3
 say "install the shipped 0.1.34"
 adb install old.apk || exit 1
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 30
@@ -29,18 +33,20 @@ open('/tmp/pack.db', 'wb').write(z.read('pack.db'))
 open('/tmp/manifest.json', 'wb').write(z.read('manifest.json'))
 print('extracted', len(open('/tmp/pack.db','rb').read()), 'bytes of pack.db')
 PY
-adb shell "run-as $PKG mkdir -p files/packs"
-adb shell "run-as $PKG sh -c 'cat > files/packs/lisan.db'" < /tmp/pack.db
-adb shell "run-as $PKG sh -c 'cat > files/packs/lisan.json'" < /tmp/manifest.json
+adb shell "mkdir -p /data/data/$PKG/files/packs"
+adb shell "cat > /data/data/$PKG/files/packs/lisan.db" < /tmp/pack.db
+adb shell "cat > /data/data/$PKG/files/packs/lisan.json" < /tmp/manifest.json
+adb shell "chmod 600 /data/data/$PKG/files/packs/lisan.db /data/data/$PKG/files/packs/lisan.json; chown $UID_APP:$UID_APP /data/data/$PKG/files/packs/lisan.db /data/data/$PKG/files/packs/lisan.json"
 state
 
 say "seed a favourite and a history row"
-adb shell "run-as $PKG cat databases/user.db" > /tmp/u0.db 2>/dev/null
+adb shell "cat /data/data/$PKG/databases/user.db" > /tmp/u0.db 2>/dev/null
 if [ -s /tmp/u0.db ]; then
   sqlite3 /tmp/u0.db ".tables"
   sqlite3 /tmp/u0.db "insert or ignore into favorite(pack_id, entry_id, headword, pack_title, ts) values('lisan', 1, 'اختبار', 'لسان العرب', 1);" 2>/dev/null || echo "   insert failed"
   sqlite3 /tmp/u0.db "select 'favorite', count(*) from favorite;" 2>/dev/null
-  adb shell "run-as $PKG sh -c 'cat > databases/user.db'" < /tmp/u0.db
+  adb shell "cat > /data/data/$PKG/databases/user.db" < /tmp/u0.db
+  adb shell "chown $UID_APP:$UID_APP /data/data/$PKG/databases/user.db; chmod 600 /data/data/$PKG/databases/user.db"
 else
   echo "   no user.db yet"
 fi
