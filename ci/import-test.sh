@@ -45,11 +45,11 @@ dump_state() {
   echo "--- packs dir"
   adb shell "ls -l /data/data/$PKG/files/packs/ 2>/dev/null | head -20"
   echo "--- lisan manifest head"
-  adb shell "cat /data/data/$PKG/files/packs/lisan.json 2>/dev/null | head -c 200" ; echo
+  adb shell "run-as $PKG cat files/packs/lisan.json 2>/dev/null | head -c 200" ; echo
   echo "--- user.db pulled and read locally"
   adb pull /data/data/$PKG/databases/user.db /tmp/user.db >/dev/null 2>&1 && sqlite3 /tmp/user.db "select 'favorite', count(*) from favorite; select 'history', count(*) from history;" 2>/dev/null || echo "   user.db not readable"
   echo "--- lisan pack pulled and read locally"
-  adb pull /data/data/$PKG/files/packs/lisan.db /tmp/lisan_installed.db >/dev/null 2>&1 && sqlite3 /tmp/lisan_installed.db "select kind, count(*) from citation group by kind; select value from meta where key='rev';" 2>/dev/null || echo "   pack not readable"
+  adb shell "run-as $PKG cat files/packs/lisan.db" > /tmp/lisan_installed.db 2>/dev/null && sqlite3 /tmp/lisan_installed.db "select kind, count(*) from citation group by kind; select value from meta where key='rev';" 2>/dev/null || echo "   pack not readable"
 }
 
 say "install 0.1.34"
@@ -101,10 +101,11 @@ sqlite3 /tmp/user_before.db "select 'favorite', count(*) from favorite; select '
 adb push /tmp/user_before.db /data/data/$PKG/databases/user.db >/dev/null 2>&1 && echo "   user.db seeded and pushed back"
 
 say "import through the same install() the picker calls: drop the pack in the app's external packs folder"
-adb push lisan.maj /sdcard/Android/data/$PKG/files/packs/lisan.maj
-# a file pushed as root is not readable by the app process: hand it over with the right mode
-adb shell chmod 666 /sdcard/Android/data/$PKG/files/packs/lisan.maj
-adb shell ls -l /sdcard/Android/data/$PKG/files/packs/
+# adb push leaves the file unreadable to the app on /sdcard (FUSE ownership, chmod is a no-op there),
+# so the copy is made as the app's own uid through run-as, which is what a real download looks like
+adb push lisan.maj /data/local/tmp/lisan.maj
+adb shell run-as $PKG sh -c "cat /data/local/tmp/lisan.maj > /storage/emulated/0/Android/data/$PKG/files/packs/lisan.maj"
+adb shell run-as $PKG ls -l /storage/emulated/0/Android/data/$PKG/files/packs/
 adb shell am force-stop $PKG; sleep 2
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 40
 shot 09-after-import
