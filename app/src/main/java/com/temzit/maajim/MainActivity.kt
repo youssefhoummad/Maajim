@@ -35,6 +35,7 @@ class MainActivity : ComponentActivity() {
         i.getStringExtra("tab")?.let { t -> Tab.values().firstOrNull { it.name.equals(t, true) }?.let { vm.tab = it } }
         i.getStringExtra("level")?.let { l -> Level.values().firstOrNull { it.name.equals(l, true) }?.let { vm.level = it } }
         if (i.hasExtra("text")) vm.textMode = i.getStringExtra("text") == "1"
+        if (i.hasExtra("scan")) vm.scanParses()
         i.getStringExtra("qb64")?.let { vm.onQuery(String(android.util.Base64.decode(it, android.util.Base64.DEFAULT), Charsets.UTF_8)) }
         i.getStringExtra("mqb64")?.let { vm.onMeaningQuery(String(android.util.Base64.decode(it, android.util.Base64.DEFAULT), Charsets.UTF_8)) }
         // held splash for the UI test: --es splashhold 0.15 draws the opening at that point of its clock

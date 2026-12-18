@@ -348,6 +348,34 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun removeFavorite(s: Saved) { viewModelScope.launch(Dispatchers.IO) { userDb.setFavorite(s, false); refreshUser(); if (entry?.entryId == s.entryId) entryFav = false } }
     fun clearHistory() { viewModelScope.launch(Dispatchers.IO) { userDb.clearHistory(); refreshUser() } }
 
+    /** TEST BRANCH ONLY: parse every entry of the first pack and log what throws.
+     *  The entry page falls back to plain text when the parse throws, so this counts the class. */
+    fun scanParses() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val p = store.list().firstOrNull()
+            if (p == null) { android.util.Log.i("ParseScan", "no pack"); return@launch }
+            var total = 0; var failed = 0; var id = 0L
+            val msgs = LinkedHashMap<String, Int>()
+            val ids = ArrayList<Long>()
+            while (id < 20000L) {
+                val body = store.body(p.id, id)
+                if (body == null) { id++; continue }
+                total++
+                runCatching { Citations.parseBody(body, store.citations(p.id, id), store.origins(p.id, id)) }
+                    .onFailure { t ->
+                        failed++
+                        val m = (t::class.java.simpleName + ": " + (t.message ?: "")).take(140)
+                        msgs[m] = (msgs[m] ?: 0) + 1
+                        if (ids.size < 12) ids.add(id)
+                    }
+                id++
+            }
+            android.util.Log.i("ParseScan", "pack=${p.id} total=$total failed=$failed")
+            for ((m, n) in msgs.entries.sortedByDescending { it.value }) android.util.Log.i("ParseScan", "x$n  $m")
+            android.util.Log.i("ParseScan", "example ids=$ids")
+        }
+    }
+
     fun install(uris: List<Uri>) {
         installing = true
         viewModelScope.launch(Dispatchers.IO) {
