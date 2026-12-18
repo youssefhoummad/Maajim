@@ -200,6 +200,22 @@ object Citations {
     private val ELLIPSIS = Regex("""\s*(?:\.{3,}|\u2026|\*{3,})\s*""")
     private fun hemi(line: String): MatchResult? = ELLIPSIS.find(line) ?: HEMI.find(line)
 
+    /** أنصاف الأبيات الموقوفة في هذه المادة، مفصولة كما تخزّنها الحزمة: «صدر | عجز». */
+    private fun markedHalves(rows: Set<String>): Set<String> =
+        rows.flatMap { row -> row.split('|').map { ' '.join(it.trim().split(Regex("\\s+"))) } }
+            .filter { it.isNotEmpty() }.toSet()
+
+    /** سطر مطبوع نصفُ بيت: شطر واحد كما يطبعه الكتاب، لا فاصل فيه ولا نسبة، وهو - بعد التطبيع -
+     *  نصفُ بيتٍ موقوفٍ بعينه. المطابقة تامة لا تقريبية: لا تشابه ولا عتبة. */
+    private fun bareHalf(line: String, halves: Set<String>): Boolean {
+        val t = line.trim()
+        if (t.isEmpty() || t.contains("[[")) return false
+        if (ELLIPSIS.containsMatchIn(t)) return false
+        if (!okHalf(t)) return false
+        val k = ' '.join(Normalizer.norm(t).split(Regex("\\s+")))
+        return halves.contains(k)
+    }
+
     /** سطر مطبوع على هيئة بيت لا تشهد عليه الحزمة: صدر، ثم فاصل النقط، ثم عجز.
      *  الشكل وحده هو الدليل، فالشروط ضيّقة حتى لا يبتلع النثر: فاصل نقط واحد لا غير، والشطران
      *  قصيران ولا نقطة فيهما ولا نقطتان في آخرهما (سطر حامل)، ولا حاشية محقّق. */
@@ -663,6 +679,9 @@ object Citations {
         val lines = rawLines.map { if (it.contains("[[")) it.substringBefore("[[").trim() else it }
         val notes = rawLines.map { if (it.contains("[[")) "[[" + it.substringAfter("[[") else "" }
         val out = ArrayList<Block>()
+        // أنصاف الأبيات الموقوفة: سطرٌ مطبوع يساوي أحدها بعينه يرسم بطاقة، بالشهادة لا بالشكل
+        val halves = if (verified == null) emptySet() else markedHalves(verified["POETRY"] ?: emptySet())
+        fun verseLine(l: String): Boolean = isVerse(l) || bareHalf(l, halves)
         var poet = ""
         var run = ArrayList<String>()
         fun flush() {
@@ -674,7 +693,7 @@ object Citations {
         while (i < lines.size) {
             val line = lines[i]
             if (line.isEmpty()) { i++; continue }
-            if ((verified == null || verified.containsKey("POETRY")) && isVerse(line)) {
+            if ((verified == null || verified.containsKey("POETRY")) && verseLine(line)) {
                 flush()
                 val verses = ArrayList<Verse>()
                 val rest = StringBuilder()
@@ -694,7 +713,7 @@ object Citations {
                     // open a citation (وفي الحديث ...), so it goes back through the scanner
                     if (rest.isNotBlank()) { out.addAll(scanText(rest.toString(), verified)); rest.clear() }
                 }
-                while (i < lines.size && isVerse(lines[i])) {
+                while (i < lines.size && verseLine(lines[i])) {
                     // two verses only share a card when nothing but the verse sits between them
                     if (verses.isNotEmpty() && rest.isNotBlank()) closeCard()
                     val (v, tail, ajuzFull) = verseOf(lines[i])
@@ -702,6 +721,16 @@ object Citations {
                     // a verse the build could not match in a diwan gets no card, unless the printed
                     // shape itself is a bayt: then it draws, with no poet and no origin, claiming nothing
                     val hit = if (verified == null) null else poetryMatch(v, verified["POETRY"] ?: emptySet(), origins, ajuzFull)
+                    // نصف بيتٍ موقوف مطبوع وحده: البطاقة تشهد عليها الحزمة، فتُرسم بشطره وحده
+                    if (verified != null && hit == null && !ELLIPSIS.containsMatchIn(lines[i]) &&
+                        bareHalf(lines[i], halves)) {
+                        if (verses.isNotEmpty() && rest.isNotBlank()) closeCard()
+                        verses.add(Verse(clean(lines[i]), ""))
+                        if (verses.size == 1 && i > 0) poetOf(lines[i - 1])?.let { cardPoet = it; poet = it }
+                        if (note.isNotEmpty()) { if (rest.isNotEmpty()) rest.append(' '); rest.append(note) }
+                        i++
+                        continue
+                    }
                     if (verified != null && hit == null) {
                         if (!printedBayt(lines[i])) {
                             run.add(rawLines[i])      // بلا بطاقة: السطر كما طبعه الكتاب، بحاشيته
