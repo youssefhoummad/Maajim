@@ -5,7 +5,12 @@ on:
     inputs:
       run_id:
         description: 'Run id of the ci/fix-parse-0135 pipeline whose signed-apk to install'
-        required: true
+        required: false
+  push:
+    branches: ['test/upgrade-*']
+
+env:
+  RUN_ID: ${{ inputs.run_id || '50270073774' }}
 
 permissions:
   contents: read
@@ -22,7 +27,7 @@ jobs:
         with:
           name: signed-apk
           path: new
-          run-id: ${{ inputs.run_id }}
+          run-id: ${{ env.RUN_ID }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Take both APKs
         run: |
