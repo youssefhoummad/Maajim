@@ -243,4 +243,36 @@ class CitationsTest {
         assertTrue(r.first >= 0 && r.last < para.text.length)
         assertTrue(norm(para.text.substring(r.first, r.last + 1)).contains(norm("أَلَمْ")))
     }
+
+    /** The page he reported, as the pack holds it: entry 2591 «آ» of لسان العرب, its whole body and the
+     *  citation index the build shipped for it. The paragraph that opens the entry carries «قوله تعالى:
+     *  أَلَمْ*» and «وروى الأزهري عن أبي العباس» in the same line, so the fix has to leave it one
+     *  paragraph, drawn from the body itself, with the ayah marked inside it. */
+    private fun lisan2591(): Pair<String, Map<String, Set<String>>> {
+        fun res(name: String) = javaClass.getResourceAsStream("/" + name)!!.bufferedReader().readText()
+        val body = res("lisan-2591-body.txt")
+        val verified = res("lisan-2591-citations.tsv").lines().filter { it.isNotBlank() }
+            .groupBy({ it.substringBefore('\t') }, { it.substringAfter('\t') })
+        return body to verified
+    }
+
+    @Test fun theReportedEntryKeepsItsAyahInsideTheParagraph() {
+        val (body, verified) = lisan2591()
+        val blocks = Citations.parseBody(body, verified)
+        // the ayah is not lifted into a card: nothing on this entry's page is a Quran block
+        assertEquals(0, blocks.count { it.kind == Citations.Kind.QURAN })
+        val first = blocks.first()
+        assertEquals(Citations.Kind.PROSE, first.kind)
+        assertEquals("the paragraph is the body's own text", 0, first.srcStart)
+        assertEquals(body.substring(first.srcStart, first.srcEnd), first.text)
+        assertTrue("the ayah is inside it", norm(first.text).contains(norm("أَلَمْ")))
+        assertTrue("al-Azhari is in the same paragraph", norm(first.text).contains(norm("وروى الأزهري")))
+        assertTrue("the ayah is marked where it sits", first.ayahs.isNotEmpty())
+        assertTrue(first.ayahs.all { it.first >= 0 && it.last < first.text.length })
+        assertTrue(norm(first.text.substring(first.ayahs[0].first, first.ayahs[0].last + 1)).startsWith(norm("الم")))
+        // and the name is marked inside the same paragraph, which is what the page draws in gold
+        val marks = Scholars.spans(body, mapOf("الازهري" to setOf(0)))
+        assertTrue(marks.isNotEmpty())
+        assertTrue(marks.all { it.first >= first.srcStart && it.last < first.srcEnd })
+    }
 }
