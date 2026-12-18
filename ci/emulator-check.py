@@ -587,6 +587,12 @@ def open_lisan(q, pack='لسان العرب'):
     chips = [n for n in nodes() if (n.get('text') or '') == pack]
     if chips: tap(chips[0]); time.sleep(2.5)
     hits = by_id('hit')
+    if not hits:
+        # a page that is still settling - a pack just installed, an index still being written - comes
+        # up blank: the search is asked again rather than read as "no hits"
+        time.sleep(8)
+        go(tab='search', q=q, level='ortho'); time.sleep(5)
+        hits = by_id('hit')
     assert hits, ('no hits for ' + q, [t for t in texts()][:8])
     tap(hits[0]); wait(lambda: by_id('entry_body'), 25, 'entry ' + q)
     assert any(pack in t for t in texts()), ('entry opened in ' + pack, [t for t in texts()][:6])
@@ -1103,6 +1109,10 @@ subprocess.run(['adb', 'push', REV12, ext + '/' + REV12], check=True, stdout=sub
 sh('am', 'force-stop', PKG); time.sleep(1)
 go(); time.sleep(4)
 wait(lambda: installed_pack_rev() == '12', 180, 'the rev-12 pack is the one installed')
+# the pack is installed on that launch, and until the app is up and its home counts what it holds the
+# pages below read a blank screen: wait for the home, not for a timer
+wait(lambda: any('مادة في' in t for t in texts()), 420, 'the app comes up with the rev-12 pack')
+time.sleep(3)
 print('installed pack rev with the rev-12 file on disk:', installed_pack_rev())
 
 # 0.1.37: a paragraph that carries an ayah used to lose every scholar mark in it, because the merged
