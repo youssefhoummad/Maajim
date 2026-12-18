@@ -2,6 +2,8 @@ name: Import route test
 
 on:
   workflow_dispatch:
+  push:
+    branches: ['test/**']
 
 permissions:
   contents: read
