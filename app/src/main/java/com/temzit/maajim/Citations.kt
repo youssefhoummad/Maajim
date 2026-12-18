@@ -53,6 +53,10 @@ object Citations {
         val origin: String = "",
         /** مواضع الآيات داخل نصّ الفقرة: الآية تبقى في السطر وتُوسم حيث وقعت، ولا تُرفع إلى بطاقة. */
         val ayahs: List<IntRange> = emptyList(),
+        /** موضع نصّ الفقرة في متن المادة كما هو محفوظ في الحزمة، أو -1 حين لا يكون النصّ شريحة منه.
+         *  الشاشة تعلّق وسوم الأعلام على الفقرة بهذا الموضع، فلا تُعاد مطابقة النصّ ولا تضيع الوسوم. */
+        val srcStart: Int = -1,
+        val srcEnd: Int = -1,
     )
 
     /** Hemistich separator in the printed book: صدر ... عجز. القاموس prints a run of asterisks
@@ -541,37 +545,63 @@ object Citations {
 
     /** الآية لا تُرفع من السطر: تُدمج مع ما حولها في فقرة واحدة وتُوسم في موضعها، وعدّة آيات في فقرة
      *  واحدة تُوسم كلٌّ على حدة. بطاقات الحديث والمثل والشعر تبقى كما هي. */
-    private fun inlineAyat(blocks: List<Block>): List<Block> {
+    private fun inlineAyat(blocks: List<Block>, body: String? = null): List<Block> {
         if (blocks.none { it.kind == Kind.QURAN }) return blocks
         val out = ArrayList<Block>(blocks.size)
-        var buf: StringBuilder? = null
-        var ranges = ArrayList<IntRange>()
+        var group = ArrayList<Block>()
+        // الفقرة تُبنى من شريحة المتن نفسها حين عُرف موضع أطرافها، فيبقى نصّها موجوداً في المتن حرفياً
+        // وتُعلَّق عليه وسوم الأعلام؛ وإلا عاد البناء القديم بلصق النصوص
         fun flush() {
-            val b = buf ?: return
-            out.add(Block(Kind.PROSE, text = b.toString(), ayahs = ranges))
-            buf = null
-            ranges = ArrayList()
+            if (group.isEmpty()) return
+            val first = group.first()
+            val last = group.last()
+            if (body != null && first.srcStart >= 0 && last.srcEnd > first.srcStart &&
+                group.all { it.srcStart >= first.srcStart && it.srcEnd <= last.srcEnd }) {
+                val ranges = ArrayList<IntRange>()
+                for (g in group) if (g.kind == Kind.QURAN) ranges.add((g.srcStart - first.srcStart) until (g.srcEnd - first.srcStart))
+                out.add(Block(Kind.PROSE, text = body.substring(first.srcStart, last.srcEnd), ayahs = ranges,
+                    srcStart = first.srcStart, srcEnd = last.srcEnd))
+            } else {
+                val s = StringBuilder()
+                val ranges = ArrayList<IntRange>()
+                for (g in group) {
+                    when (g.kind) {
+                        Kind.QURAN -> {
+                            if (s.isNotEmpty() && !s.endsWith(" ")) s.append(' ')
+                            if (g.label.isNotEmpty()) s.append(g.label).append(": ")
+                            val start = s.length
+                            s.append(g.text)
+                            ranges.add(start until s.length)
+                        }
+                        else -> {
+                            if (s.isNotEmpty() && !s.endsWith(" ") && g.text.isNotEmpty()) s.append(' ')
+                            s.append(g.text)
+                        }
+                    }
+                }
+                if (s.isNotEmpty()) out.add(Block(Kind.PROSE, text = s.toString(), ayahs = ranges))
+            }
+            group = ArrayList()
         }
         for (b in blocks) {
             when (b.kind) {
-                Kind.PROSE -> {
-                    val s = buf ?: StringBuilder().also { buf = it }
-                    if (s.isNotEmpty() && !s.endsWith(" ") && b.text.isNotEmpty()) s.append(' ')
-                    s.append(b.text)
-                }
-                Kind.QURAN -> {
-                    val s = buf ?: StringBuilder().also { buf = it }
-                    if (s.isNotEmpty() && !s.endsWith(" ")) s.append(' ')
-                    if (b.label.isNotEmpty()) s.append(b.label).append(": ")
-                    val start = s.length
-                    s.append(b.text)
-                    ranges.add(start until s.length)
-                }
+                Kind.PROSE, Kind.QURAN -> group.add(b)
                 else -> { flush(); out.add(b) }
             }
         }
         flush()
         return out
+    }
+
+    /** يضع كل فقرة في متن المادة: موضعها الحقيقي إن وُجد نصّها فيه، وإلا -1. */
+    private fun place(blocks: List<Block>, body: String): List<Block> {
+        var cursor = 0
+        return blocks.map { b ->
+            if (b.kind == Kind.POETRY || b.text.isEmpty()) b else {
+                val p = body.indexOf(b.text, cursor)
+                if (p < 0) b else { cursor = p + b.text.length; b.copy(srcStart = p, srcEnd = p + b.text.length) }
+            }
+        }
     }
 
     /** A run of prose lines split into prose and the citations found in it. */
@@ -633,7 +663,7 @@ object Citations {
             val rest = slice(text, map, cursor, norm.length).trimStart(' ', '\n', '؛', '.', '،', ':')
             if (rest.isNotBlank()) out.add(Block(Kind.PROSE, text = rest))
         }
-        return inlineAyat(out)
+        return out
     }
 
     /**
@@ -776,7 +806,7 @@ object Citations {
         // a verified ayah with no opener of its own - the second verse of a passage - is still a verse
         val verses = verified?.get("QURAN") ?: emptySet()
         // promoteVerses يرفع آيةً وقعت في النثر إلى بطاقة، والآية لا تكون بطاقة: يُعاد الدمج بعدها
-        return inlineAyat(if (verses.isEmpty()) out else promoteVerses(out, verses))
+        return inlineAyat(place(if (verses.isEmpty()) out else promoteVerses(out, verses), body), body)
     }
 }
 

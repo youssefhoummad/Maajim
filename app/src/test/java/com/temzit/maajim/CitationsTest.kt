@@ -229,4 +229,18 @@ class CitationsTest {
             .joinToString(" ") { it.text }
         assertTrue("the unverified verse is still on the page", norm(prose).contains(norm("أأنتم أنشأتم شجرتها")))
     }
+
+    /** الفقرة التي تحمل آيةً في السطر نفسه تبقى شريحةً من المتن، فيُعلَّق وسمُ العلم عليها بموضعها. */
+    @Test fun paragraphWithInlineAyahIsAVerbatimSliceOfTheBody() {
+        val body = "آ: الأَلف: تأْليفها من همزة ولام وفاء. وقد جاء عن بعضهم في قوله تعالى: أَلَمْ*، " +
+            "أن الألف اسم من أسماء الله. وروى الأزهري عن أبي العباس أحمد بن يحيى قالا: أصول الألفات ثلاثة."
+        val blocks = Citations.parseBody(body)
+        val para = blocks.first { it.ayahs.isNotEmpty() }
+        assertTrue("srcStart must be placed", para.srcStart >= 0)
+        assertEquals(para.text, body.substring(para.srcStart, para.srcEnd))
+        assertTrue(para.text.contains("وروى الأزهري"))
+        val r = para.ayahs.first()
+        assertTrue(r.first >= 0 && r.last < para.text.length)
+        assertTrue(para.text.substring(r.first, r.last + 1).contains("أَلَمْ"))
+    }
 }

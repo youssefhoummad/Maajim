@@ -93,7 +93,9 @@ fun EntryBody(
             var tight = false
             for ((bi, b) in shown.withIndex()) {
                 val last = bi == shown.lastIndex
-                val at = if (allMarks == null || b.kind != Citations.Kind.PROSE) -1 else body.indexOf(b.text, cursor)
+                val at = if (allMarks == null || b.kind != Citations.Kind.PROSE) -1
+                         else if (b.srcStart >= 0) b.srcStart
+                         else body.indexOf(b.text, cursor)
                 if (at >= 0) cursor = at + b.text.length
                 // the pack answered for this entry, so a paragraph it cannot be located in gets no
                 // marks rather than falling back to the old rule
