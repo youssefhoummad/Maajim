@@ -24,16 +24,15 @@ tap_first_hit() {
 }
 
 adb install -r app.apk || exit 1
-adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 30
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 25
 shot 01-first-run
-adb shell "cat /data/data/$PKG/files/import.log 2>/dev/null" || true
 
 for hw in ثدن بصع غسق; do
   b64=$(printf '%s' "$hw" | base64 -w0)
   adb shell am force-stop $PKG; sleep 2
   adb shell am start -n $PKG/.MainActivity --es tab SEARCH --es qb64 "$b64" >/dev/null; sleep 9
   shot "q-$hw-1"
-  tap_first_hit || true
+  adb shell input tap 540 1150
   sleep 7
   shot "q-$hw-2"
   adb shell input swipe 540 1500 540 1000 400; sleep 2
