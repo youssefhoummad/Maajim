@@ -71,6 +71,7 @@ dump_state
 
 say "push the rev-6 pack where the picker can see it"
 adb push lisan.maj /sdcard/Download/lisan.maj
+adb shell chmod 666 /sdcard/Download/lisan.maj
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/lisan.maj >/dev/null 2>&1
 adb shell ls -l /sdcard/Download/lisan.maj
 
@@ -101,6 +102,8 @@ adb push /tmp/user_before.db /data/data/$PKG/databases/user.db >/dev/null 2>&1 &
 
 say "import through the same install() the picker calls: drop the pack in the app's external packs folder"
 adb push lisan.maj /sdcard/Android/data/$PKG/files/packs/lisan.maj
+# a file pushed as root is not readable by the app process: hand it over with the right mode
+adb shell chmod 666 /sdcard/Android/data/$PKG/files/packs/lisan.maj
 adb shell ls -l /sdcard/Android/data/$PKG/files/packs/
 adb shell am force-stop $PKG; sleep 2
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 40
