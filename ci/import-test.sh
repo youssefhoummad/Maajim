@@ -60,7 +60,8 @@ dump_state; shot 01-first-run
 
 say "seed a favourite and a history entry"
 B64=$(printf '%s' 'بلدم' | base64 -w0)
-adb shell am start -n $PKG/.MainActivity --es qb64 "$B64" >/dev/null; sleep 7
+adb shell am force-stop $PKG; sleep 2
+adb shell am start -n $PKG/.MainActivity --es qb64 "$B64" >/dev/null; sleep 12
 shot 02-search
 tap_text 'بلدم' || true; sleep 5
 shot 03-entry
@@ -92,11 +93,14 @@ if ! tap_text 'lisan.maj'; then
   shot 08-downloads
   tap_text 'lisan.maj' || echo "!! file not found in the picker"
 fi
-sleep 20
+sleep 6
+tap_text 'فتح' || tap_text 'Open' || tap_text 'تحديد' || tap_text 'SELECT' || echo "   no confirm button seen"
+sleep 25
 if ui | grep -q 'FILES IN DOWNLOADS'; then
-  echo "   picker still open, tapping the file name again"
-  tap_text 'lisan.maj' || true
-  sleep 20
+  echo "   picker still open, tapping the file name and confirming again"
+  tap_text 'lisan.maj' || true; sleep 4
+  tap_text 'فتح' || tap_text 'Open' || tap_text 'تحديد' || true
+  sleep 25
 fi
 shot 09-after-pick
 dump_state
