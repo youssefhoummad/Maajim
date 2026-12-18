@@ -26,9 +26,9 @@ adb shell am start -n $PKG/.MainActivity --es tab SEARCH --es qb64 "$b64" >/dev/
 adb shell input tap 540 1150
 sleep 6
 k=0
-while [ "$k" -le 24 ]; do
+while [ "$k" -le 45 ]; do
   shot "qwa-$k"
-  adb shell input swipe 540 1400 540 780 350
+  adb shell input swipe 540 1300 540 900 300
   sleep 1.2
   k=$((k+1))
 done
