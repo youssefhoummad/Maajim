@@ -101,6 +101,8 @@ object Citations {
     private val VERSE_STOPS = listOf(
         "؛", ".", "*",
         " قال ", " وقال ", " قال:", " وقال:", " قيل", " وقيل",
+        // صيغة تُنسب بعد البيت («قال ثعلب:»، «وأنشد الأصمعي:»): العجز ينتهي قبلها وهي نثر بعد البطاقة
+        " أنشد ", " وأنشد ", " أنشد:", " وأنشد:",
         " قوله:", " وقوله:", " قرا ",
     )
 
@@ -188,8 +190,13 @@ object Citations {
         return name.ifBlank { null }
     }
 
+    /** فاصل البيت: النقط المطبوعة إن وُجدت، والفرجة العريضة بديلاً عنها فقط حين لا نقط.
+     *  فرجةٌ داخل الشطر لا تسبق النقط التي تقسم البيت فعلاً. */
+    private val ELLIPSIS = Regex("""\s*(?:\.{3,}|\u2026|\*{3,})\s*""")
+    private fun hemi(line: String): MatchResult? = ELLIPSIS.find(line) ?: HEMI.find(line)
+
     private fun isVerse(line: String): Boolean {
-        val m = HEMI.find(line) ?: return false
+        val m = hemi(line) ?: return false
         if (inNote(noteRanges(line), m.range.first)) return false
         return line.substring(0, m.range.first).trim().isNotEmpty() &&
             line.substring(m.range.last + 1).trim().isNotEmpty()
@@ -199,9 +206,9 @@ object Citations {
      *  commentary, an attribution, another citation. The verse card holds the verse; the rest goes back
      *  to the page as prose, because the same end rules apply here as to the Quran card. */
     private fun verseOf(line: String): Pair<Verse, String> {
-        val m = HEMI.find(line) ?: return Verse(clean(line), "") to ""
+        val m = hemi(line) ?: return Verse(clean(line), "") to ""
         val (norm, map) = Normalizer.normWithMap(line)
-        val hm = HEMI.find(norm)
+        val hm = hemi(norm)
         if (hm == null) return Verse(clean(line.substring(0, m.range.first)), clean(line.substring(m.range.last + 1))) to ""
         val h = hm.range.first
         val start = hm.range.last + 1
