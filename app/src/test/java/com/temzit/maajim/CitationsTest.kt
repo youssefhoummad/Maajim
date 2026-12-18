@@ -270,7 +270,8 @@ class CitationsTest {
         assertTrue("al-Azhari is in the same paragraph", norm(first.text).contains(norm("وروى الأزهري")))
         assertTrue("the ayah is marked where it sits", first.ayahs.isNotEmpty())
         assertTrue(first.ayahs.all { it.first >= 0 && it.last < first.text.length })
-        assertTrue(norm(first.text.substring(first.ayahs[0].first, first.ayahs[0].last + 1)).startsWith(norm("الم")))
+        // القوس الخاتم بعد حركة آخر حرف، لا بينهما: «﴿أَلَمْ﴾» لا «﴿أَلَم﴾ْ»
+        assertEquals("أَلَمْ", first.text.substring(first.ayahs[0].first, first.ayahs[0].last + 1))
         // and the name is marked inside the same paragraph, which is what the page draws in gold
         val marks = Scholars.spans(body, mapOf("الازهري" to setOf(0)))
         assertTrue(marks.isNotEmpty())

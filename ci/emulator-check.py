@@ -1156,8 +1156,10 @@ assert cards_ayah + cards_more == 0, ('the ayah is not lifted out of the paragra
 para = [t for t, b in seen_ayah + seen_more if AYAH in t and AYAH_END in t and 'الازهري' in plain_ar(t)]
 assert para, ('the paragraph holding the ayah and al-Azhari is drawn',
               [plain_ar(t)[:40] for t, b in seen_ayah + seen_more][:10])
-inside = [plain_ar(m.group(1)) for t in para for m in [re.search(AYAH + '(.*?)' + AYAH_END, t)] if m]
-assert any(x.strip() == plain_ar('أَلَم') for x in inside), ('the bracketed words are the ayah', inside[:4])
+# the closing bracket comes after the ayah's last mark, not between the letter and its sukun
+CLOSED = AYAH + 'أَلَمْ' + AYAH_END
+assert any(CLOSED in t for t in para), ('the ayah closes after its last mark',
+                                        [t[max(0, t.find(AYAH) - 8):t.find(AYAH) + 10] for t in para][:2])
 assert g_ayah > 40, ('a name in the paragraph that carries an ayah is drawn gold', g_ayah, plain_ar(para[0])[:40])
 # the rest of the entry keeps its marks: the fix must add none and lose none outside the ayah paragraph
 others = [plain_ar(t) for t, b in seen_ayah + seen_more]

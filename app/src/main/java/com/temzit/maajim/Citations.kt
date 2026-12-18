@@ -543,6 +543,17 @@ object Citations {
         return limit
     }
 
+    /** حرف التشكيل يخصّ الحرف الذي قبله: يُضمّ إلى الآية حتى يقع القوس الخاتم بعده، لا بين الحرف وحركته. */
+    private fun isMark(c: Char) = c in '\u0610'..'\u061A' || c in '\u064B'..'\u065F' ||
+        c == '\u0670' || c in '\u06D6'..'\u06ED'
+
+    /** نهاية الآية بعد ما يلي آخر حرفها من حركات، فتُغلق بعدها. */
+    private fun overMarks(text: CharSequence, to: Int): Int {
+        var e = to - 1
+        while (e + 1 < text.length && isMark(text[e + 1])) e++
+        return e + 1
+    }
+
     /** الآية لا تُرفع من السطر: تُدمج مع ما حولها في فقرة واحدة وتُوسم في موضعها، وعدّة آيات في فقرة
      *  واحدة تُوسم كلٌّ على حدة. بطاقات الحديث والمثل والشعر تبقى كما هي. */
     private fun inlineAyat(blocks: List<Block>, body: String? = null): List<Block> {
@@ -565,7 +576,8 @@ object Citations {
                     var p = if (g.srcStart >= 0) g.srcStart - first.srcStart else -1
                     if (p < 0 || p + g.text.length > sliceText.length ||
                         sliceText.substring(p, p + g.text.length) != g.text) p = sliceText.indexOf(g.text)
-                    if (p >= 0 && p + g.text.length <= sliceText.length) ranges.add(p until (p + g.text.length))
+                    if (p >= 0 && p + g.text.length <= sliceText.length)
+                        ranges.add(p until overMarks(sliceText, p + g.text.length))
                 }
                 out.add(Block(Kind.PROSE, text = sliceText, ayahs = ranges,
                     srcStart = first.srcStart, srcEnd = last.srcEnd))
@@ -579,7 +591,7 @@ object Citations {
                             if (g.label.isNotEmpty()) s.append(g.label).append(": ")
                             val start = s.length
                             s.append(g.text)
-                            ranges.add(start until s.length)
+                            ranges.add(start until overMarks(s, s.length))
                         }
                         else -> {
                             if (s.isNotEmpty() && !s.endsWith(" ") && g.text.isNotEmpty()) s.append(' ')
