@@ -1,45 +1,60 @@
 #!/usr/bin/env bash
-# 0.1.36 proofs with the rev-8 pack in place: a printed bare half that exactly equals a half of a
-# marked bayt draws. The bundled pack is rev 5, so the rev-8 pack is fetched from its release and
-# written into files/packs as the app's own uid, exactly as an import would leave it.
+# The real import path on a device that has rev 7: open the PACKS screen, tap «تثبيت حزمة من ملف»,
+# pick lisan-rev8.maj out of Downloads in the system picker, and read what the app says.
 set -u
 PKG=com.temzit.maajim
 SHOT=/tmp/shots; mkdir -p $SHOT
 shot() { adb exec-out screencap -p > $SHOT/$1.png 2>/dev/null; echo "   shot $1"; }
+dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml; }
 
-adb install -r app.apk || exit 1
-adb root >/dev/null 2>&1; sleep 3
-adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 18
-UID_APP=$(adb shell stat -c %u /data/data/$PKG | tr -d '\r')
-echo "app uid $UID_APP"
+# the exact build he has: the published 0.1.35
+curl -sL -o /tmp/rel.apk "https://github.com/youssefhoummad/Maajim-assets/releases/download/v0.1.35/Maajim-0.1.35.apk" || exit 1
+ls -l /tmp/rel.apk
+adb install -r /tmp/rel.apk || exit 1
+# the published rev 8, fresh from its release
+curl -sL -o /tmp/rel8.maj "https://github.com/youssefhoummad/Maajim-assets/releases/download/lisan-rev8/lisan-rev8.maj" || exit 1
+sha256sum /tmp/rel8.maj
+adb shell mkdir -p /sdcard/Download
+adb push /tmp/rel8.maj /sdcard/Download/lisan-rev8.maj >/dev/null || exit 1
+adb shell ls -l /sdcard/Download/lisan-rev8.maj
+adb logcat -c
+adb shell am force-stop $PKG; sleep 2
+adb shell am start -n $PKG/.MainActivity --es tab PACKS >/dev/null; sleep 12
+shot 01-packs
 
-echo "== put the rev-8 pack where an import leaves it"
-curl -sL -o /tmp/lisan-rev8.maj "https://github.com/youssefhoummad/Maajim-assets/releases/download/lisan-rev8/lisan-rev8.maj" || exit 1
-ls -l /tmp/lisan-rev8.maj
-rm -rf /tmp/p8x && mkdir /tmp/p8x && cd /tmp/p8x && unzip -o -q /tmp/lisan-rev8.maj && cd - >/dev/null
-adb shell am force-stop $PKG
-adb push /tmp/p8x/pack.db /data/local/tmp/lisan.db >/dev/null || exit 1
-adb push /tmp/p8x/manifest.json /data/local/tmp/lisan.json >/dev/null || exit 1
-adb shell "cp /data/local/tmp/lisan.db /data/data/$PKG/files/packs/lisan.db && cp /data/local/tmp/lisan.json /data/data/$PKG/files/packs/lisan.json && chown $UID_APP:$UID_APP /data/data/$PKG/files/packs/lisan.* && chmod 600 /data/data/$PKG/files/packs/lisan.*"
-adb shell "cat /data/data/$PKG/files/packs/lisan.json"
-adb shell "ls -l /data/data/$PKG/files/packs/ | grep lisan"
-
-open_hw() {
-  local hw="$1" tag="$2" n="$3" b64
-  b64=$(printf '%s' "$hw" | base64 -w0)
-  adb shell am force-stop $PKG; sleep 2
-  adb shell am start -n $PKG/.MainActivity --es tab SEARCH --es qb64 "$b64" >/dev/null; sleep 8
-  adb shell input tap 540 1150
-  sleep 6
-  shot "$tag-0"
-  local k=1
-  while [ "$k" -le "$n" ]; do
-    adb shell input swipe 540 1400 540 850 400; sleep 1.5
-    shot "$tag-$k"
-    k=$((k+1))
-  done
+# the install button, found by its label
+tap_text() {
+  local label="$1"
+  local xml; xml=$(dump)
+  local bounds
+  bounds=$(printf '%s' "$xml" | python3 -c "
+import re,sys
+x=sys.stdin.read()
+m=[n for n in re.findall(r'<node[^>]*>', x) if '$label' in n]
+if not m: sys.exit(1)
+b=re.search(r'bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"', m[0])
+print((int(b.group(1))+int(b.group(3)))//2, (int(b.group(2))+int(b.group(4)))//2)
+")
+  [ -z "$bounds" ] && return 1
+  adb shell input tap $bounds
+  return 0
 }
 
-open_hw قوا qwa 11
-open_hw آ ayn 13
+tap_text "تثبيت حزمة من ملف" || { echo "install button not found"; shot 02-nobutton; exit 1; }
+sleep 5
+shot 02-picker
+
+# in the system picker: open the file by its name, falling back to the hamburger then Downloads
+if ! tap_text "lisan-rev8.maj"; then
+  tap_text "Downloads" || tap_text "التنزيلات" || echo "no Downloads entry"
+  sleep 3
+  shot 03-downloads
+  tap_text "lisan-rev8.maj" || { echo "file not visible in picker"; shot 04-nofile; }
+fi
+sleep 12
+shot 05-after
+echo "== app log"
+adb logcat -d -s PackImport:* Maajim:* AndroidRuntime:E | tail -25
+echo "== packs dir"
+adb shell "run-as $PKG ls -l files/packs 2>/dev/null || echo (release build, run-as unavailable)"
 echo DONE
