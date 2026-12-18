@@ -176,9 +176,23 @@ class PackStore(private val ctx: Context) {
             runCatching { ctx.assets.open("packs/$n").use { install(it) } }.onSuccess { done.add(it.id) }
         }
         val ext = ctx.getExternalFilesDir("packs")
+        // TEST BRANCH ONLY: say what the folder walk sees and what the install returns, so a silent
+        // failure on the phone can be read back instead of guessed at.
+        val log = StringBuilder()
+        log.append("ext=").append(ext?.absolutePath).append(" exists=").append(ext?.exists())
+            .append(" canRead=").append(ext?.canRead()).append('\n')
+        val found = ext?.listFiles().orEmpty()
+        log.append("entries=").append(found.size).append('\n')
+        for (x in found) log.append("  ").append(x.name).append(" size=").append(x.length())
+            .append(" canRead=").append(x.canRead()).append('\n')
         for (f in ext?.listFiles { x -> x.extension == "maj" }.orEmpty()) {
-            runCatching { f.inputStream().use { install(it) } }.onSuccess { done.add(it.id) }
+            log.append("maj=").append(f.name).append(" size=").append(f.length()).append('\n')
+            runCatching { f.inputStream().use { install(it) } }
+                .onSuccess { log.append("install ok id=").append(it.id).append(" rev=").append(installedRev(it.id)).append('\n'); done.add(it.id) }
+                .onFailure { log.append("install FAILED ").append(it::class.java.name).append(": ").append(it.message).append('\n') }
         }
+        runCatching { File(ctx.filesDir, "import.log").writeText(log.toString()) }
+        android.util.Log.i("PackImport", log.toString())
         return done
     }
 }

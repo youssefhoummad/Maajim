@@ -107,6 +107,10 @@ adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 40
 shot 09-after-import
 dump_state
 
+say "what the app itself said about the import"
+adb shell "cat /data/data/$PKG/files/import.log 2>/dev/null" || echo "   no import.log"
+adb logcat -d -s PackImport | tail -20
+
 say "restart and check the app opens with the imported pack"
 adb shell am force-stop $PKG; sleep 2
 adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 15

@@ -129,9 +129,32 @@ def _sentence_start(flat, pos):
     return i
 
 
+# حاشية المؤلّف تبدأ بهذه الكلمات، وليست من المتن: شرحُ لفظ («أي»، «يعني»، «هو النمام»)، ونقلُ
+# قولِ عالم («قال الأزهري»)، وحاشيةُ قراءة («يروي بفتح الميم»)، وأصلُ الكلمة («ومنه»، «أصله»)،
+# وتعليقٌ على المتن («كان من مذهب عمر»). والقطع على العلامة لا على أول كلمة لا تشهد لها المجاميع:
+# 79 من 92 ذيلاً في العيّنة كان متناً لا حاشية، فالقصّ بالعلامة وحدها.
+GLOSS_WORDS = ['اي', 'وقيل', 'يعني', 'جمع', 'الواحد', 'ومنه', 'ومنه اخذ', 'اصله', 'يروي',
+               'بفتح', 'بكسر', 'بالضم', 'بالمد', 'بالقصر', 'مشدد', 'مخفف', 'قالوا',
+               'كان من مذهب', 'قال الازهري', 'قال الليث', 'قال ابو عبيد', 'قال الفراء',
+               'قال ابن الاثير', 'قال الجوهري', 'قال ابن سيده', 'قال ابن بري']
+GLOSS_STOP = re.compile(
+    r'(?:^|\s)(?:' + '|'.join(re.escape(w) for w in GLOSS_WORDS) + r')(?=\s|$|:)'
+    + r'|[،.:؛؟!]\s*(?:هو|هي|هم|هن)\s')
+GLOSS_HINT = (' اي ', ' وقيل', ' يعني', ' جمع', ' الواحد', ' ومنه', ' اصله', ' يروي', ' بفتح',
+              ' بكسر', ' بالضم', ' بالمد', ' بالقصر', ' مشدد', ' مخفف', ' قالوا', ' كان من مذهب',
+              ' قال الازهري', ' قال الليث', ' قال ابو عبيد', ' قال الفراء', ' قال ابن',
+              '، هو ', '، هي ', '، هم ', '، هن ', '؟ هو ', '؟ هم ', ': هو ', ': هم ')
+
+
 def narration_end(flat, start, limit):
     """The end of the quoted narration: past its honourifics and commas, up to the sentence that is
     no longer the report."""
+    limit = min(limit, len(flat))
+    window = ' ' + flat[start:limit]
+    if any(h in window for h in GLOSS_HINT):
+        gm = GLOSS_STOP.search(flat, start, limit)
+        if gm:
+            limit = min(limit, gm.start())
     i = start
     while i < limit:
         if flat[i] in '.؛':
@@ -367,6 +390,96 @@ def verify(flat, corpus, verses=None, min_exact=2, min_prefix=4):
     return None
 
 
+# --- الشطر بحرفٍ واحد ---------------------------------------------------------------------------
+# المدوّنة تحفظ الرواية المعيارية، والكتاب يطبع رواية أخرى: «عن» موضع «من»، و«بها» موضع «به»،
+# و«تقمص» موضع «تنمص». فالمطابقة التامة تُسقط شطراً صحيحاً، والبحث هنا يجرّب الشطر كما هو، ثم
+# بتغيير كلمة واحدة إلى بديلها، ثم بكلمتين في الشطر الطويل.
+_PREP = (('عن', 'من'), ('من', 'عن'), ('الي', 'علي'), ('علي', 'الي'), ('الذي', 'التي'),
+         ('التي', 'الذي'), ('الذين', 'اللذين'), ('كان', 'كانت'), ('كانت', 'كان'),
+         ('هو', 'هي'), ('هي', 'هو'), ('هم', 'هما'), ('هما', 'هم'))
+
+
+def _tok_variants(w):
+    out = []
+    for a, b in _PREP:
+        if w == a:
+            out.append(b)
+    if len(w) > 3 and w[0] in 'وفبلك':
+        out.append(w[1:])
+    if len(w) >= 3 and w.endswith('ها'):
+        out.append(w[:-2] + 'ه')
+    elif len(w) >= 2 and w.endswith('ه'):
+        out.append(w[:-1] + 'ها')
+    if len(w) > 4 and w.endswith('هما'):
+        out.append(w[:-3] + 'هم')
+    elif len(w) > 3 and w.endswith('هم'):
+        out.append(w[:-2] + 'هما')
+    if len(w) > 3 and w.endswith('ني'):
+        out.append(w[:-2] + 'ي')
+    return out
+
+
+def probe_half(words, halves, max_edits=2):
+    """The corpus hemistich this run of words matches, allowing one-letter variants.
+
+    Returns (form, edits) with edits 0, 1 or 2, or None. Two edits are tried only on runs of five
+    words or more, where a two-token difference cannot be an accident."""
+    if not words:
+        return None
+    cand = ' '.join(words)
+    if _has(halves, _h64(cand)):
+        return cand, 0
+    spots = [(i, vs) for i, w in enumerate(words) for vs in [_tok_variants(w)] if vs]
+    for i, vs in spots:
+        for v in vs:
+            w2 = words[:i] + [v] + words[i + 1:]
+            c = ' '.join(w2)
+            if _has(halves, _h64(c)):
+                return c, 1
+    if max_edits >= 2 and len(words) >= 5:
+        for x in range(len(spots)):
+            for y in range(x + 1, len(spots)):
+                i, vs = spots[x]
+                j, vs2 = spots[y]
+                if i == j:
+                    continue
+                for v in vs:
+                    for v2 in vs2:
+                        w2 = list(words)
+                        w2[i] = v
+                        w2[j] = v2
+                        c = ' '.join(w2)
+                        if _has(halves, _h64(c)):
+                            return c, 2
+    return None
+
+
+def _half_variants(words):
+    """كل صور الشطر: كما هو، ثم بكلمة واحدة إلى بديلها (ضمير، حرف جر، سابقة عطف)."""
+    yield tuple(words)
+    for i, w in enumerate(words):
+        for v in _tok_variants(w):
+            yield tuple(words[:i] + [v] + words[i + 1:])
+
+
+def poetry_pair_probe(sadr_words, ajuz_words, per_source):
+    """البيت بالمدوّنة مع احتمال روايةٍ بحرف واحد في أحد شطريه.
+
+    تُجرَّب كل صورة للصدر مع كل صورة للعجز، والمفتاح كما يُحفظ في المدوّنة (الشطران مرتّبين).
+    """
+    S = list(_half_variants(sadr_words))
+    A = list(_half_variants(ajuz_words))
+    for x in S:
+        for y in A:
+            a, b = ' '.join(x), ' '.join(y)
+            k = (a, b) if a <= b else (b, a)
+            h = _h64(k[0] + ' | ' + k[1])
+            for name, arr in per_source:
+                if _has(arr, h):
+                    return (a + ' | ' + b, name, (x != tuple(sadr_words)) + (y != tuple(ajuz_words)))
+    return None
+
+
 def _end_variants(t):
     """The forms a hemistich's last letter can take in the book.
 
@@ -474,6 +587,20 @@ def poetry_pair(flat, a, b, halves, per_source, shifts=(0, 1, 2)):
         cand_a = [x for x in (' '.join(R[:n]) for n in range(2, min(16, len(R)) + 1))
                   if _has(halves, _h64(x))]
         if not cand_s or not cand_a:
+            # مطابقة الشطر بحرف واحد قبل الحكم بالغياب
+            if not cand_s:
+                for n in range(min(16, len(L)), 1, -1):
+                    got = probe_half(L[-n:], halves)
+                    if got:
+                        cand_s = [got[0]]
+                        break
+            if not cand_a:
+                for n in range(min(16, len(R)), 1, -1):
+                    got = probe_half(R[:n], halves)
+                    if got:
+                        cand_a = [got[0]]
+                        break
+        if not cand_s or not cand_a:
             continue
         for sd in cand_s:
             for az in cand_a:
@@ -499,19 +626,29 @@ def quran_engine(quran):
     return _QC
 
 
-def build(db_path, quran, hadith, poetry=None):
-    """Write the citation table for one pack. Returns (candidates, kept, dropped)."""
+def build(db_path, quran, hadith, poetry=None, offset=0, limit=None, append=False):
+    """Write the citation table for one pack. Returns (candidates, kept, dropped).
+
+    offset/limit/append let one pack be built in slices, so a single run stays inside a shell call's
+    time limit: the first slice creates the table, the rest append to it."""
     db = sqlite3.connect(db_path)
-    db.execute("DROP TABLE IF EXISTS citation")
+    if not append:
+        db.execute("DROP TABLE IF EXISTS citation")
     # source names the corpus that verified a poetry line, so a tag can be traced to its evidence;
     # the Quran and hadith gates each have a single corpus and leave it NULL.
-    db.execute("CREATE TABLE citation(entry_id INTEGER NOT NULL, kind TEXT NOT NULL, text_norm TEXT NOT NULL,"
-               " source TEXT)")
-    db.execute("CREATE INDEX idx_citation ON citation(entry_id)")
+    if not append:
+        db.execute("CREATE TABLE citation(entry_id INTEGER NOT NULL, kind TEXT NOT NULL, text_norm TEXT NOT NULL,"
+                   " source TEXT)")
+        db.execute("CREATE INDEX idx_citation ON citation(entry_id)")
     rows = []
     seen = dropped = 0
     qtext, qverses = quran
-    for eid, body in db.execute("SELECT id, body FROM entry"):
+    q = "SELECT id, body FROM entry ORDER BY id"
+    if limit is not None:
+        q += " LIMIT %d OFFSET %d" % (limit, offset)
+    elif offset:
+        q += " LIMIT -1 OFFSET %d" % offset
+    for eid, body in db.execute(q):
         for raw in spans(body, QURAN):
             seen += 1
             if verify(raw, qtext, verses=qverses):
