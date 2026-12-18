@@ -100,7 +100,20 @@ sqlite3 /tmp/user_before.db "insert or ignore into favorite(pack_id, entry_id, h
 sqlite3 /tmp/user_before.db "select 'favorite', count(*) from favorite; select 'history', count(*) from history;" 2>/dev/null
 adb push /tmp/user_before.db /data/data/$PKG/databases/user.db >/dev/null 2>&1 && echo "   user.db seeded and pushed back"
 
-say "import through the same install() the picker calls: drop the pack in the app's external packs folder"
+say "picker: select the file and confirm with the toolbar action"
+adb shell am start -n $PKG/.MainActivity >/dev/null; sleep 5
+tap_text 'المزيد' || true; sleep 3
+scroll_to 'المعاجم' || true; sleep 2
+scroll_to 'تثبيت حزمة من ملف' || true; sleep 6
+tap_text 'Show roots' || true; sleep 3
+tap_text 'Downloads' || tap_text 'التنزيلات' || true; sleep 3
+tap_text 'lisan.maj' || true; sleep 3
+shot 12-selected
+adb shell input tap 1000 130; sleep 20
+shot 13-confirmed
+ui | grep -c 'FILES IN DOWNLOADS' || true
+
+say "fallback: import through the same install() the picker calls, from the app's external packs folder"
 # adb push leaves the file unreadable to the app on /sdcard (FUSE ownership, chmod is a no-op there),
 # so the copy is made as the app's own uid through run-as, which is what a real download looks like
 adb push lisan.maj /data/local/tmp/lisan.maj
