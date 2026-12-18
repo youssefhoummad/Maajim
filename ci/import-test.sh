@@ -18,7 +18,7 @@ open_hw() {
   adb shell input tap 540 1150
   sleep 7
   shot "$tag-0"
-  for k in 1 2 3 4 5; do
+  for k in 1 2 3 4 5 6 7 8; do
     adb shell input swipe 540 1400 540 800 400; sleep 2
     shot "$tag-$k"
   done
@@ -27,6 +27,7 @@ open_hw() {
 open_hw أبب abb      # his fourth bayt, and the three marked ones
 open_hw آ ayn        # entry 2591: the verse colon case
 open_hw مرض marad    # formerly failing entry, and prose with «...»
+open_hw ضحا daha     # a colon with a long tail, still refused
 echo "== Citations (should be empty)"
 adb logcat -d -s Citations | head -8
 echo DONE
