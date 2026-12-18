@@ -14,7 +14,7 @@ adb shell input tap 540 1150
 sleep 8
 shot abb-0
 echo "== Citations log"
-adb logcat -d -s Citations | tail -30
+adb logcat -d -s Citations | head -40
 echo "== any exception"
-adb logcat -d | grep -iE "Citations|AndroidRuntime|FATAL" | tail -40
+adb logcat -d | grep -iE "Citations|AndroidRuntime|FATAL|Exception" | head -60
 echo DONE
