@@ -553,12 +553,13 @@ object Citations {
         // وتُعلَّق عليه وسوم الأعلام؛ وإلا عاد البناء القديم بلصق النصوص
         fun flush() {
             if (group.isEmpty()) return
-            val first = group.first()
-            val last = group.last()
-            if (body != null && first.srcStart >= 0 && last.srcEnd > first.srcStart &&
-                group.all { it.srcStart >= first.srcStart && it.srcEnd <= last.srcEnd }) {
+            // أطراف الشريحة: أول قطعة لها موضع في المتن وآخرها، والفراغات التي لا نصّ لها تُتجاوز
+            val first = group.firstOrNull { it.srcStart >= 0 && it.text.isNotEmpty() }
+            val last = group.lastOrNull { it.srcStart >= 0 && it.text.isNotEmpty() }
+            if (body != null && first != null && last != null && last.srcEnd > first.srcStart &&
+                group.all { it.srcStart < 0 || (it.srcStart >= first.srcStart && it.srcEnd <= last.srcEnd) }) {
                 val ranges = ArrayList<IntRange>()
-                for (g in group) if (g.kind == Kind.QURAN) ranges.add((g.srcStart - first.srcStart) until (g.srcEnd - first.srcStart))
+                for (g in group) if (g.kind == Kind.QURAN && g.srcStart >= 0) ranges.add((g.srcStart - first.srcStart) until (g.srcEnd - first.srcStart))
                 out.add(Block(Kind.PROSE, text = body.substring(first.srcStart, last.srcEnd), ayahs = ranges,
                     srcStart = first.srcStart, srcEnd = last.srcEnd))
             } else {
