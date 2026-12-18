@@ -145,11 +145,14 @@ object Citations {
 
     private fun firstStop(
         norm: String,
-        from: Int,
+        rawFrom: Int,
         hardEnd: Int = Int.MAX_VALUE,
         stops: List<String> = STOPS,
     ): Int {
         val flat = norm.replace('\n', ' ')
+        // فاصلٌ في آخر السطر يجعل نقطة البداية بعد آخر حرف، و Matcher.find يرفض ذلك؛
+        // القصّ إلى طول النص يجعل الدالة تعيد النهاية بدل أن تُسقط الصفحة كلها
+        val from = rawFrom.coerceIn(0, flat.length)
         var best = minOf(flat.length, hardEnd)
         for (s in stops) {
             val i = flat.indexOf(s, from)
@@ -221,9 +224,10 @@ object Citations {
         if (hm == null) return Verse(clean(line.substring(0, m.range.first)), clean(line.substring(m.range.last + 1))) to ""
         val h = hm.range.first
         val start = hm.range.last + 1
+        if (start >= norm.length) return Verse(clean(line.substring(0, m.range.first)), "") to ""
         var end = firstStop(norm, start, stops = VERSE_STOPS)
         val past = start + (h * 8) / 10
-        val gloss = VERSE_TAIL_START.find(norm, maxOf(start + 1, past))
+        val gloss = if (maxOf(start + 1, past) <= norm.length) VERSE_TAIL_START.find(norm, maxOf(start + 1, past)) else null
         if (gloss != null && gloss.range.first in start until end) end = gloss.range.first
         val ajuz = clean(slice(line, map, start, end))
         val rest = if (end < norm.length) clean(slice(line, map, end, norm.length)) else ""
