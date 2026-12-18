@@ -21,6 +21,10 @@ adb logcat -c
 adb shell am force-stop $PKG; sleep 2
 adb shell am start -n $PKG/.MainActivity --es tab PACKS >/dev/null; sleep 12
 shot 01-packs
+# the install button sits under the pack list: scroll to the bottom of it
+for n in 1 2 3 4 5; do adb shell input swipe 360 1200 360 400 300; sleep 1; done
+sleep 2
+shot 01b-bottom
 
 # the install button, found by its label
 tap_text() {
