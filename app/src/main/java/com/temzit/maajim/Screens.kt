@@ -401,8 +401,9 @@ fun CompareStack(vm: MainViewModel) {
                             }
                         }
                     }
-                    // إطار أخضر على الحافة العلوية للبطاقة المقدَّمة
-                    if (isFront) Box(
+                    // إطار أخضر على الحافة العلوية لكل بطاقة: كل شريط ظاهر يصير سطراً أخضر واسم معجمه،
+                    // والقاعدة نفسها للجميع — المقدَّمة أوضح لأنها وحدها غير باهتة
+                    Box(
                         Modifier.align(Alignment.TopCenter).fillMaxWidth().height(3.dp)
                             .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
                             .background(MaterialTheme.colorScheme.primary)
