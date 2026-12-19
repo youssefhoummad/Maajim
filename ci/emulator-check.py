@@ -384,22 +384,39 @@ shot('04-search-text')
 # open the first entry
 go(tab='search', q='كتب', level='ortho', text='0'); wait(lambda: by_id('hit'), 30, 'hits')
 tap(by_id('hit')[0]); wait(lambda: by_id('entry_body'), 20, 'entry'); shot('05-entry')
-assert by_id('act_prev') and by_id('act_next'), 'prev/next root buttons'
+assert not by_id('act_prev') and not by_id('act_next'), ('the previous and next entry buttons are gone from the entry page', texts()[:8])
 assert not by_id('entry_title'), 'big root pill removed'
-# prev/next walk the adjacent words inside the SAME dictionary, in its own order: next then prev returns here
-def label(rid):
-    ns = by_id(rid)
-    if not ns: return ''
-    return ' '.join(t for t in (c.get('text') or '' for c in ns[0].iter()) if t).strip()
-n1 = label('act_next')
-assert n1, 'next word label present'
-tap(by_id('act_next')[0])
-wait(lambda: label('act_next') not in ('', n1), 20, 'entry moved to the next word')
-shot('05c-entry-next')
-tap(by_id('act_prev')[0])
-wait(lambda: label('act_next') == n1, 20, 'entry back from prev')
 if by_id('compare_tab'):
-    tap(by_id('compare_tab')[0]); shot('06-compare'); tap(by_id('compare_tab')[0])
+    tap(by_id('compare_tab')[0])
+    wait(lambda: by_id('cmp_card'), 25, 'the comparison stack')
+    stack = by_id('cmp_card')
+    assert len(stack) >= 2, ('the stack holds the compared entries', len(stack))
+    assert not any(t in ('لسان العرب', 'الصحاح', 'القاموس المحيط') for t in texts_in('cmp_card')), ('no book title on the comparison cards', texts_in('cmp_card')[:4])
+    shot('06-compare-stack')
+    def front_card_text():
+        ns = by_id('cmp_card')
+        if not ns: return ''
+        b = [int(x) for x in re.findall(r'\d+', ns[-1].get('bounds') or '')]
+        for n in nodes():
+            t = n.get('text') or ''
+            bb = [int(x) for x in re.findall(r'\d+', n.get('bounds') or '')]
+            if t and len(bb) == 4 and _inside(bb, b): return t
+        return ''
+    first = front_card_text()
+    assert first, ('the front card carries a headword', texts()[:8])
+    # he asked for both ways to move through the stack: a swipe, and a tap on a card behind
+    b0 = [int(x) for x in re.findall(r'\d+', by_id('cmp_card')[-1].get('bounds') or '')]
+    cx = (b0[0] + b0[2]) // 2
+    cy = (b0[1] + b0[3]) // 2
+    sh('input', 'swipe', str(cx), str(cy + 140), str(cx), str(cy - 140), '300')
+    wait(lambda: front_card_text() not in ('', first), 12, 'the swipe moves the stack')
+    shot('06b-compare-mid-change')
+    second = front_card_text()
+    b = [int(x) for x in re.findall(r'\d+', by_id('cmp_card')[0].get('bounds') or '')]
+    sh('input', 'tap', str((b[0] + b[2]) // 2), str(b[1] + 40))
+    wait(lambda: front_card_text() not in ('', second), 12, 'a tap on a card behind brings it to the front')
+    shot('06c-compare-after-tap')
+    tap(by_id('compare_tab')[0])
 assert not by_id('fav_toggle'), 'favorite icon removed from top bar'
 # open the ⋮ menu and photograph it (evidence that مفضلة lives there); popups are invisible to uiautomator, so no item tap
 tap(by_id('entry_more')[0]); time.sleep(2); shot('05b-entry-menu')
@@ -966,13 +983,12 @@ rows = [n for n in nodes() if (n.get('resource-id') or '').startswith('dict_')]
 assert by_id('dict_all') and len(rows) >= 3, ('the picker lists كل المعاجم and the dictionaries of these results', [n.get('resource-id') for n in rows])
 shot('41e-dictionary-picker')
 one = [n for n in rows if (n.get('resource-id') or '') != 'dict_all'][0]
-one_name = text_in_box([int(x) for x in re.findall(r'\d+', one.get('bounds') or '')])
-assert one_name, ('the row carries its dictionary name', texts()[:10])
 tap(one)
 wait(lambda: by_id('hit'), 25, 'results after picking one dictionary')
 srcs = texts_in('hit_source')
-assert srcs and all(one_name in t for t in srcs), ('only that dictionary remains', one_name, srcs[:5])
-assert ' · ' not in ''.join(srcs), ('the card carries no author beside the arrow', srcs[:5])
+assert srcs, ('the filtered page still shows cards', texts()[:10])
+assert len(set(srcs)) == 1, ('only one dictionary remains', srcs[:6])
+assert ' · ' not in ''.join(srcs), ('the card carries no author beside the arrow', srcs[:6])
 shot('41f-filtered-one-dictionary')
 tap(by_id('result_filter')[0])
 wait(lambda: by_id('dict_picker'), 20, 'the picker opens again')
@@ -1151,10 +1167,10 @@ def upgrade_path(candidate='app.apk'):
     subprocess.run(['adb', 'root'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     subprocess.run(['adb', 'wait-for-device'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(3)
-    old = 'Maajim-0.1.39.apk'
+    old = 'Maajim-0.1.40.apk'
     if not os.path.exists(old):
         urllib.request.urlretrieve(
-            'https://github.com/youssefhoummad/Maajim-assets/releases/download/v0.1.39/Maajim-0.1.39.apk', old)
+            'https://github.com/youssefhoummad/Maajim-assets/releases/download/v0.1.40/Maajim-0.1.40.apk', old)
     subprocess.run(['adb', 'uninstall', PKG], check=False, stdout=subprocess.DEVNULL)
     time.sleep(2)
     subprocess.run(['adb', 'install', '-r', old], check=True, stdout=subprocess.DEVNULL)

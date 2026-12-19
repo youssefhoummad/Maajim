@@ -20,6 +20,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
@@ -35,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.focus.focusRequester
@@ -236,29 +240,14 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
                         Text(e.author, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         if (e.path.isNotEmpty()) Text(e.path, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary, modifier = Modifier.padding(top = 2.dp).testTag("entry_path"))
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        NeighborButton(vm.entryPrev, prev = true, modifier = Modifier.weight(1f)) { vm.open(e.packId, it) }
-                        NeighborButton(vm.entryNext, prev = false, modifier = Modifier.weight(1f)) { vm.open(e.packId, it) }
-                    }
                 }
             }
             if (showCompare) {
                 item {
                     Text(if (e.rootNorm.isNotEmpty()) "مواد من معاجم أخرى بالجذر نفسه: ${e.rootNorm}" else "مواد من معاجم أخرى بالجذر نفسه", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                item {
-                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        for (h in vm.compareHits) Card(onClick = { vm.open(h.packId, h.entryId) }, shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)), modifier = Modifier.width(220.dp).testTag("hit")) {
-                            Column(Modifier.padding(14.dp)) {
-                                Text(h.packTitle, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = MaterialTheme.colorScheme.primary)
-                                Text(vm.pack(h.packId)?.author?.substringBefore(" (") ?: "", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
-                                Spacer(Modifier.height(6.dp))
-                                Text(if (vm.showTashkeel) h.snippet else Normalizer.plain(h.snippet), fontFamily = entryFontOf(vm.entryFont, vm.customFont), fontSize = 16.sp, lineHeight = 26.sp, maxLines = 6, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
-                    }
-                }
-                item { Text("يمكنك التمرير لعرض المزيد", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
+                item { CompareStack(vm) }
+                item { Text("اضغط بطاقة خلفية لتقديمها، والمقدَّمة تُفتح", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
             } else {
                 item {
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), shape = RoundedCornerShape(16.dp),
@@ -319,6 +308,67 @@ private fun NavTab(label: String, icon: androidx.compose.ui.graphics.vector.Imag
 }
 
 fun cite(e: EntryDetail) = "${e.packTitle}، ${e.author}، " + (if (e.path.isNotEmpty()) "«${e.headword}»" else "مادة «${e.headword}»") + (if (e.page > 0) "، ج ${e.vol} ص ${e.page}" else "")
+
+/**
+ * The entries of the same root in other dictionaries, stacked: the front card is whole at the bottom,
+ * the ones behind peek above it, each raised a little, smaller and fainter. A tap on a card behind
+ * brings it to the front; a tap on the front card opens its entry. Nothing is unreachable, and the
+ * whole stack scrolls with the page.
+ */
+@Composable
+fun CompareStack(vm: MainViewModel) {
+    val hits = vm.compareHits
+    if (hits.isEmpty()) return
+    val keys = hits.map { it.packId to it.entryId }
+    var front by remember(keys) { mutableStateOf(0) }
+    val order = remember(front, keys) { keys.indices.sortedBy { if (it == front) Int.MAX_VALUE else it } }
+    val cardHeight = 176.dp
+    val peek = 56.dp
+    // السحب فوق الكومة أيضًا يقدّم البطاقات: إلى الأعلى التالية، وإلى الأسفل السابقة
+    val step = with(LocalDensity.current) { 60.dp.toPx() }
+    var dragged by remember(keys) { mutableStateOf(0f) }
+    val n = hits.size
+    Column(
+        Modifier.fillMaxWidth()
+            .pointerInput(keys) {
+                detectVerticalDragGestures(
+                    onDragStart = { dragged = 0f },
+                    onDragEnd = { dragged = 0f },
+                    onDragCancel = { dragged = 0f },
+                ) { change, dy ->
+                    change.consume()
+                    dragged += dy
+                    if (dragged > step) { front = (front - 1 + n) % n; dragged = 0f }
+                    else if (dragged < -step) { front = (front + 1) % n; dragged = 0f }
+                }
+            },
+        verticalArrangement = Arrangement.spacedBy(-(cardHeight - peek)),
+    ) {
+        order.forEachIndexed { drawIndex, i ->
+            val h = hits[i]
+            val depth = order.size - 1 - drawIndex
+            Card(
+                onClick = { if (depth == 0) vm.open(h.packId, h.entryId) else front = i },
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+                modifier = Modifier.fillMaxWidth().height(cardHeight)
+                    .graphicsLayer { val s = 1f - depth * 0.035f; scaleX = s; scaleY = s; alpha = 1f - depth * 0.13f }
+                    .testTag("cmp_card"),
+            ) {
+                Column(Modifier.padding(14.dp)) {
+                    Text(h.headword, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        if (vm.showTashkeel) h.snippet else Normalizer.plain(h.snippet),
+                        fontFamily = entryFontOf(vm.entryFont, vm.customFont), fontSize = 16.sp, lineHeight = 26.sp,
+                        maxLines = 4, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+        }
+    }
+}
 
 /** Small edge button that opens the previous/next entry, labelled with its headword. */
 @Composable
