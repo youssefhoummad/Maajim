@@ -943,8 +943,11 @@ shot('41b-gear-search-options')
 # Neither way out of the popup works from here: a tap on an item landed on the page under it, and BACK
 # left the results page altogether. So the menu's contents are the proof, and the page is opened again
 # on the same search for the rest of the script. The levels themselves are exercised above.
+# while the popup is open the accessibility dump holds only the popup, so the app is restarted to get
+# back to a page the rest of the script can read
+sh('am', 'force-stop', PKG); time.sleep(1)
 go(tab='search', q='كتب', level='ortho')
-wait(lambda: any('نتيجة' in t for t in texts()), 40, 'the results page back after the menu')
+wait(lambda: any('نتيجة' in t for t in texts()), 60, 'the results page back after the menu')
 assert not options_on_screen(), ('the menu is gone', texts()[:8])
 shot('41c-results-page-again')
 
