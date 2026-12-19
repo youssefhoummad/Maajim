@@ -1146,6 +1146,7 @@ wait(lambda: by_id('entry_body'), 25, 'entry آ')
 time.sleep(2.5)
 seen_ayah, cards_ayah = _report('46-ayah-paragraph (top)')
 g_ayah = gold_pixels()
+print('46-ayah-paragraph: gold pixels on the first viewport:', g_ayah)
 shot('46-ayah-paragraph')
 dump_diag('46-ayah-paragraph')
 # the paragraph is long: one swipe past its head, so a page that splits it into pieces shows both parts
@@ -1173,9 +1174,16 @@ CLOSED = AYAH + 'أَلَمْ' + AYAH_END
 assert any(CLOSED in t for t in para), ('the ayah closes after its last mark',
                                         [t[max(0, t.find(AYAH) - 8):t.find(AYAH) + 10] for t in para][:2])
 assert g_ayah > 40, ('a name in the paragraph that carries an ayah is drawn gold', g_ayah, plain_ar(para[0])[:40])
-# the rest of the entry keeps its marks: the fix must add none and lose none outside the ayah paragraph
+# the rest of the entry keeps its names: they sit further down the entry than the ayah paragraph, so the
+# page is walked until one of them shows rather than assumed to be on the first screen
 others = [plain_ar(t) for t, b in seen_ayah + seen_more]
+for _ in range(6):
+    if any(('الفراء' in t or 'الجوهري' in t or 'الكسايي' in t) for t in others):
+        break
+    sh('input', 'swipe', '540', '1600', '540', '700', '250'); time.sleep(1.2)
+    others += [plain_ar(t) for t in texts() if t]
 assert any(('الفراء' in t or 'الجوهري' in t or 'الكسايي' in t) for t in others), ('the entry keeps its other names', others[:6])
+print('46-ayah-paragraph: the entry still names al-Farra, al-Jawhari or al-Kisai further down:', True)
 # the no-ayah page is here for the eye, against the same page from 0.1.36: its gold is proven above,
 # where the check walks the page to the name rather than trusting the first viewport
 print('47-no-ayah: gold pixels on the first viewport:', g_wakhi)
