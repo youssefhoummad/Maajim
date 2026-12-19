@@ -1222,7 +1222,7 @@ row = rows[1] if len(rows) > 1 else rows[0]
 rx1, ry1, rx2, ry2 = [int(v) for v in re.findall(r'\d+', row.get('bounds'))]
 cx, cy = (rx1 + rx2) // 2, (ry1 + ry2) // 2
 # a long press in the middle of a row: the page stays where it is
-sh('input', 'swipe', str(cx), str(cy), str(cx), str(cy), 1200); time.sleep(2.5)
+sh('input', 'swipe', str(cx), str(cy), str(cx), str(cy), '1200'); time.sleep(2.5)
 assert not by_id('entry_body'), ('a long press opens nothing', [t for t in texts() if t][:6])
 assert by_id('browse_book'), ('the book is still the page after a long press', [t for t in texts() if t][:6])
 assert not by_id('compare_tab'), 'a long press does not open the comparison'
