@@ -951,6 +951,47 @@ wait(lambda: any('نتيجة' in t for t in texts()), 60, 'the results page back
 assert not options_on_screen(), ('the menu is gone', texts()[:8])
 shot('41c-results-page-again')
 
+# التصفية بالمعجم من سطر العدد: تُفتح قائمة تحت العدد، وتُختار منها واحدة فتبقى نتائجها وحدها
+def text_in_box(b):
+    for n in nodes():
+        t = n.get('text') or ''
+        bb = [int(x) for x in re.findall(r'\d+', n.get('bounds') or '')]
+        if t and len(bb) == 4 and _inside(bb, b):
+            return t.strip()
+    return ''
+assert by_id('result_filter'), ('the filter icon sits beside the count', texts()[:8])
+tap(by_id('result_filter')[0])
+wait(lambda: by_id('dict_picker'), 20, 'the dictionary picker opens')
+rows = [n for n in nodes() if (n.get('resource-id') or '').startswith('dict_')]
+assert by_id('dict_all') and len(rows) >= 3, ('the picker lists كل المعاجم and the dictionaries of these results', [n.get('resource-id') for n in rows])
+shot('41e-dictionary-picker')
+one = [n for n in rows if (n.get('resource-id') or '') != 'dict_all'][0]
+one_name = text_in_box([int(x) for x in re.findall(r'\d+', one.get('bounds') or '')])
+assert one_name, ('the row carries its dictionary name', texts()[:10])
+tap(one)
+wait(lambda: by_id('hit'), 25, 'results after picking one dictionary')
+srcs = texts_in('hit_source')
+assert srcs and all(one_name in t for t in srcs), ('only that dictionary remains', one_name, srcs[:5])
+assert ' · ' not in ''.join(srcs), ('the card carries no author beside the arrow', srcs[:5])
+shot('41f-filtered-one-dictionary')
+tap(by_id('result_filter')[0])
+wait(lambda: by_id('dict_picker'), 20, 'the picker opens again')
+tap(by_id('dict_all')[0])
+wait(lambda: by_id('hit'), 25, 'results after كل المعاجم')
+srcs = texts_in('hit_source')
+assert len(set(srcs)) > 1, ('كل المعاجم brings every dictionary back', srcs[:6])
+shot('41g-filter-cleared')
+
+# a close-up of one card: the name on the arrow's line, no author, and the body under it
+from PIL import Image as _Image
+boxes = card_boxes('hit')
+assert boxes, ('a card to crop', texts()[:8])
+b = boxes[0]
+im = _Image.open('screenshots/41g-filter-cleared.png')
+crop = im.crop((max(0, b[0] - 6), max(0, b[1] - 6), min(im.width, b[2] + 6), min(im.height, b[3] + 6)))
+crop.resize((crop.width * 2, crop.height * 2), _Image.LANCZOS).save('screenshots/41h-card-closeup.png')
+print('card close-up written at', crop.size)
+
 def bounds(n):
     return tuple(map(int, re.findall(r'\d+', n.get('bounds') or '[0,0][0,0]')))
 
@@ -1110,10 +1151,10 @@ def upgrade_path(candidate='app.apk'):
     subprocess.run(['adb', 'root'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     subprocess.run(['adb', 'wait-for-device'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(3)
-    old = 'Maajim-0.1.37.apk'
+    old = 'Maajim-0.1.39.apk'
     if not os.path.exists(old):
         urllib.request.urlretrieve(
-            'https://github.com/youssefhoummad/Maajim-assets/releases/download/v0.1.37/Maajim-0.1.37.apk', old)
+            'https://github.com/youssefhoummad/Maajim-assets/releases/download/v0.1.39/Maajim-0.1.39.apk', old)
     subprocess.run(['adb', 'uninstall', PKG], check=False, stdout=subprocess.DEVNULL)
     time.sleep(2)
     subprocess.run(['adb', 'install', '-r', old], check=True, stdout=subprocess.DEVNULL)

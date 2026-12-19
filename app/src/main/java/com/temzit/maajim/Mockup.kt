@@ -392,7 +392,11 @@ fun SearchTab(vm: MainViewModel, onInstall: () -> Unit) {
                     val words = vm.results.filter { vm.pack(it.packId)?.kind != "thematic" }
                     val mean = (if (vm.textMode) vm.results.filter { vm.pack(it.packId)?.kind == "thematic" } else vm.meaningHits)
                     val base = when (vm.scope) { 1 -> words; 2 -> mean; else -> words + mean }
-                    val shown = base
+                    // التصفية بالمعجم من سطر العدد: تُفتح بقائمة تحت العدد، وتُلغى إن لم يكن معجمها
+                    // بين نتائج هذا البحث، فلا يبقى على الصفحة شيء يخفي نتائج بلا أن يُرى
+                    val dicts = base.map { it.packId }.distinct()
+                    val picked = vm.resultFilter?.takeIf { it in dicts }
+                    val shown = if (picked == null) base else base.filter { it.packId == picked }
                     LazyColumn(Modifier.fillMaxSize().testTag("results"), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         item {
                             // البطاقة تحمل الكلمة وحدها، والترس في طرفها الأيسر معها: منه خيارات البحث
@@ -421,7 +425,41 @@ fun SearchTab(vm: MainViewModel, onInstall: () -> Unit) {
                                 }
                             }
                         }
-                        item { Text("${shown.size} نتيجة", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("result_count")) }
+                        item {
+                            var picker by remember { mutableStateOf(false) }
+                            Column(Modifier.fillMaxWidth()) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("${shown.size} نتيجة", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("result_count"))
+                                    Spacer(Modifier.width(4.dp))
+                                    IconButton(onClick = { picker = !picker }, modifier = Modifier.testTag("result_filter")) {
+                                        Icon(Icons.Default.List, "تصفية بالمعجم", tint = if (picked != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                                if (picker) Card(
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+                                    modifier = Modifier.fillMaxWidth().testTag("dict_picker"),
+                                ) {
+                                    Column {
+                                        for (id in listOf<String?>(null) + dicts) {
+                                            val label = if (id == null) "كل المعاجم" else (vm.pack(id)?.title ?: id)
+                                            Row(
+                                                Modifier.fillMaxWidth()
+                                                    .clickable { vm.resultFilter = id; picker = false }
+                                                    .padding(horizontal = 14.dp, vertical = 12.dp)
+                                                    .testTag(if (id == null) "dict_all" else "dict_" + id),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+                                                if (picked == id) Icon(Icons.Default.Check, null, tint = MaterialTheme.colorScheme.primary)
+                                            }
+                                            if (id != dicts.lastOrNull()) HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         if (vm.searched && shown.isEmpty() && !vm.searching) item {
                             Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text("لا نتائج لـ «${vm.query.trim()}» هنا", style = MaterialTheme.typography.titleMedium)
@@ -468,7 +506,6 @@ fun SectionLabel(text: String) {
 
 @Composable
 fun HitCard(h: Hit, vm: MainViewModel, showBadge: Boolean = true, respectTashkeel: Boolean = false) {
-    val p = vm.pack(h.packId)
     val hw = if (respectTashkeel && !vm.showTashkeel) Normalizer.plain(h.headword) else h.headword
     val snip = if (respectTashkeel && !vm.showTashkeel) Normalizer.plain(h.snippet) else h.snippet
     Card(
@@ -477,6 +514,14 @@ fun HitCard(h: Hit, vm: MainViewModel, showBadge: Boolean = true, respectTashkee
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)), modifier = Modifier.fillMaxWidth().testTag("hit"),
     ) {
         Column(Modifier.padding(14.dp)) {
+            // سطر علوي: السهم في الطرف، واسم المعجم بجانبه على يمينه، بلا سند
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                Text(h.packTitle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).testTag("hit_source"))
+                Spacer(Modifier.width(6.dp))
+                Icon(Icons.Default.KeyboardArrowLeft, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Spacer(Modifier.height(6.dp))
+            // والمتن تحت ذلك السطر، يمتد إلى الطرف تحت السهم
             Row(verticalAlignment = Alignment.Top) {
                 if (showBadge) {
                     BookBadge(h.packTitle, vm.packIndex(h.packId), w = 56.dp, h = 74.dp)
@@ -488,13 +533,7 @@ fun HitCard(h: Hit, vm: MainViewModel, showBadge: Boolean = true, respectTashkee
                     Spacer(Modifier.height(6.dp))
                     Text(snip, fontFamily = entryFontOf(vm.entryFont, vm.customFont), fontSize = 17.sp, lineHeight = 28.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
                 }
-                Spacer(Modifier.width(6.dp))
-                // السهم في أعلى الطرف، فلا يأخذ من عرض المتن
-                Icon(Icons.Default.KeyboardArrowLeft, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Spacer(Modifier.height(6.dp))
-            // اسم المعجم وسنده في أسفل البطاقة تحت صورة الغلاف
-            Text(h.packTitle + (p?.author?.substringBefore(" (")?.let { " · $it" } ?: ""), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth().testTag("hit_source"))
         }
     }
 }

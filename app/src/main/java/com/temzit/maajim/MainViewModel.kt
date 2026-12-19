@@ -122,6 +122,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     var showSuggest by mutableStateOf(prefs.getBoolean("suggest", true))
     var scope by mutableStateOf(0)   // 0 all, 1 word dictionaries, 2 thematic
+    /** The one dictionary the results are narrowed to, from the icon beside the count. */
+    var resultFilter by mutableStateOf<String?>(null)
     var showLevels by mutableStateOf(false)
     var meaningHits by mutableStateOf<List<Hit>>(emptyList()); private set
 
@@ -170,7 +172,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         tashkeel?.let { showTashkeel = it; prefs.edit().putBoolean("tashkeel", it).apply() }
     }
 
-    fun onQuery(q: String) { query = q; scheduleSearch(250) }
+    /** A new search starts unfiltered: a dictionary picked for the last word would otherwise hide
+     *  results for this one with nothing on the page saying so. */
+    fun onQuery(q: String) { if (q != query) resultFilter = null; query = q; scheduleSearch(250) }
     fun onLevel(l: Level) { level = l; scheduleSearch(0) }
     fun onMode(text: Boolean) { textMode = text; scheduleSearch(0) }
     fun togglePack(id: String) { packFilter = if (id in packFilter) packFilter - id else packFilter + id; scheduleSearch(0) }
@@ -178,6 +182,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** The three chips above the results: all dictionaries, the word ones, or the thematic ones. */
     fun chooseScope(i: Int) {
         scope = i
+        resultFilter = null
         if (query.isNotBlank()) scheduleSearch(0)
     }
 
