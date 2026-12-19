@@ -143,6 +143,12 @@ jobs:
         with: { name: signed-apk }
       - uses: actions/download-artifact@v4
         with: { name: packs, path: packs }
+      - uses: actions/checkout@v4
+      - name: source zip with the build
+        run: |
+          VN=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          git archive --format=zip --prefix="Maajim-$VN/" -o "Maajim-$VN-source.zip" HEAD
+          ls -la Maajim-*.zip
       - env: { GH_TOKEN: '${{ secrets.ASSETS_RELEASE_TOKEN }}' }
         run: |
-          gh release create "${GITHUB_REF_NAME}" Maajim-*.apk packs/*.maj --repo youssefhoummad/Maajim-assets --title "Maajim ${GITHUB_REF_NAME}" --notes "Offline Arabic dictionaries. Quran, hadith and poetry quotations are verified against their corpora before they are shown as citations; anything that does not verify stays plain text. Scholar names are drawn only where they were confirmed, and the pack decides each occurrence. Packs are CC BY-NC 4.0 / CC BY-NC-SA 4.0, see the Licenses screen. Source code: https://github.com/youssefhoummad/Maajim"
+          gh release create "${GITHUB_REF_NAME}" Maajim-*.apk Maajim-*-source.zip packs/*.maj --repo youssefhoummad/Maajim-assets --title "Maajim ${GITHUB_REF_NAME}" --notes "Offline Arabic dictionaries. Quran, hadith and poetry quotations are verified against their corpora before they are shown as citations; anything that does not verify stays plain text. Scholar names are drawn only where they were confirmed, and the pack decides each occurrence. Packs are CC BY-NC 4.0 / CC BY-NC-SA 4.0, see the Licenses screen. Source code: https://github.com/youssefhoummad/Maajim"

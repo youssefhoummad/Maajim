@@ -893,20 +893,36 @@ THEME_TITLES = ['المخصص', 'فقه اللغة وسر العربية']
 go(tab='search', q='كتب', level='ortho'); time.sleep(4)
 tap(by_id('seg_meanings')[0]); time.sleep(3)
 ts = [t for t in texts() if t]
-assert any('في: معاجم المعاني' in t for t in ts), ('results header follows the scope', ts[:6])
+assert any('كلمة:' in t for t in ts), ('the word card is on the results page', ts[:6])
 leaked = [t for t in ts if t in WORD_TITLES]
 assert not leaked, ('word dictionaries shown under معاجم المعاني', leaked[:3])
 shot('39-scope-meanings-results')
 tap(by_id('seg_words')[0]); time.sleep(3)
 ts = [t for t in texts() if t]
-assert any('في: معاجم الألفاظ' in t for t in ts), ('results header follows the scope', ts[:6])
+assert any('كلمة:' in t for t in ts), ('the word card follows the scope', ts[:6])
 leaked = [t for t in ts if t in THEME_TITLES]
 assert not leaked, ('thematic books shown under معاجم الألفاظ', leaked[:3])
 shot('40-scope-words-results')
 tap(by_id('seg_all')[0]); time.sleep(2.5)
 ts = [t for t in texts() if t]
-assert any('في: جميع المعاجم' in t for t in ts), ('results header follows the scope', ts[:6])
+assert any('كلمة:' in t for t in ts), ('the word card is on the results page again', ts[:6])
 shot('41-scope-all-results')
+
+# صفّ الرقائق زال ولم يُستبدل: لا تصفية بالمعجم. والترس في بطاقة الكلمة يفعل ما كان يفعله
+assert not [n for n in nodes() if (n.get('resource-id') or '').startswith('chip_')], ('no dictionary chips row', texts()[:8])
+assert by_id('filter_toggle'), ('the gear is in the word card', texts()[:8])
+tap(by_id('filter_toggle')[0]); time.sleep(1.8)
+opts = [n for n in nodes() if (n.get('resource-id') or '') in ('mode_text', 'level_exact', 'level_ortho', 'level_morph', 'level_root')]
+assert len(opts) == 5, ('the gear opens the search options', sorted(n.get('resource-id') for n in opts), texts()[:14])
+assert not [n for n in nodes() if (n.get('resource-id') or '').startswith('chip_')], ('no dictionary filter inside the gear', texts()[:14])
+shot('41b-gear-search-options')
+tap(by_id('level_root')[0]); time.sleep(4)
+assert not by_id('level_root'), ('the menu closes on a pick', texts()[:8])
+assert any('نتيجة' in t for t in texts()), ('root search still returns a count', texts()[:8])
+shot('41c-gear-root-search')
+tap(by_id('filter_toggle')[0]); time.sleep(1.8)
+tap(by_id('level_ortho')[0]); time.sleep(4)
+assert any('نتيجة' in t for t in texts()), ('back to spelling search', texts()[:8])
 def bounds(n):
     return tuple(map(int, re.findall(r'\d+', n.get('bounds') or '[0,0][0,0]')))
 

@@ -378,10 +378,6 @@ fun SearchTab(vm: MainViewModel, onInstall: () -> Unit) {
                 FilterChip(selected = vm.scope == i, onClick = { vm.chooseScope(i) }, label = { Text(l, Modifier.fillMaxWidth(), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelMedium, maxLines = 1) }, modifier = Modifier.weight(1f).testTag(tag), shape = RoundedCornerShape(22.dp))
             }
         }
-        if (vm.showLevels) Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = vm.textMode, onClick = { vm.onMode(!vm.textMode) }, label = { Text("بحث في نص المادة") }, modifier = Modifier.testTag("mode_text"))
-            if (!vm.textMode) for (l in Level.values()) FilterChip(selected = vm.level == l, onClick = { vm.onLevel(l) }, label = { Text(l.label) }, modifier = Modifier.testTag("level_" + l.name.lowercase()), colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer))
-        }
         Box(Modifier.weight(1f)) {
             when {
                 vm.installing && vm.packs.isEmpty() -> Centered { CircularProgressIndicator(); Spacer(Modifier.height(12.dp)); Text("جارٍ تجهيز المعاجم…", style = MaterialTheme.typography.bodyMedium) }
@@ -396,26 +392,33 @@ fun SearchTab(vm: MainViewModel, onInstall: () -> Unit) {
                     val words = vm.results.filter { vm.pack(it.packId)?.kind != "thematic" }
                     val mean = (if (vm.textMode) vm.results.filter { vm.pack(it.packId)?.kind == "thematic" } else vm.meaningHits)
                     val base = when (vm.scope) { 1 -> words; 2 -> mean; else -> words + mean }
-                    val titles = base.map { it.packId }.distinct()
-                    val shown = base.filter { vm.resultFilter == null || it.packId == vm.resultFilter }
+                    val shown = base
                     LazyColumn(Modifier.fillMaxSize().testTag("results"), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         item {
+                            // البطاقة تحمل الكلمة وحدها، والترس في طرفها الأيسر معها: منه خيارات البحث
+                            // (إملائي، صرفي، جذر، ونص المادة) كما كانت، ولا تصفية بالمعجم بعد اليوم
+                            var menu by remember { mutableStateOf(false) }
                             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), shape = RoundedCornerShape(16.dp),
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)), modifier = Modifier.fillMaxWidth()) {
-                                Column(Modifier.padding(14.dp)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text("كلمة: ", color = MaterialTheme.colorScheme.onSurfaceVariant); Text(vm.query.trim(), fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = MaterialTheme.colorScheme.primary)
+                                Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text("كلمة: ", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(vm.query.trim(), fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Box {
+                                        IconButton(onClick = { menu = true }, modifier = Modifier.testTag("filter_toggle")) { Icon(Icons.Default.Settings, "خيارات البحث", tint = MaterialTheme.colorScheme.primary) }
+                                        // الترس بوظيفته التي كانت: بحث إملائي وصرفي وجذري، وفي نص المادة.
+                                        // لا تصفية بالمعجم هنا، فصفّ الرقائق زال ولم يُستبدل
+                                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                            DropdownMenuItem(text = { Text(if (vm.textMode) "بحث في الكلمات" else "بحث في نص المادة") }, onClick = { vm.onMode(!vm.textMode); menu = false }, modifier = Modifier.testTag("mode_text"))
+                                            HorizontalDivider()
+                                            for (l in Level.values()) DropdownMenuItem(
+                                                text = { Text(l.label) },
+                                                onClick = { vm.onLevel(l); menu = false },
+                                                leadingIcon = { if (vm.level == l) Icon(Icons.Default.Check, null, tint = MaterialTheme.colorScheme.primary) },
+                                                modifier = Modifier.testTag("level_" + l.name.lowercase()),
+                                            )
+                                        }
                                     }
-                                    Spacer(Modifier.height(4.dp))
-                                    Text(when (vm.scope) { 1 -> "في: معاجم الألفاظ"; 2 -> "في: معاجم المعاني"; else -> "في: جميع المعاجم" }, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                                 }
-                            }
-                        }
-                        item {
-                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                IconButton(onClick = { vm.showLevels = !vm.showLevels }, modifier = Modifier.testTag("filter_toggle")) { Icon(Icons.Default.Settings, "خيارات البحث", tint = MaterialTheme.colorScheme.primary) }
-                                FilterChip(selected = vm.resultFilter == null, onClick = { vm.resultFilter = null }, label = { Text("الكل") }, shape = RoundedCornerShape(20.dp), modifier = Modifier.testTag("chip_all"))
-                                for (id in titles) FilterChip(selected = vm.resultFilter == id, onClick = { vm.resultFilter = id }, label = { Text(vm.pack(id)?.title ?: id) }, shape = RoundedCornerShape(20.dp))
                             }
                         }
                         item { Text("${shown.size} نتيجة", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("result_count")) }
@@ -473,19 +476,25 @@ fun HitCard(h: Hit, vm: MainViewModel, showBadge: Boolean = true, respectTashkee
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)), modifier = Modifier.fillMaxWidth().testTag("hit"),
     ) {
-        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (showBadge) {
-                BookBadge(h.packTitle, vm.packIndex(h.packId))
-                Spacer(Modifier.width(12.dp))
+        Column(Modifier.padding(14.dp)) {
+            Row(verticalAlignment = Alignment.Top) {
+                if (showBadge) {
+                    BookBadge(h.packTitle, vm.packIndex(h.packId), w = 56.dp, h = 74.dp)
+                    Spacer(Modifier.width(12.dp))
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(hw, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 24.sp, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (h.sub.isNotEmpty()) Text(h.sub, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.height(6.dp))
+                    Text(snip, fontFamily = entryFontOf(vm.entryFont, vm.customFont), fontSize = 17.sp, lineHeight = 28.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
+                }
+                Spacer(Modifier.width(6.dp))
+                // السهم في أعلى الطرف، فلا يأخذ من عرض المتن
+                Icon(Icons.Default.KeyboardArrowLeft, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Column(Modifier.weight(1f)) {
-                Text(hw, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 24.sp, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(h.packTitle + (p?.author?.substringBefore(" (")?.let { " · $it" } ?: ""), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (h.sub.isNotEmpty()) Text(h.sub, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Spacer(Modifier.height(6.dp))
-                Text(snip, fontFamily = entryFontOf(vm.entryFont, vm.customFont), fontSize = 17.sp, lineHeight = 28.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
-            }
-            Icon(Icons.Default.KeyboardArrowLeft, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(6.dp))
+            // اسم المعجم وسنده في أسفل البطاقة تحت صورة الغلاف
+            Text(h.packTitle + (p?.author?.substringBefore(" (")?.let { " · $it" } ?: ""), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth().testTag("hit_source"))
         }
     }
 }

@@ -122,7 +122,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     var showSuggest by mutableStateOf(prefs.getBoolean("suggest", true))
     var scope by mutableStateOf(0)   // 0 all, 1 word dictionaries, 2 thematic
-    var resultFilter by mutableStateOf<String?>(null)
     var showLevels by mutableStateOf(false)
     var meaningHits by mutableStateOf<List<Hit>>(emptyList()); private set
 
@@ -179,7 +178,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** The three chips above the results: all dictionaries, the word ones, or the thematic ones. */
     fun chooseScope(i: Int) {
         scope = i
-        resultFilter = null
         if (query.isNotBlank()) scheduleSearch(0)
     }
 
