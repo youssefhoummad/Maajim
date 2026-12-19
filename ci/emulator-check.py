@@ -54,6 +54,28 @@ def texts_in(tag):
     return out
 
 
+def open_pack_hit(pack):
+    """Open the first result card whose own source line names this dictionary. The dictionary chips
+    and their filter are gone, so a pack is picked out of the results, not filtered to."""
+    for _ in range(20):
+        for b in card_boxes('hit'):
+            inside = []
+            for n in nodes():
+                t = n.get('text') or ''
+                bb = [int(x) for x in re.findall(r'\d+', n.get('bounds') or '')]
+                if t and len(bb) == 4 and _inside(bb, b):
+                    inside.append(t)
+            if any(pack in t for t in inside):
+                # tap inside the card and inside the screen: a card clipped by the top would otherwise
+                # send the tap to the toolbar
+                y = min(max(b[1] + 60, 320), 1500)
+                if y < b[3]:
+                    sh('input', 'tap', str((b[0] + b[2]) // 2), str(y)); time.sleep(2.5)
+                    return True
+        sh('input', 'swipe', '540', '1600', '540', '900', '400'); time.sleep(1.5)
+    return False
+
+
 def cards_with_text(tag, screen_h=2400, margin=140, min_h=80):
     """(box, texts) for each card that is comfortably on the screen, so an empty card is caught. A card
     clipped by the edge of the scroll viewport has no text laid out at all - it is a slice of a card,
@@ -581,11 +603,6 @@ def show_fully(tag, tries=10):
 # Shāhid recognition inside real لسان العرب entries: Quran frame, hadith card, verse columns, proverb.
 def open_lisan(q, pack='لسان العرب'):
     go(tab='search', q=q, level='ortho'); time.sleep(4)
-    # a pack filter from an earlier step survives into this search, so clear it first
-    allchip = [n for n in nodes() if (n.get('text') or '').strip() == 'الكل']
-    if allchip: tap(allchip[0]); time.sleep(2)
-    chips = [n for n in nodes() if (n.get('text') or '') == pack]
-    if chips: tap(chips[0]); time.sleep(2.5)
     hits = by_id('hit')
     if not hits:
         # a cold start on a large pack spends a while on the splash: the search is waited for, not read
@@ -593,7 +610,8 @@ def open_lisan(q, pack='لسان العرب'):
         wait(lambda: by_id('hit'), 90, 'hits for ' + q)
         hits = by_id('hit')
     assert hits, ('no hits for ' + q, [t for t in texts()][:8])
-    tap(hits[0]); wait(lambda: by_id('entry_body'), 25, 'entry ' + q)
+    assert open_pack_hit(pack), ('no ' + pack + ' card for ' + q, [t for t in texts()][:8])
+    wait(lambda: by_id('entry_body'), 25, 'entry ' + q)
     assert any(pack in t for t in texts()), ('entry opened in ' + pack, [t for t in texts()][:6])
 
 sh('wm', 'size', '1080x2200'); sh('wm', 'density', '420'); time.sleep(3)
@@ -945,14 +963,10 @@ def show_fully(tag, tries=10):
 # Shāhid recognition inside real لسان العرب entries: Quran frame, hadith card, verse columns, proverb.
 def open_lisan(q, pack='لسان العرب'):
     go(tab='search', q=q, level='ortho'); time.sleep(4)
-    # a pack filter from an earlier step survives into this search, so clear it first
-    allchip = [n for n in nodes() if (n.get('text') or '').strip() == 'الكل']
-    if allchip: tap(allchip[0]); time.sleep(2)
-    chips = [n for n in nodes() if (n.get('text') or '') == pack]
-    if chips: tap(chips[0]); time.sleep(2.5)
     hits = by_id('hit')
     assert hits, ('no hits for ' + q, [t for t in texts()][:8])
-    tap(hits[0]); wait(lambda: by_id('entry_body'), 25, 'entry ' + q)
+    assert open_pack_hit(pack), ('no ' + pack + ' card for ' + q, [t for t in texts()][:8])
+    wait(lambda: by_id('entry_body'), 25, 'entry ' + q)
     assert any(pack in t for t in texts()), ('entry opened in ' + pack, [t for t in texts()][:6])
 
 sh('wm', 'size', '1080x2200'); sh('wm', 'density', '420'); time.sleep(3)
