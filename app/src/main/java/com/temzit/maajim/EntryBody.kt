@@ -50,6 +50,8 @@ fun EntryBody(
     trailingEllipsis: Boolean = false,
     spacing: Dp = 0.dp,
     tag: String? = null,
+    /** التصفح المستمر: لمسة على كلمة المادة تفتح المادة، وليست على الفقرة كلها. */
+    onHeadwordTap: (() -> Unit)? = null,
 ) {
     Column(
         Modifier.fillMaxWidth().then(if (tag != null) Modifier.testTag(tag) else Modifier),
@@ -116,13 +118,15 @@ fun EntryBody(
                     Citations.Kind.PROVERB -> ProverbBlock(highlight(b.text, terms, hl), b.label, fam, size, lineHeight)
                     Citations.Kind.POETRY -> PoetryBlock(b, fam, size, lineHeight, terms, hl)
                     else -> {
+                        val isLead = lead
                         ScholarText(
                             text = b.text + if (trailingEllipsis && last) " \u2026" else "",
                             spans = localMarks,
                             ayahs = b.ayahs,
                             terms = terms, hl = hl,
-                            headword = if (lead) headword else null,
+                            headword = if (isLead) headword else null,
                             leadColor = leadColor, fam = fam, size = size, lineHeight = lineHeight,
+                            headwordClick = if (isLead) onHeadwordTap else null,
                         )
                         lead = false
                     }
@@ -167,6 +171,7 @@ fun EntryBody(
                         text = withEllipsis, spans = marks, terms = terms, hl = hl,
                         headword = if (pi == 0) headword else null, leadColor = leadColor,
                         fam = fam, size = size, lineHeight = lineHeight,
+                        headwordClick = if (pi == 0) onHeadwordTap else null,
                     )
                 }
             }

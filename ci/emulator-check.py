@@ -1031,22 +1031,52 @@ def installed_pack_rev(pack='lisan'):
     return None
 
 
+# The pack on his phone is rev 12, not the rev the build bundles: the app installs any .maj it finds in
+# its external packs folder, so the same file he has is put there and every page below is read with the
+# data he actually reads. Without this the emulator would prove things against the bundled rev, where
+# entry «آ» carries one name and the ayah paragraph would be checked for marks the pack never shipped.
+import urllib.request
+REV12 = 'lisan-rev12.maj'
+
+
+def put_rev12():
+    if not os.path.exists(REV12):
+        urllib.request.urlretrieve(
+            'https://github.com/youssefhoummad/Maajim-assets/releases/download/lisan-rev12/lisan-rev12.maj', REV12)
+    ext = '/sdcard/Android/data/%s/files/packs' % PKG
+    sh('mkdir', '-p', ext)
+    subprocess.run(['adb', 'push', REV12, ext + '/' + REV12], check=True, stdout=subprocess.DEVNULL)
+    sh('am', 'force-stop', PKG); time.sleep(1)
+    go(); time.sleep(4)
+    wait(lambda: installed_pack_rev() == '12', 180, 'the rev-12 pack is the one installed')
+    # the external folder is read at every launch, so the file stays there and every page below would
+    # start while the app was importing 27 MB again: it is removed once installed, as a reader who
+    # imported it once and kept it
+    sh('rm', '-f', ext + '/' + REV12)
+    sh('am', 'force-stop', PKG); time.sleep(1)
+    go(); time.sleep(3)
+    wait(lambda: any('مادة في' in t for t in texts()), 300, 'the app comes up on the rev-12 pack, nothing to import')
+    time.sleep(3)
+    print('installed pack rev with the rev-12 file on disk:', installed_pack_rev())
+
+
 def upgrade_path(candidate='app.apk'):
     """The install that matters is the one already on his phone: the old build, its rev-4 packs on disk
     and its database, then the candidate installed over it with nothing cleared. Saved state is read
     from the app's own database rather than hunted for through the UI: the pack replacement writes
     assets and must leave the database alone, and that is a data question."""
-    import urllib.request
-    old = 'Maajim-0.1.31.apk'
+    old = 'Maajim-0.1.37.apk'
     if not os.path.exists(old):
         urllib.request.urlretrieve(
-            'https://github.com/youssefhoummad/Maajim-assets/releases/download/v0.1.31/Maajim-0.1.31.apk', old)
+            'https://github.com/youssefhoummad/Maajim-assets/releases/download/v0.1.37/Maajim-0.1.37.apk', old)
     subprocess.run(['adb', 'uninstall', PKG], check=False, stdout=subprocess.DEVNULL)
     time.sleep(2)
     subprocess.run(['adb', 'install', '-r', old], check=True, stdout=subprocess.DEVNULL)
     go(); time.sleep(3)
-    wait(lambda: any('مادة في 7 معاجم' in t for t in texts()), 420, 'the old build installs its packs')
+    wait(lambda: any('مادة في 7 معاجم' in t for t in texts()), 420, 'the 0.1.37 build installs its packs')
     shot('61-upgrade-old-home')
+    # his pack, on the build he runs today, before anything is replaced
+    put_rev12()
     # the marker, with no tapping at all: opening a page writes a row into the history table
     go(tab='search', q='الدغل', level='ortho', text='0'); wait(lambda: by_id('hit'), 30, 'old build hits')
     tap(by_id('hit')[0]); wait(lambda: by_id('entry_body'), 25, 'old build entry')
@@ -1075,7 +1105,9 @@ def upgrade_path(candidate='app.apk'):
               'the saved state is proven here - only the two drawings below are')
     # the pack really was replaced on the device: the installed pack's own manifest says which rev is
     # on disk. That is the direct question - a card count depends on the page, not on the pack.
-    assert rev_after == '5', ('the installed pack on the device is rev 5 after the upgrade', rev_after)
+    # his own pack is newer than the bundled one, so the upgrade must leave it alone rather than
+    # replace it with the rev the build ships
+    assert rev_after == '12', ('his rev-12 pack survives the upgrade', rev_after)
     open_lisan('بلدم')
     assert reach('cite_poetry'), 'the upgraded install draws a poetry card'
     print('poetry cards after the upgrade:', len(card_boxes('cite_poetry')))
@@ -1093,29 +1125,6 @@ def upgrade_path(candidate='app.apk'):
 upgrade_path()
 print('PASS')
 
-# The pack on his phone is rev 12, not the rev the build bundles: the app installs any .maj it finds in
-# its external packs folder, so the same file he has is put there and the pages below are read with the
-# data he actually reads. Without this the emulator would prove the fix against the bundled rev, where
-# entry «آ» carries one name and the ayah paragraph would be checked for marks the pack never shipped.
-import urllib.request
-REV12 = 'lisan-rev12.maj'
-if not os.path.exists(REV12):
-    urllib.request.urlretrieve(
-        'https://github.com/youssefhoummad/Maajim-assets/releases/download/lisan-rev12/lisan-rev12.maj', REV12)
-ext = '/sdcard/Android/data/%s/files/packs' % PKG
-sh('mkdir', '-p', ext)
-subprocess.run(['adb', 'push', REV12, ext + '/' + REV12], check=True, stdout=subprocess.DEVNULL)
-sh('am', 'force-stop', PKG); time.sleep(1)
-go(); time.sleep(4)
-wait(lambda: installed_pack_rev() == '12', 180, 'the rev-12 pack is the one installed')
-# the external folder is read at every launch, so the file stays there and every page below would start
-# while the app was importing 27 MB again: it is removed once installed, as a reader who imported it once
-sh('rm', '-f', ext + '/' + REV12)
-sh('am', 'force-stop', PKG); time.sleep(1)
-go(); time.sleep(3)
-wait(lambda: any('مادة في' in t for t in texts()), 300, 'the app comes up on the rev-12 pack, nothing to import')
-time.sleep(3)
-print('installed pack rev with the rev-12 file on disk:', installed_pack_rev())
 
 # 0.1.37: a paragraph that carries an ayah used to lose every scholar mark in it, because the merged
 # paragraph's text was rebuilt from pieces and could no longer be found in the entry body. Entry «آ»
@@ -1189,3 +1198,40 @@ print('46-ayah-paragraph: the entry still names al-Farra, al-Jawhari or al-Kisai
 print('47-no-ayah: gold pixels on the first viewport:', g_wakhi)
 sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset')
 print('0.1.37: the ayah paragraph keeps its marks, and a page without an ayah is unchanged')
+
+# 0.1.38: the continuous book. A long press used to open the entry under the finger, which replaced the
+# page he was reading; it now does nothing. The headword itself carries the way in, and a tap anywhere
+# else on the row keeps toggling the chrome.
+sh('wm', 'size', '1080x2200'); sh('wm', 'density', '420'); time.sleep(3)
+sh('am', 'force-stop', PKG); time.sleep(1)
+go(browse='lisan'); wait(lambda: by_id('browse_book'), 60, 'the continuous book'); time.sleep(3)
+assert by_id('browse_title'), ('the chrome is up on the book page', [t for t in texts() if t][:6])
+rows = by_id('browse_item')
+assert rows, ('the book page draws rows', [t for t in texts() if t][:6])
+row = rows[1] if len(rows) > 1 else rows[0]
+rx1, ry1, rx2, ry2 = [int(v) for v in re.findall(r'\d+', row.get('bounds'))]
+cx, cy = (rx1 + rx2) // 2, (ry1 + ry2) // 2
+# a long press in the middle of a row: the page stays where it is
+sh('input', 'swipe', str(cx), str(cy), str(cx), str(cy), 1200); time.sleep(2.5)
+assert not by_id('entry_body'), ('a long press opens nothing', [t for t in texts() if t][:6])
+assert by_id('browse_book'), ('the book is still the page after a long press', [t for t in texts() if t][:6])
+assert not by_id('compare_tab'), 'a long press does not open the comparison'
+shot('48-longpress-does-nothing')
+# the headword is its own target: a tap on it opens that entry
+hw = by_id('headword_open')
+assert hw, ('the headword carries a target of its own', [t for t in texts() if t][:6])
+hx1, hy1, hx2, hy2 = [int(v) for v in re.findall(r'\d+', hw[0].get('bounds'))]
+sh('input', 'tap', str((hx1 + hx2) // 2), str((hy1 + hy2) // 2)); time.sleep(3)
+assert by_id('entry_body'), ('a tap on the headword opens the entry', [t for t in texts() if t][:6])
+shot('49-headword-opens-entry')
+sh('input', 'keyevent', '4'); time.sleep(2.5)
+assert by_id('browse_book'), ('back returns to the book', [t for t in texts() if t][:6])
+assert by_id('browse_title'), 'the chrome is up again'
+# a tap on the body still toggles the chrome
+sh('input', 'tap', str(cx), str(cy)); time.sleep(2.5)
+assert not by_id('browse_title'), ('a tap on the body hides the chrome', [t for t in texts() if t][:6])
+shot('50-tap-body-toggles-chrome')
+sh('input', 'tap', str(cx), str(cy)); time.sleep(2.5)
+assert by_id('browse_title'), ('a second tap brings the chrome back', [t for t in texts() if t][:6])
+sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset')
+print('0.1.38: the long press does nothing, the headword opens its entry, and the body still toggles the chrome')

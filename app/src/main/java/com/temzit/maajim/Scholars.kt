@@ -1,8 +1,11 @@
 package com.temzit.maajim
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -13,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
@@ -202,6 +206,8 @@ fun ScholarText(
     size: TextUnit,
     lineHeight: TextUnit,
     tag: String? = null,
+    /** التصفح المستمر: الكلمة الأولى (المادة) تُفتح بلمسة، وما عداها يمرّ إلى الصفحة. */
+    headwordClick: (() -> Unit)? = null,
 ) {
     // the caller resolves the names against the whole entry, because the pack's answer is per entry
     // while this draws one paragraph of it; a paragraph with nothing in it gets no work at all
@@ -318,6 +324,45 @@ fun ScholarText(
                     }
                 }
                 if (!lineTop.isNaN()) dots(left, right, bottom)
+            }
+        }
+        // المادة تُفتح بلمسة على كلمتها وحدها: الهدف شفاف فوق حروفها، فلا يتغيّر شيء في الرسم، واللمسة
+        // المطوّلة عليه لا تفعل شيئاً (وجود onLongPress يمنع أن تُقرأ لمسةً عادية)
+        val open = headwordClick
+        val hwEnd = remember(text, headword) {
+            val nh = Normalizer.norm(headword ?: "")
+            val (n, map) = Normalizer.normWithMap(text)
+            if (nh.isNotEmpty() && n.startsWith(nh)) map[nh.length - 1] + 1 else {
+                // ست وستون مادة لا يبدأ متنها بكلمتها (تبدأ بحاشية أو بجملة): الكلمة الأولى هي مدخلها
+                val first = n.indexOfFirst { it in '\u0621'..'\u064A' }
+                if (first < 0) 0 else {
+                    var e = first
+                    while (e + 1 < n.length && n[e + 1] in '\u0621'..'\u064A') e++
+                    map[e] + 1
+                }
+            }
+        }
+        val lr = layout
+        if (open != null && hwEnd > 0 && lr != null) {
+            val box = remember(lr, hwEnd) {
+                var r: androidx.compose.ui.geometry.Rect? = null
+                for (i in 0 until hwEnd.coerceAtMost(lr.layoutInput.text.length)) {
+                    val b = lr.getBoundingBox(i)
+                    r = if (r == null) b else r.expandToInclude(b)
+                }
+                r
+            }
+            if (box != null && box.width > 0f) {
+                val density = androidx.compose.ui.platform.LocalDensity.current
+                Box(
+                    Modifier
+                        .offset { androidx.compose.ui.unit.IntOffset(box.left.toInt(), box.top.toInt()) }
+                        .size(with(density) { box.width.toDp() }, with(density) { box.height.toDp() })
+                        .pointerInput(hwEnd, text) {
+                            detectTapGestures(onTap = { open() }, onLongPress = { })
+                        }
+                        .testTag("headword_open"),
+                )
             }
         }
     }

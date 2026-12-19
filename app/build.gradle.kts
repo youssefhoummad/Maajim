@@ -10,8 +10,8 @@ android {
         applicationId = "com.temzit.maajim"
         minSdk = 26
         targetSdk = 35
-        versionCode = 37
-        versionName = "0.1.37"
+        versionCode = 38
+        versionName = "0.1.38"
     }
     signingConfigs {
         create("release") {

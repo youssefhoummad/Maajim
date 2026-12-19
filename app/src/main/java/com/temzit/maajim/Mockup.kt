@@ -889,7 +889,7 @@ fun ContinuousBook(vm: MainViewModel, modifier: Modifier) {
                 val body = if (vm.showTashkeel) drawn.text else Normalizer.plain(drawn.text)
                 val more = drawn.truncated
                 Column(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp)
-                    .pointerInput(r.id) { detectTapGestures(onTap = { vm.toggleImmersive() }, onLongPress = { vm.open(vm.browsePack ?: "", r.id) }) }
+                    .pointerInput(r.id) { detectTapGestures(onTap = { vm.toggleImmersive() }, onLongPress = { }) }
                     .testTag("browse_item"), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     EntryBody(
                         packId = vm.browsePack ?: "", body = body, headword = r.headword,
@@ -900,6 +900,7 @@ fun ContinuousBook(vm: MainViewModel, modifier: Modifier) {
                         fam = entryFontOf(vm.entryFont, vm.customFont),
                         size = vm.entrySize.sp, lineHeight = (vm.entrySize * vm.lineSpacing).sp,
                         leadColor = MaterialTheme.colorScheme.primary, trailingEllipsis = more, spacing = 5.dp,
+                        onHeadwordTap = { vm.open(vm.browsePack ?: "", r.id) },
                     )
                     }
                 }
