@@ -54,10 +54,22 @@ def texts_in(tag):
     return out
 
 
+def settle(rounds=10):
+    """A fling keeps moving after the swipe command returns, so bounds read mid-fling point at a card
+    that has already slid away and the tap opens the wrong entry. Wait until two dumps agree."""
+    last = None
+    for _ in range(rounds):
+        cur = tuple((n.get('resource-id') or '') + '|' + (n.get('bounds') or '') for n in nodes()[:10])
+        if cur and cur == last: return
+        last = cur
+        time.sleep(0.5)
+
+
 def open_pack_hit(pack):
     """Open the first result card whose own source line names this dictionary. The dictionary chips
     and their filter are gone, so a pack is picked out of the results, not filtered to."""
     for _ in range(20):
+        settle()
         for b in card_boxes('hit'):
             inside = []
             for n in nodes():
@@ -72,6 +84,7 @@ def open_pack_hit(pack):
                 if y < b[3]:
                     sh('input', 'tap', str((b[0] + b[2]) // 2), str(y)); time.sleep(2.5)
                     return True
+        settle()
         sh('input', 'swipe', '540', '1600', '540', '900', '400'); time.sleep(1.5)
     return False
 
