@@ -1065,6 +1065,11 @@ def upgrade_path(candidate='app.apk'):
     and its database, then the candidate installed over it with nothing cleared. Saved state is read
     from the app's own database rather than hunted for through the UI: the pack replacement writes
     assets and must leave the database alone, and that is a data question."""
+    # the pack manifest and the app's database live under /data/data, which a release build does not
+    # let adb read: the emulator image is userdebug, so adbd is switched to root before either is read
+    subprocess.run(['adb', 'root'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    subprocess.run(['adb', 'wait-for-device'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(3)
     old = 'Maajim-0.1.37.apk'
     if not os.path.exists(old):
         urllib.request.urlretrieve(
