@@ -514,24 +514,24 @@ fun HitCard(h: Hit, vm: MainViewModel, showBadge: Boolean = true, respectTashkee
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)), modifier = Modifier.fillMaxWidth().testTag("hit"),
     ) {
         Column(Modifier.padding(14.dp)) {
-            // سطر علوي: السهم في الطرف، واسم المعجم بجانبه على يمينه، بلا سند
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-                Text(h.packTitle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).testTag("hit_source"))
+            // سطر واحد: السهم في الطرف، واسم المعجم بجانبه، والكلمة في آخر السطر على اليمين
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(hw, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Start, modifier = Modifier.weight(1f))
+                Text(h.packTitle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("hit_source"))
                 Spacer(Modifier.width(6.dp))
                 Icon(Icons.Default.KeyboardArrowLeft, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Spacer(Modifier.height(6.dp))
-            // والمتن تحت ذلك السطر، يمتد إلى الطرف تحت السهم
+            Spacer(Modifier.height(8.dp))
+            // والمتن أربعة أسطر لا غير، والغلاف بطولها
             Row(verticalAlignment = Alignment.Top) {
                 if (showBadge) {
-                    BookBadge(h.packTitle, vm.packIndex(h.packId), w = 56.dp, h = 74.dp)
+                    BookBadge(h.packTitle, vm.packIndex(h.packId), w = 85.dp, h = 112.dp)
                     Spacer(Modifier.width(12.dp))
                 }
                 Column(Modifier.weight(1f)) {
-                    Text(hw, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 24.sp, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (h.sub.isNotEmpty()) Text(h.sub, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Spacer(Modifier.height(6.dp))
-                    Text(snip, fontFamily = entryFontOf(vm.entryFont, vm.customFont), fontSize = 17.sp, lineHeight = 28.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
+                    Text(snip, fontFamily = entryFontOf(vm.entryFont, vm.customFont), fontSize = 17.sp, lineHeight = 28.sp, maxLines = 4, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface)
                 }
             }
         }

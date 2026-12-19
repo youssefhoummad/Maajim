@@ -372,6 +372,30 @@ def has_hits():
     return bool(by_id('hit')) or any(re.search('نتيجة\\s*[1-9]', t) for t in texts())
 wait(has_hits, 240, 'results كتب'); time.sleep(2)
 shot('02-search-ortho'); no_indic_digits()
+
+# 0.1.42: the headword shares the row of the dictionary name and the chevron, the entry text is four
+# lines, and the cover is as tall as those four lines
+_first_card = card_boxes('hit')
+assert _first_card, ('a result card to read', texts()[:8])
+_b = _first_card[0]
+def _texts_in_box(box):
+    out = []
+    for n in nodes():
+        t = n.get('text') or ''
+        bb = [int(x) for x in re.findall(r'\d+', n.get('bounds') or '')]
+        if t and len(bb) == 4 and _inside(bb, box): out.append((t, bb, n))
+    return out
+_inside_card = _texts_in_box(_b)
+_named = [x for x in _inside_card if (x[2].get('resource-id') or '').endswith('hit_source')]
+assert _named, ('the card names its dictionary', [t for t, _, _ in _inside_card][:4])
+_name_t, _name_b, _ = _named[0]
+_same_row = [x for x in _inside_card if x[0] != _name_t and x[1][1] < _name_b[3] and _name_b[1] < x[1][3]]
+assert _same_row, ('the headword sits on the dictionary name row', _name_t, [(t, bb) for t, bb, _ in _inside_card][:4])
+_cover = [n for n in nodes() if (n.get('content-desc') or '') == _name_t]
+assert _cover, ('the cover carries the dictionary name', [n.get('content-desc') for n in nodes()][:6])
+_cb = [int(x) for x in re.findall(r'\d+', _cover[0].get('bounds') or '')]
+assert _cb[3] - _cb[1] >= 250, ('the cover is as tall as the four lines of text', _cb)
+print('02-search-ortho: headword on the name row, cover height', _cb[3] - _cb[1])
 # suggestions ride the keyboard: hidden while it is down, shown while it is up, gone when it hides
 assert not by_id('suggestions'), 'suggestions hidden while the keyboard is down'
 def suggestions_up():
@@ -1183,10 +1207,10 @@ def upgrade_path(candidate='app.apk'):
     subprocess.run(['adb', 'root'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     subprocess.run(['adb', 'wait-for-device'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(3)
-    old = 'Maajim-0.1.40.apk'
+    old = 'Maajim-0.1.41.apk'
     if not os.path.exists(old):
         urllib.request.urlretrieve(
-            'https://github.com/youssefhoummad/Maajim-assets/releases/download/v0.1.40/Maajim-0.1.40.apk', old)
+            'https://github.com/youssefhoummad/Maajim-assets/releases/download/v0.1.41/Maajim-0.1.41.apk', old)
     subprocess.run(['adb', 'uninstall', PKG], check=False, stdout=subprocess.DEVNULL)
     time.sleep(2)
     subprocess.run(['adb', 'install', '-r', old], check=True, stdout=subprocess.DEVNULL)
