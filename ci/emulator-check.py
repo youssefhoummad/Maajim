@@ -65,6 +65,18 @@ def settle(rounds=10):
         time.sleep(0.5)
 
 
+def row_label(r):
+    """The text drawn inside one row of the dictionary picker."""
+    b = [int(x) for x in re.findall(r'\d+', r.get('bounds') or '')]
+    if len(b) != 4: return ''
+    best = ''
+    for n in nodes():
+        t = (n.get('text') or '').strip()
+        bb = [int(x) for x in re.findall(r'\d+', n.get('bounds') or '')]
+        if t and len(bb) == 4 and _inside(bb, b, pad=0) and len(t) > len(best): best = t
+    return best
+
+
 def open_pack_hit(pack):
     """Open the first result card whose own source line names this dictionary. The dictionary chips
     and their filter are gone, so a pack is picked out of the results, not filtered to."""
@@ -689,8 +701,21 @@ def open_lisan(q, pack='لسان العرب'):
         # off the first screen. wait() photographs the page and prints logcat if it never arrives.
         wait(lambda: by_id('hit'), 90, 'hits for ' + q)
         hits = by_id('hit')
+    # narrow the results to the one dictionary first, then tap the first card: nothing scrolls, so no
+    # tap can land on a card that has moved out from under it
+    if by_id('result_filter'):
+        tap(by_id('result_filter')[0])
+        wait(lambda: by_id('dict_picker'), 20, 'the dictionary picker')
+        want = None
+        for r in [n for n in nodes() if (n.get('resource-id') or '').startswith('dict_') and (n.get('resource-id') or '') != 'dict_all']:
+            if row_label(r) == pack: want = r; break
+        assert want is not None, ('the picker lists ' + pack,
+                                  [row_label(r) for r in nodes() if (n.get('resource-id') or '').startswith('dict_')])
+        tap(want)
+        wait(lambda: by_id('hit'), 25, 'the filtered results for ' + q)
+    hits = by_id('hit')
     assert hits, ('no hits for ' + q, [t for t in texts()][:8])
-    assert open_pack_hit(pack), ('no ' + pack + ' card for ' + q, [t for t in texts()][:8])
+    tap(hits[0])
     wait(lambda: by_id('entry_body'), 25, 'entry ' + q)
     assert any(pack in t for t in texts()), ('entry opened in ' + pack, [t for t in texts()][:6])
 
@@ -1097,8 +1122,21 @@ def open_lisan(q, pack='لسان العرب'):
     # tap below opens an entry from the old list
     wait(lambda: any(q in t for t in texts()), 40, 'the results page for ' + q)
     hits = by_id('hit')
+    # narrow the results to the one dictionary first, then tap the first card: nothing scrolls, so no
+    # tap can land on a card that has moved out from under it
+    if by_id('result_filter'):
+        tap(by_id('result_filter')[0])
+        wait(lambda: by_id('dict_picker'), 20, 'the dictionary picker')
+        want = None
+        for r in [n for n in nodes() if (n.get('resource-id') or '').startswith('dict_') and (n.get('resource-id') or '') != 'dict_all']:
+            if row_label(r) == pack: want = r; break
+        assert want is not None, ('the picker lists ' + pack,
+                                  [row_label(r) for r in nodes() if (n.get('resource-id') or '').startswith('dict_')])
+        tap(want)
+        wait(lambda: by_id('hit'), 25, 'the filtered results for ' + q)
+    hits = by_id('hit')
     assert hits, ('no hits for ' + q, [t for t in texts()][:8])
-    assert open_pack_hit(pack), ('no ' + pack + ' card for ' + q, [t for t in texts()][:8])
+    tap(hits[0])
     wait(lambda: by_id('entry_body'), 25, 'entry ' + q)
     assert any(pack in t for t in texts()), ('entry opened in ' + pack, [t for t in texts()][:6])
 
