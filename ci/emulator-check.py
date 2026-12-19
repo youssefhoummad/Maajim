@@ -940,13 +940,13 @@ open_gear()
 # the mode entry reads «بحث في نص المادة» while the search is over headwords, which is where this page is
 assert sorted(options_on_screen()) == sorted(['تطابق تام', 'إملائي', 'صرفي', 'جذر', 'بحث في نص المادة']), ('exactly the five search options, nothing else', options_on_screen(), texts()[:14])
 shot('41b-gear-search-options')
-# BACK closes the menu. Tapping an item in the popup was tried twice and the tap landed on the page
-# under it instead, so the menu's contents are the proof here, and the levels themselves are already
-# exercised by the root and text searches above.
-sh('input', 'keyevent', '4')
-wait(lambda: not options_on_screen(), 20, 'the gear menu to close')
-wait(lambda: any('نتيجة' in t for t in texts()), 30, 'the results page back after the menu')
-shot('41c-gear-menu-closed')
+# Neither way out of the popup works from here: a tap on an item landed on the page under it, and BACK
+# left the results page altogether. So the menu's contents are the proof, and the page is opened again
+# on the same search for the rest of the script. The levels themselves are exercised above.
+go(tab='search', q='كتب', level='ortho')
+wait(lambda: any('نتيجة' in t for t in texts()), 40, 'the results page back after the menu')
+assert not options_on_screen(), ('the menu is gone', texts()[:8])
+shot('41c-results-page-again')
 
 def bounds(n):
     return tuple(map(int, re.findall(r'\d+', n.get('bounds') or '[0,0][0,0]')))

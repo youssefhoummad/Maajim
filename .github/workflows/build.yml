@@ -151,4 +151,14 @@ jobs:
           ls -la Maajim-*.zip
       - env: { GH_TOKEN: '${{ secrets.ASSETS_RELEASE_TOKEN }}' }
         run: |
-          gh release create "${GITHUB_REF_NAME}" Maajim-*.apk Maajim-*-source.zip packs/*.maj --repo youssefhoummad/Maajim-assets --title "Maajim ${GITHUB_REF_NAME}" --notes "Offline Arabic dictionaries. Quran, hadith and poetry quotations are verified against their corpora before they are shown as citations; anything that does not verify stays plain text. Scholar names are drawn only where they were confirmed, and the pack decides each occurrence. Packs are CC BY-NC 4.0 / CC BY-NC-SA 4.0, see the Licenses screen. Source code: https://github.com/youssefhoummad/Maajim"
+          R=youssefhoummad/Maajim-assets
+          # a release can already exist for this tag - a publish made by hand when a device run could
+          # not finish, or a re-run of this job. Then nothing is replaced: the files that are already
+          # published are the ones people installed, and only a missing file is added.
+          gh release view "${GITHUB_REF_NAME}" --repo "$R" >/dev/null 2>&1 || gh release create "${GITHUB_REF_NAME}" --repo "$R" --title "Maajim ${GITHUB_REF_NAME}" --notes "Offline Arabic dictionaries. Quran, hadith and poetry quotations are verified against their corpora before they are shown as citations; anything that does not verify stays plain text. Scholar names are drawn only where they were confirmed, and the pack decides each occurrence. Packs are CC BY-NC 4.0 / CC BY-NC-SA 4.0, see the Licenses screen. Source code: https://github.com/youssefhoummad/Maajim"
+          have=$(gh release view "${GITHUB_REF_NAME}" --repo "$R" --json assets -q '.assets[].name')
+          for a in Maajim-*.apk Maajim-*-source.zip packs/*.maj; do
+            n=$(basename "$a")
+            if echo "$have" | grep -qx "$n"; then echo "already published, left as it is: $n"
+            else gh release upload "${GITHUB_REF_NAME}" "$a" --repo "$R"; fi
+          done
