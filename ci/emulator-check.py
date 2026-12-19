@@ -927,20 +927,22 @@ assert any('كلمة:' in t for t in ts), ('the word card is on the results page
 shot('41-scope-all-results')
 
 # صفّ الرقائق زال ولم يُستبدل: لا تصفية بالمعجم. والترس في بطاقة الكلمة يفعل ما كان يفعله
+OPTION_LABELS = ('بحث في نص المادة', 'بحث في الكلمات', 'تطابق تام', 'إملائي', 'صرفي', 'جذر')
 assert not [n for n in nodes() if (n.get('resource-id') or '').startswith('chip_')], ('no dictionary chips row', texts()[:8])
+assert not any((n.get('text') or '').strip() == 'الكل' for n in nodes()), ('no dictionary filter anywhere on the page', texts()[:10])
 assert by_id('filter_toggle'), ('the gear is in the word card', texts()[:8])
 tap(by_id('filter_toggle')[0]); time.sleep(1.8)
-opts = [n for n in nodes() if (n.get('resource-id') or '') in ('mode_text', 'level_exact', 'level_ortho', 'level_morph', 'level_root')]
-assert len(opts) == 5, ('the gear opens the search options', sorted(n.get('resource-id') for n in opts), texts()[:14])
-assert not [n for n in nodes() if (n.get('resource-id') or '').startswith('chip_')], ('no dictionary filter inside the gear', texts()[:14])
+opts = [t for t in texts() if t in OPTION_LABELS]
+assert len(opts) == 5, ('the gear opens the five search options, and nothing else', opts, texts()[:14])
 shot('41b-gear-search-options')
-tap(by_id('level_root')[0]); time.sleep(4)
-assert not by_id('level_root'), ('the menu closes on a pick', texts()[:8])
+tap([n for n in nodes() if (n.get('text') or '') == 'جذر'][0]); time.sleep(4)
+assert not [t for t in texts() if t in OPTION_LABELS], ('the menu closes on a pick', texts()[:8])
 assert any('نتيجة' in t for t in texts()), ('root search still returns a count', texts()[:8])
 shot('41c-gear-root-search')
 tap(by_id('filter_toggle')[0]); time.sleep(1.8)
-tap(by_id('level_ortho')[0]); time.sleep(4)
+tap([n for n in nodes() if (n.get('text') or '') == 'إملائي'][0]); time.sleep(4)
 assert any('نتيجة' in t for t in texts()), ('back to spelling search', texts()[:8])
+
 def bounds(n):
     return tuple(map(int, re.findall(r'\d+', n.get('bounds') or '[0,0][0,0]')))
 
