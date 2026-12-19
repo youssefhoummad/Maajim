@@ -1075,6 +1075,11 @@ def upgrade_path(candidate='app.apk'):
     go(); time.sleep(3)
     wait(lambda: any('مادة في 7 معاجم' in t for t in texts()), 420, 'the 0.1.37 build installs its packs')
     shot('61-upgrade-old-home')
+    # the home draws before the bundled packs are all written: a fresh install is still unpacking them
+    # when the external file would be pushed, and the import that follows is queued behind that work.
+    # Waiting for the bundled pack's own manifest means the loop has finished before his pack arrives.
+    wait(lambda: installed_pack_rev() == '5', 420, 'the bundled packs are written before his pack is put on')
+    time.sleep(5)
     # his pack, on the build he runs today, before anything is replaced
     put_rev12()
     # the marker, with no tapping at all: opening a page writes a row into the history table
