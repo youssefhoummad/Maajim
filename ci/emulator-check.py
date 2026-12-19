@@ -937,7 +937,8 @@ assert not [n for n in nodes() if (n.get('resource-id') or '').startswith('chip_
 assert not any((n.get('text') or '').strip() == 'الكل' for n in nodes()), ('no dictionary filter anywhere on the page', texts()[:10])
 assert by_id('filter_toggle'), ('the gear is in the word card', texts()[:8])
 open_gear()
-assert sorted(options_on_screen()) == sorted(OPTION_LABELS), ('exactly the five search options, nothing else', options_on_screen(), texts()[:14])
+# the mode entry reads «بحث في نص المادة» while the search is over headwords, which is where this page is
+assert sorted(options_on_screen()) == sorted(['تطابق تام', 'إملائي', 'صرفي', 'جذر', 'بحث في نص المادة']), ('exactly the five search options, nothing else', options_on_screen(), texts()[:14])
 shot('41b-gear-search-options')
 tap([n for n in nodes() if (n.get('text') or '') == 'جذر'][0])
 wait(lambda: any('نتيجة' in t for t in texts()), 40, 'a count after a root search')
