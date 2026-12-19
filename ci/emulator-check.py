@@ -407,14 +407,17 @@ if by_id('compare_tab'):
     assert not any(t in ('لسان العرب', 'الصحاح', 'القاموس المحيط') for t in texts_in('cmp_card')), ('no book title on the comparison cards', texts_in('cmp_card')[:4])
     shot('06-compare-stack')
     def front_card_text():
+        # every compared card carries the same headword, so the card is told apart by its entry text:
+        # the longest string drawn inside it
         ns = by_id('cmp_card')
         if not ns: return ''
         b = [int(x) for x in re.findall(r'\d+', ns[-1].get('bounds') or '')]
+        inside = []
         for n in nodes():
             t = n.get('text') or ''
             bb = [int(x) for x in re.findall(r'\d+', n.get('bounds') or '')]
-            if t and len(bb) == 4 and _inside(bb, b): return t
-        return ''
+            if t and len(bb) == 4 and _inside(bb, b): inside.append(t)
+        return max(inside, key=len) if inside else ''
     first = front_card_text()
     assert first, ('the front card carries a headword', texts()[:8])
     # he asked for both ways to move through the stack: a swipe, and a tap on a card behind
