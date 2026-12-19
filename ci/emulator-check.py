@@ -680,6 +680,9 @@ def show_fully(tag, tries=10):
 # Shāhid recognition inside real لسان العرب entries: Quran frame, hadith card, verse columns, proverb.
 def open_lisan(q, pack='لسان العرب'):
     go(tab='search', q=q, level='ortho'); time.sleep(4)
+    # the previous search's cards are still on screen for a moment: wait for this word's page, or the
+    # tap below opens an entry from the old list
+    wait(lambda: any(q in t for t in texts()), 40, 'the results page for ' + q)
     hits = by_id('hit')
     if not hits:
         # a cold start on a large pack spends a while on the splash: the search is waited for, not read
@@ -1090,6 +1093,9 @@ def show_fully(tag, tries=10):
 # Shāhid recognition inside real لسان العرب entries: Quran frame, hadith card, verse columns, proverb.
 def open_lisan(q, pack='لسان العرب'):
     go(tab='search', q=q, level='ortho'); time.sleep(4)
+    # the previous search's cards are still on screen for a moment: wait for this word's page, or the
+    # tap below opens an entry from the old list
+    wait(lambda: any(q in t for t in texts()), 40, 'the results page for ' + q)
     hits = by_id('hit')
     assert hits, ('no hits for ' + q, [t for t in texts()][:8])
     assert open_pack_hit(pack), ('no ' + pack + ' card for ' + q, [t for t in texts()][:8])
