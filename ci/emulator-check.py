@@ -928,20 +928,24 @@ shot('41-scope-all-results')
 
 # صفّ الرقائق زال ولم يُستبدل: لا تصفية بالمعجم. والترس في بطاقة الكلمة يفعل ما كان يفعله
 OPTION_LABELS = ('بحث في نص المادة', 'بحث في الكلمات', 'تطابق تام', 'إملائي', 'صرفي', 'جذر')
+def options_on_screen():
+    return [t for t in texts() if t in OPTION_LABELS]
+def open_gear():
+    tap(by_id('filter_toggle')[0])
+    wait(lambda: len(options_on_screen()) == 5, 25, 'the gear menu with its five options')
 assert not [n for n in nodes() if (n.get('resource-id') or '').startswith('chip_')], ('no dictionary chips row', texts()[:8])
 assert not any((n.get('text') or '').strip() == 'الكل' for n in nodes()), ('no dictionary filter anywhere on the page', texts()[:10])
 assert by_id('filter_toggle'), ('the gear is in the word card', texts()[:8])
-tap(by_id('filter_toggle')[0]); time.sleep(1.8)
-opts = [t for t in texts() if t in OPTION_LABELS]
-assert len(opts) == 5, ('the gear opens the five search options, and nothing else', opts, texts()[:14])
+open_gear()
+assert sorted(options_on_screen()) == sorted(OPTION_LABELS), ('exactly the five search options, nothing else', options_on_screen(), texts()[:14])
 shot('41b-gear-search-options')
-tap([n for n in nodes() if (n.get('text') or '') == 'جذر'][0]); time.sleep(4)
-assert not [t for t in texts() if t in OPTION_LABELS], ('the menu closes on a pick', texts()[:8])
-assert any('نتيجة' in t for t in texts()), ('root search still returns a count', texts()[:8])
+tap([n for n in nodes() if (n.get('text') or '') == 'جذر'][0])
+wait(lambda: any('نتيجة' in t for t in texts()), 40, 'a count after a root search')
+assert not options_on_screen(), ('the menu closes on a pick', texts()[:8])
 shot('41c-gear-root-search')
-tap(by_id('filter_toggle')[0]); time.sleep(1.8)
-tap([n for n in nodes() if (n.get('text') or '') == 'إملائي'][0]); time.sleep(4)
-assert any('نتيجة' in t for t in texts()), ('back to spelling search', texts()[:8])
+open_gear()
+tap([n for n in nodes() if (n.get('text') or '') == 'إملائي'][0])
+wait(lambda: any('نتيجة' in t for t in texts()), 40, 'a count after a spelling search')
 
 def bounds(n):
     return tuple(map(int, re.findall(r'\d+', n.get('bounds') or '[0,0][0,0]')))
