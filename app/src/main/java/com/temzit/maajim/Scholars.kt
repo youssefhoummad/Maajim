@@ -345,12 +345,16 @@ fun ScholarText(
         val lr = layout
         if (open != null && hwEnd > 0 && lr != null) {
             val box = remember(lr, hwEnd) {
-                var r: androidx.compose.ui.geometry.Rect? = null
+                var l = Float.MAX_VALUE; var t = Float.MAX_VALUE
+                var rt = -Float.MAX_VALUE; var bt = -Float.MAX_VALUE
+                var any = false
                 for (i in 0 until hwEnd.coerceAtMost(lr.layoutInput.text.length)) {
-                    val b = lr.getBoundingBox(i)
-                    r = if (r == null) b else r.expandToInclude(b)
+                    val bb = lr.getBoundingBox(i)
+                    any = true
+                    l = minOf(l, bb.left); t = minOf(t, bb.top)
+                    rt = maxOf(rt, bb.right); bt = maxOf(bt, bb.bottom)
                 }
-                r
+                if (any) androidx.compose.ui.geometry.Rect(l, t, rt, bt) else null
             }
             if (box != null && box.width > 0f) {
                 val density = androidx.compose.ui.platform.LocalDensity.current
