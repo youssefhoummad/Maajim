@@ -442,6 +442,26 @@ if by_id('compare_tab'):
             bb = [int(x) for x in re.findall(r'\d+', n.get('bounds') or '')]
             if t and len(bb) == 4 and _inside(bb, b): inside.append(t)
         return max(inside, key=len) if inside else ''
+    # 0.1.43: every card carries its book cover, and the stack follows the finger while it is dragged
+    _fb = [int(x) for x in re.findall(r'\d+', by_id('cmp_card')[-1].get('bounds') or '')]
+    _covers = []
+    for n in nodes():
+        cd = n.get('content-desc') or ''
+        bb = [int(x) for x in re.findall(r'\d+', n.get('bounds') or '')]
+        if cd and len(bb) == 4 and _inside(bb, _fb): _covers.append(cd)
+    assert _covers, ('the comparison cards carry their book covers', [n.get('content-desc') for n in nodes()][:8])
+    try:
+        _cx = (_fb[0] + _fb[2]) // 2
+        _cy = (_fb[1] + _fb[3]) // 2
+        sh('input', 'motionevent', 'DOWN', str(_cx), str(_cy))
+        for _k in range(1, 4):
+            sh('input', 'motionevent', 'MOVE', str(_cx), str(_cy - 40 * _k))
+        time.sleep(0.4)
+        shot('06d-compare-mid-drag')
+        sh('input', 'motionevent', 'UP', str(_cx), str(_cy - 120))
+        time.sleep(1.2)
+    except Exception as _e:
+        print('mid-drag frame skipped:', _e)
     first = front_card_text()
     assert first, ('the front card carries a headword', texts()[:8])
     # he asked for both ways to move through the stack: a swipe, and a tap on a card behind
@@ -1207,10 +1227,10 @@ def upgrade_path(candidate='app.apk'):
     subprocess.run(['adb', 'root'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     subprocess.run(['adb', 'wait-for-device'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(3)
-    old = 'Maajim-0.1.41.apk'
+    old = 'Maajim-0.1.42.apk'
     if not os.path.exists(old):
         urllib.request.urlretrieve(
-            'https://github.com/youssefhoummad/Maajim-assets/releases/download/v0.1.41/Maajim-0.1.41.apk', old)
+            'https://github.com/youssefhoummad/Maajim-assets/releases/download/v0.1.42/Maajim-0.1.42.apk', old)
     subprocess.run(['adb', 'uninstall', PKG], check=False, stdout=subprocess.DEVNULL)
     time.sleep(2)
     subprocess.run(['adb', 'install', '-r', old], check=True, stdout=subprocess.DEVNULL)

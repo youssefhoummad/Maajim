@@ -20,6 +20,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
+import kotlin.math.roundToInt
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -324,22 +329,33 @@ fun CompareStack(vm: MainViewModel) {
     val order = remember(front, keys) { keys.indices.sortedBy { if (it == front) Int.MAX_VALUE else it } }
     val cardHeight = 176.dp
     val peek = 56.dp
-    // السحب فوق الكومة أيضًا يقدّم البطاقات: إلى الأعلى التالية، وإلى الأسفل السابقة
+    // الكومة تتبع الإصبع بسرعته واتجاهه، وتستقر بنابض عند الإفلات: إلى الأعلى التالية، وإلى الأسفل
+    // السابقة. لا حركة بسرعة ثابتة تتجاهل سرعة يده
     val step = with(LocalDensity.current) { 60.dp.toPx() }
-    var dragged by remember(keys) { mutableStateOf(0f) }
+    var dragging by remember(keys) { mutableStateOf(false) }
+    var dragAcc by remember(keys) { mutableStateOf(0f) }
+    val offsetY by animateFloatAsState(
+        targetValue = if (dragging) dragAcc else 0f,
+        animationSpec = if (dragging) snap() else spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow),
+        label = "stackOffset",
+    )
     val n = hits.size
     Column(
         Modifier.fillMaxWidth()
+            .graphicsLayer { translationY = offsetY }
             .pointerInput(keys) {
                 detectVerticalDragGestures(
-                    onDragStart = { dragged = 0f },
-                    onDragEnd = { dragged = 0f },
-                    onDragCancel = { dragged = 0f },
+                    onDragStart = { dragging = true; dragAcc = 0f },
+                    onDragEnd = {
+                        val moved = (dragAcc / step).roundToInt()
+                        if (moved != 0) front = ((front - moved) % n + n) % n
+                        dragging = false
+                        dragAcc = 0f
+                    },
+                    onDragCancel = { dragging = false; dragAcc = 0f },
                 ) { change, dy ->
                     change.consume()
-                    dragged += dy
-                    if (dragged > step) { front = (front - 1 + n) % n; dragged = 0f }
-                    else if (dragged < -step) { front = (front + 1) % n; dragged = 0f }
+                    dragAcc += dy
                 }
             },
         verticalArrangement = Arrangement.spacedBy(-(cardHeight - peek)),
@@ -351,19 +367,24 @@ fun CompareStack(vm: MainViewModel) {
                 onClick = { if (depth == 0) vm.open(h.packId, h.entryId) else front = i },
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
                 modifier = Modifier.fillMaxWidth().height(cardHeight)
                     .graphicsLayer { val s = 1f - depth * 0.035f; scaleX = s; scaleY = s; alpha = 1f - depth * 0.13f }
                     .testTag("cmp_card"),
             ) {
-                Column(Modifier.padding(14.dp)) {
-                    Text(h.headword, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        if (vm.showTashkeel) h.snippet else Normalizer.plain(h.snippet),
-                        fontFamily = entryFontOf(vm.entryFont, vm.customFont), fontSize = 16.sp, lineHeight = 26.sp,
-                        maxLines = 4, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface,
-                    )
+                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.Top) {
+                    BookBadge(h.packTitle, vm.packIndex(h.packId), w = 85.dp, h = 112.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(h.headword, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            if (vm.showTashkeel) h.snippet else Normalizer.plain(h.snippet),
+                            fontFamily = entryFontOf(vm.entryFont, vm.customFont), fontSize = 16.sp, lineHeight = 26.sp,
+                            maxLines = 4, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
                 }
             }
         }
