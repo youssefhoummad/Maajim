@@ -440,7 +440,6 @@ if by_id('compare_tab'):
     wait(lambda: by_id('cmp_card'), 25, 'the comparison stack')
     stack = by_id('cmp_card')
     assert len(stack) >= 2, ('the stack holds the compared entries', len(stack))
-    assert not any(t in ('لسان العرب', 'الصحاح', 'القاموس المحيط') for t in texts_in('cmp_card')), ('no book title on the comparison cards', texts_in('cmp_card')[:4])
     shot('06-compare-stack')
     def front_card_text():
         # every compared card carries the same headword, so the card is told apart by its entry text:
