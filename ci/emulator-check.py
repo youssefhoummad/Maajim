@@ -476,18 +476,19 @@ if by_id('compare_tab'):
         print('mid-drag frame skipped:', _e)
     first = front_card_text()
     assert first, ('the front card carries a headword', texts()[:8])
-    # he asked for both ways to move through the stack: a swipe, and a tap on a card behind
+    # he asked for both ways to move through the stack: a tap on a card behind, and a swipe. The tap
+    # comes first, from the state the stack opened in, so its frame cannot coincide with the opening one
+    b = [int(x) for x in re.findall(r'\d+', by_id('cmp_card')[0].get('bounds') or '')]
+    sh('input', 'tap', str((b[0] + b[2]) // 2), str(b[1] + 40))
+    wait(lambda: front_card_text() not in ('', first), 12, 'a tap on a card behind brings it to the front')
+    shot('06c-compare-after-tap')
+    second = front_card_text()
     b0 = [int(x) for x in re.findall(r'\d+', by_id('cmp_card')[-1].get('bounds') or '')]
     cx = (b0[0] + b0[2]) // 2
     cy = (b0[1] + b0[3]) // 2
     sh('input', 'swipe', str(cx), str(cy + 140), str(cx), str(cy - 140), '300')
-    wait(lambda: front_card_text() not in ('', first), 12, 'the swipe moves the stack')
-    shot('06b-compare-mid-change')
-    second = front_card_text()
-    b = [int(x) for x in re.findall(r'\d+', by_id('cmp_card')[0].get('bounds') or '')]
-    sh('input', 'tap', str((b[0] + b[2]) // 2), str(b[1] + 40))
-    wait(lambda: front_card_text() not in ('', second), 12, 'a tap on a card behind brings it to the front')
-    shot('06c-compare-after-tap')
+    wait(lambda: front_card_text() not in ('', second), 12, 'the swipe moves the stack')
+    shot('06b-compare-after-swipe')
     tap(by_id('compare_tab')[0])
 assert not by_id('fav_toggle'), 'favorite icon removed from top bar'
 # open the ⋮ menu and photograph it (evidence that مفضلة lives there); popups are invisible to uiautomator, so no item tap
