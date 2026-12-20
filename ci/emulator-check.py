@@ -532,6 +532,9 @@ if by_id('compare_tab'):
     wait(lambda: tallest() <= h0 + 40, 20, 'a second tap folds the card back')
     # back to the entry page itself: the compare tab toggles
     if by_id('compare_tab'): tap(by_id('compare_tab')[0]); time.sleep(1.2)
+# هل يظهر القاموس المحيط في بحث الكلمات أصلًا؟ يُطبع ولا يُفشل، فالسؤال عن كلمة واحدة فيه لم يُحلّ بعد
+go(tab='search', q='كتب', level='ortho', text='0'); wait(lambda: by_id('hit'), 30, 'hits كتب for the qamus probe')
+print('qamus cards in a word search for كتب:', len([t for t in texts_in('hit_source') if 'القاموس' in t]), 'of', len(texts_in('hit_source')))
 # modern dictionary: هاتف is in المعجم الوسيط, and its entry offers the same-root words.
 # (A root lexicon cannot show them: there every entry's root is its own headword.)
 go(tab='search', q='هاتف', level='ortho', text='0'); wait(lambda: by_id('hit'), 30, 'hits هاتف')

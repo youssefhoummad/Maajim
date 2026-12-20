@@ -384,8 +384,9 @@ fun CompareStack(vm: MainViewModel, order: List<Int>, fingerDown: Boolean, dragA
     if (hits.isEmpty()) return
     val cardHeight = 196.dp
     val move = tween<Float>(800, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f))
+    val moveDp = tween<androidx.compose.ui.unit.Dp>(800, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f))
     val dim = tween<Float>(600)
-    val stageH by animateDpAsState(if (open == null) 238.dp else 430.dp, move, label = "stage")
+    val stageH by animateDpAsState(if (open == null) 238.dp else 430.dp, moveDp, label = "stage")
     BoxWithConstraints(Modifier.fillMaxWidth().height(stageH)) {
         // الفتحة تتسع للبطاقات على شاشة الهاتف: أقصى انزياح للطرفين يبقيها داخل العرض
         val fanOuterScale = 0.62f
