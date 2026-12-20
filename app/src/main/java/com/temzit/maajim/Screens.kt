@@ -506,7 +506,6 @@ fun CompareStack(vm: MainViewModel, order: List<Int>, fingerDown: Boolean, dragA
 fun NeighborButton(n: Pair<Long, String>?, prev: Boolean, modifier: Modifier, onOpen: (Long) -> Unit) {
     if (n == null) { Spacer(modifier); return }
     Surface(shape = RoundedCornerShape(14.dp), color = androidx.compose.ui.graphics.Color.Transparent,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
         modifier = modifier.clip(RoundedCornerShape(14.dp)).clickable { onOpen(n.first) }.testTag(if (prev) "act_prev" else "act_next")) {
         Row(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (prev) Icon(Icons.Default.KeyboardArrowRight, "السابقة", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
