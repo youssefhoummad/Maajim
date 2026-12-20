@@ -434,8 +434,11 @@ fun CompareStack(vm: MainViewModel, order: List<Int>, fingerDown: Boolean, dragA
                 val ty by animateFloatAsState(targetY + (if (lifted) dragDp else 0f), move, label = "ty$i")
                 val rz by animateFloatAsState(targetRot, move, label = "rz$i")
                 val br by animateFloatAsState(targetBright, dim, label = "br$i")
-                val full = remember(i, expanded) { if (expanded) (vm.store.body(h.packId, h.entryId) ?: h.snippet) else h.snippet }
+                // المقتطف أربعة أسطر: نصّ المادة من أولها، لا نافذة البحث القصيرة، فالسطر الرابع
+                // يمتلئ حين يكون في المادة أكثر، والبطاقة المفتوحة تعرض المادة كلها
+                val full = remember(i) { vm.store.body(h.packId, h.entryId) ?: h.snippet }
                 val shown = remember(full, vm.showTashkeel) { if (vm.showTashkeel) full else Normalizer.plain(full) }
+                val excerpt = remember(shown) { if (shown.length > 420) shown.substring(0, 420) else shown }
                 Card(
                     onClick = { onCardTap(i) },
                     shape = RoundedCornerShape(16.dp),
@@ -469,7 +472,7 @@ fun CompareStack(vm: MainViewModel, order: List<Int>, fingerDown: Boolean, dragA
                                     Text(h.headword, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Spacer(Modifier.height(6.dp))
                                     Text(
-                                        shown,
+                                        if (expanded) shown else excerpt,
                                         fontFamily = entryFontOf(vm.entryFont, vm.customFont), fontSize = 16.sp, lineHeight = 26.sp,
                                         maxLines = if (expanded) Int.MAX_VALUE else 4, overflow = TextOverflow.Ellipsis,
                                         color = MaterialTheme.colorScheme.onSurface,
