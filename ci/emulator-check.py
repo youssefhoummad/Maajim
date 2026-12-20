@@ -469,17 +469,28 @@ if by_id('compare_tab'):
     assert _covers, ('the comparison cards carry their book covers', [n.get('content-desc') for n in nodes()][:8])
     first = front_card_text()
     assert first, ('the front card carries text', texts()[:8])
-    # dragging the front card down swaps the order: the card below becomes the front and the one that
-    # was front goes to the bottom of the stack. The stack itself does not slide
-    _cx = (_fb[0] + _fb[2]) // 2
-    _cy = (_fb[1] + _fb[3]) // 2
+    # 0.1.47: the drag works from anywhere on the deck and its caption, not only from a card, and only
+    # a vertical drag turns it. The hint line under the cards is the spot that is not a card.
+    hint = by_id('deck_hint')
+    assert hint, ('the deck carries its hint line', texts()[:8])
+    hb = [int(x) for x in re.findall(r'\d+', hint[0].get('bounds') or '')]
+    _cx = (hb[0] + hb[2]) // 2
+    _cy = (hb[1] + hb[3]) // 2
+    # a horizontal drag leaves the order alone
+    sh('input', 'motionevent', 'DOWN', str(_cx), str(_cy))
+    for _k in (120, 240, 360):
+        sh('input', 'motionevent', 'MOVE', str(_cx + _k), str(_cy))
+    sh('input', 'motionevent', 'UP', str(_cx + 360), str(_cy))
+    time.sleep(1.8)
+    assert front_card_text() == first, ('a horizontal drag leaves the order alone', first, front_card_text())
+    # the same spot, dragged up: the back card comes forward and the deck changes
     sh('input', 'motionevent', 'DOWN', str(_cx), str(_cy))
     for _k in (70, 140, 210):
-        sh('input', 'motionevent', 'MOVE', str(_cx), str(_cy + _k))
+        sh('input', 'motionevent', 'MOVE', str(_cx), str(_cy - _k))
     time.sleep(0.4)
     shot('06d-compare-mid-drag')
-    sh('input', 'motionevent', 'UP', str(_cx), str(_cy + 210))
-    wait(lambda: front_card_text() not in ('', first), 15, 'the swap brings another card to the front')
+    sh('input', 'motionevent', 'UP', str(_cx), str(_cy - 210))
+    wait(lambda: front_card_text() not in ('', first), 15, 'the drag from the hint line turns the deck')
     shot('06b-compare-after-swap')
     # a tap on a card opens its entry (the deck fans on a drag; a tap is still a tap). The compare page
     # draws entry text inside its cards, so the check waits for the cards to be gone and the entry's own
@@ -709,9 +720,28 @@ def open_lisan(q, pack='لسان العرب'):
                                   [row_label(r) for r in nodes() if (n.get('resource-id') or '').startswith('dict_')])
         tap(want)
         # the old list is still on screen while the filter re-runs: wait until every card left names
-        # this dictionary, or the tap below opens an entry from another one
-        wait(lambda: texts_in('hit_source') and all(pack in t for t in texts_in('hit_source')), 30,
-             'the results narrowed to ' + pack)
+        # this dictionary, or the tap below opens an entry from another one. If it does not narrow, say
+        # what the page holds and try the row once more before failing: a filter that silently stays
+        # put reads exactly like a word that is not in the dictionary.
+        def narrowed(): return texts_in('hit_source') and all(pack in t for t in texts_in('hit_source'))
+        def pick_row(label):
+            for r in [n for n in nodes() if (n.get('resource-id') or '').startswith('dict_') and (n.get('resource-id') or '') != 'dict_all']:
+                if row_label(r) == label: return r
+            return None
+        try:
+            wait(narrowed, 30, 'the results narrowed to ' + pack)
+        except AssertionError:
+            print('the filter did not narrow to %s: count=%r sources=%r rows=%r' % (
+                pack, texts_in('result_count'), texts_in('hit_source'),
+                [row_label(r) for r in nodes() if (n.get('resource-id') or '').startswith('dict_')]))
+            if by_id('result_filter'):
+                tap(by_id('result_filter')[0])
+                wait(lambda: by_id('dict_picker'), 20, 'the dictionary picker, second try')
+                want2 = pick_row(pack)
+                assert want2 is not None, ('the picker lists ' + pack, 'second try',
+                                           [row_label(r) for r in nodes() if (n.get('resource-id') or '').startswith('dict_')])
+                tap(want2)
+                wait(narrowed, 30, 'the results narrowed to ' + pack + ' on the second try')
     hits = by_id('hit')
     assert hits, ('no hits for ' + q, [t for t in texts()][:8])
     tap(hits[0])

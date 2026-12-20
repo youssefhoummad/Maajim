@@ -252,11 +252,35 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
                 }
             }
             if (showCompare) {
+                // السحب على البطاقات كلها يعمل من أي موضع في هذا الشريط، لا من البطاقة وحدها: العرض
+                // كله من أعلى اسم المعجم إلى سطر التلميح سطحٌ واحد للسحب العمودي. السحب الأفقي لا
+                // يمسّ الترتيب، وما تحت السطر (المصدر وبطاقات المعاجم الأخرى) يبقى يمرّر الصفحة.
                 item {
-                    Text(if (e.rootNorm.isNotEmpty()) "مواد من معاجم أخرى بالجذر نفسه: ${e.rootNorm}" else "مواد من معاجم أخرى بالجذر نفسه", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val keys = vm.compareHits.map { it.packId to it.entryId }
+                    var order by remember(keys) { mutableStateOf(keys.indices.toList()) }
+                    var fingerDown by remember(keys) { mutableStateOf(false) }
+                    var dragAcc by remember(keys) { mutableStateOf(0f) }
+                    val step = with(LocalDensity.current) { 60.dp.toPx() }
+                    Column(
+                        Modifier.fillMaxWidth().pointerInput(keys, order) {
+                            detectVerticalDragGestures(
+                                onDragStart = { fingerDown = true; dragAcc = 0f },
+                                onDragEnd = {
+                                    if (dragAcc > step) order = order.drop(1) + order.first()
+                                    else if (dragAcc < -step) order = listOf(order.last()) + order.dropLast(1)
+                                    fingerDown = false; dragAcc = 0f
+                                },
+                                onDragCancel = { fingerDown = false; dragAcc = 0f },
+                            ) { change, dy -> change.consume(); dragAcc += dy }
+                        }
+                    ) {
+                        Text(if (e.rootNorm.isNotEmpty()) "مواد من معاجم أخرى بالجذر نفسه: ${e.rootNorm}" else "مواد من معاجم أخرى بالجذر نفسه", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.height(10.dp))
+                        CompareStack(vm, order, fingerDown, dragAcc)
+                        Spacer(Modifier.height(8.dp))
+                        Text("اسحب لأعلى أو لأسفل من أي موضع هنا لتغيير الترتيب، واضغط البطاقة المقدَّمة لتفتحها", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().testTag("deck_hint"))
+                    }
                 }
-                item { CompareStack(vm) }
-                item { Text("اضغط بطاقة خلفية لتقديمها، والمقدَّمة تُفتح", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth()) }
             } else {
                 item {
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), shape = RoundedCornerShape(16.dp),
@@ -338,36 +362,16 @@ private fun deckValue(a: Float, b: Float, c: Float, d: Float, t: Float): Float {
  * reorders the deck: the front card goes to the bottom and the next one becomes the front.
  */
 @Composable
-fun CompareStack(vm: MainViewModel) {
+/** The deck itself: the order and the finger come from the page's drag surface, so a drag anywhere on
+ *  it - not only on a card - turns the deck. */
+@Composable
+fun CompareStack(vm: MainViewModel, order: List<Int>, fingerDown: Boolean, dragAcc: Float) {
     val hits = vm.compareHits
     if (hits.isEmpty()) return
-    val keys = hits.map { it.packId to it.entryId }
-    // order[0] هي البطاقة المقدَّمة
-    var order by remember(keys) { mutableStateOf(keys.indices.toList()) }
-    var fingerDown by remember(keys) { mutableStateOf(false) }
-    var dragAcc by remember(keys) { mutableStateOf(0f) }
     val cardHeight = 196.dp
-    val step = with(LocalDensity.current) { 60.dp.toPx() }
     val move = tween<Float>(800, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f))
     val dim = tween<Float>(600)
-    BoxWithConstraints(
-        Modifier.fillMaxWidth().height(238.dp)
-            .pointerInput(keys, order) {
-                detectVerticalDragGestures(
-                    onDragStart = { fingerDown = true; dragAcc = 0f },
-                    onDragEnd = {
-                        if (dragAcc > step) order = order.drop(1) + order.first()
-                        else if (dragAcc < -step) order = listOf(order.last()) + order.dropLast(1)
-                        fingerDown = false
-                        dragAcc = 0f
-                    },
-                    onDragCancel = { fingerDown = false; dragAcc = 0f },
-                ) { change, dy ->
-                    change.consume()
-                    dragAcc += dy
-                }
-            }
-    ) {
+    BoxWithConstraints(Modifier.fillMaxWidth().height(238.dp)) {
         // الفتحة تتسع للبطاقات على شاشة الهاتف: أقصى انزياح للطرفين يبقيها داخل العرض
         val fanOuterScale = 0.62f
         val outerX = (maxWidth.value / 2f) - (maxWidth.value * fanOuterScale / 2f) - 6f
