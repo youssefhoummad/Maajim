@@ -435,6 +435,12 @@ go(tab='search', q='كتب', level='ortho', text='0'); wait(lambda: by_id('hit')
 tap(by_id('hit')[0]); wait(lambda: by_id('entry_body'), 20, 'entry'); shot('05-entry')
 assert not by_id('act_prev') and not by_id('act_next'), ('the previous and next entry buttons are gone from the entry page', texts()[:8])
 assert not by_id('entry_title'), 'big root pill removed'
+assert not by_id('fav_toggle'), 'favorite icon removed from top bar'
+# the ⋮ menu, photographed on this entry (popups are invisible to uiautomator, so no item tap)
+assert by_id('entry_more'), ('the entry carries its ⋮ menu', texts()[:8])
+tap(by_id('entry_more')[0]); time.sleep(2); shot('05b-entry-menu')
+sh('input', 'keyevent', '4'); time.sleep(1.2)   # close the menu
+sh('input', 'keyevent', '4'); time.sleep(1.5)   # leave the entry, back to the results
 if by_id('compare_tab'):
     tap(by_id('compare_tab')[0])
     wait(lambda: by_id('cmp_card'), 25, 'the comparison stack')
@@ -476,18 +482,15 @@ if by_id('compare_tab'):
     sh('input', 'motionevent', 'UP', str(_cx), str(_cy + 210))
     wait(lambda: front_card_text() not in ('', first), 15, 'the swap brings another card to the front')
     shot('06b-compare-after-swap')
-    # a tap on a card opens its entry (the deck fans on a drag; a tap is still a tap)
-    b = [int(x) for x in re.findall(r'\d+', by_id('cmp_card')[0].get('bounds') or '')]
+    # a tap on a card opens its entry (the deck fans on a drag; a tap is still a tap). The compare page
+    # draws entry text inside its cards, so the check waits for the cards to be gone and the entry's own
+    # ⋮ to be there, rather than for a body that is already on screen behind them.
+    b = [int(x) for x in re.findall(r'\d+', by_id('cmp_card')[-1].get('bounds') or '')]
     sh('input', 'tap', str((b[0] + b[2]) // 2), str(b[1] + 60))
-    wait(lambda: by_id('entry_body'), 25, 'a tap on a card opens its entry')
+    wait(lambda: not by_id('cmp_card') and bool(by_id('entry_more')), 25, 'a tap on a card opens its entry')
     shot('06c-compare-tap-opens')
-    tap(by_id('entry_back')[0]); time.sleep(1.5)
-    if by_id('compare_tab'): tap(by_id('compare_tab')[0])
-assert not by_id('fav_toggle'), 'favorite icon removed from top bar'
-# open the ⋮ menu and photograph it (evidence that مفضلة lives there); popups are invisible to uiautomator, so no item tap
-tap(by_id('entry_more')[0]); time.sleep(2); shot('05b-entry-menu')
-sh('input', 'keyevent', '4'); time.sleep(1)
-sh('input', 'keyevent', '4'); time.sleep(1)
+    sh('input', 'keyevent', '4'); time.sleep(1.5)
+    if by_id('compare_tab'): tap(by_id('compare_tab')[0]); time.sleep(1)
 # modern dictionary: هاتف is in المعجم الوسيط, and its entry offers the same-root words.
 # (A root lexicon cannot show them: there every entry's root is its own headword.)
 go(tab='search', q='هاتف', level='ortho', text='0'); wait(lambda: by_id('hit'), 30, 'hits هاتف')
