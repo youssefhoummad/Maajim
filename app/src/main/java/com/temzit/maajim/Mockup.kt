@@ -731,37 +731,60 @@ fun BrowseScreen(vm: MainViewModel) {
         if (vm.browseContinuous) ContinuousBook(vm, Modifier.weight(1f))
         else {
         if (e == null) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { Text(if (vm.browseLetter == null) "…" else "لا مواد في هذا القسم.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(24.dp)) }
-        else LazyColumn(Modifier.weight(1f).testTag("browse_list"), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            item {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    NeighborButton(vm.browsePrev, prev = true, modifier = Modifier.weight(1f)) { vm.browseGoto(it) }
-                    NeighborButton(vm.browseNext, prev = false, modifier = Modifier.weight(1f)) { vm.browseGoto(it) }
+        else key(e.packId, e.entryId) {
+            val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+            val previous = vm.browsePrev?.first
+            val next = vm.browseNext?.first
+            val paging = Modifier.pointerInput(rtl, previous, next) {
+                var horizontal = 0f
+                val distance = 64.dp.toPx()
+                detectHorizontalDragGestures(
+                    onDragStart = { horizontal = 0f },
+                    onDragEnd = {
+                        // In RTL the next page lies to the left, so pull it in with a rightward swipe.
+                        val forward = if (rtl) horizontal else -horizontal
+                        when {
+                            forward >= distance -> next?.let(vm::browseGoto)
+                            forward <= -distance -> previous?.let(vm::browseGoto)
+                            else -> Unit
+                        }
+                    },
+                ) { _, delta -> horizontal += delta }
+            }
+            LazyColumn(Modifier.weight(1f).testTag("browse_list").then(paging),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                item {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        NeighborButton(vm.browsePrev, prev = true, modifier = Modifier.weight(1f)) { vm.browseGoto(it) }
+                        NeighborButton(vm.browseNext, prev = false, modifier = Modifier.weight(1f)) { vm.browseGoto(it) }
+                    }
                 }
-            }
-            item {
-                val lt = remember(e.headword) { Normalizer.plain(e.headword).firstOrNull { it in '\u0621'..'\u064a' }?.toString().orEmpty() }
-                if (thematic) OrnateBanner(e.path, Modifier.testTag("letter_banner"), fontSize = 17)
-                else if (lt.isNotEmpty()) OrnateBanner("حرف " + (vm.browseLetter ?: lt), Modifier.testTag("letter_banner"))
-            }
-            item {
-                Text(e.headword, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 26.sp, color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.fillMaxWidth().clickable { vm.open(e.packId, e.entryId) }.testTag("browse_headword"))
-            }
-            item {
-                val body = remember(e.body, vm.showTashkeel) { if (vm.showTashkeel) e.body else Normalizer.plain(e.body) }
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)), modifier = Modifier.fillMaxWidth()) {
-                    androidx.compose.foundation.layout.Box(Modifier.padding(14.dp)) {
-                        EntryBody(
-                            packId = e.packId, body = body, headword = e.headword,
-                            verified = remember(e.packId, e.entryId) { vm.store.citations(e.packId, e.entryId) },
-                            origins = remember(e.packId, e.entryId) { vm.store.origins(e.packId, e.entryId) },
-                            scholars = remember(e.packId, e.entryId) { vm.store.scholars(e.packId, e.entryId) },
-                            terms = emptyList(), hl = MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f),
-                            fam = entryFontOf(vm.entryFont, vm.customFont),
-                            size = vm.entrySize.sp, lineHeight = (vm.entrySize * vm.lineSpacing).sp,
-                            leadColor = MaterialTheme.colorScheme.primary, tag = "browse_body",
-                        )
+                item {
+                    val lt = remember(e.headword) { Normalizer.plain(e.headword).firstOrNull { it in '\u0621'..'\u064a' }?.toString().orEmpty() }
+                    if (thematic) OrnateBanner(e.path, Modifier.testTag("letter_banner"), fontSize = 17)
+                    else if (lt.isNotEmpty()) OrnateBanner("حرف " + (vm.browseLetter ?: lt), Modifier.testTag("letter_banner"))
+                }
+                item {
+                    Text(e.headword, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 26.sp, color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.fillMaxWidth().clickable { vm.open(e.packId, e.entryId) }.testTag("browse_headword"))
+                }
+                item {
+                    val body = remember(e.body, vm.showTashkeel) { if (vm.showTashkeel) e.body else Normalizer.plain(e.body) }
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)), modifier = Modifier.fillMaxWidth()) {
+                        androidx.compose.foundation.layout.Box(Modifier.padding(14.dp)) {
+                            EntryBody(
+                                packId = e.packId, body = body, headword = e.headword,
+                                verified = remember(e.packId, e.entryId) { vm.store.citations(e.packId, e.entryId) },
+                                origins = remember(e.packId, e.entryId) { vm.store.origins(e.packId, e.entryId) },
+                                scholars = remember(e.packId, e.entryId) { vm.store.scholars(e.packId, e.entryId) },
+                                terms = emptyList(), hl = MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f),
+                                fam = entryFontOf(vm.entryFont, vm.customFont),
+                                size = vm.entrySize.sp, lineHeight = (vm.entrySize * vm.lineSpacing).sp,
+                                leadColor = MaterialTheme.colorScheme.primary, tag = "browse_body",
+                            )
+                        }
                     }
                 }
             }

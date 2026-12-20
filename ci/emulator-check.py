@@ -660,9 +660,27 @@ tap(by_id('browse_mode')[0]); wait(lambda: by_id('browse_headword'), 30, 'entry-
 shot('17b-browse-entry'); no_indic_digits()
 assert len(' '.join(t for t in texts() if t)) > 120, 'browse shows the full entry content'
 assert by_id('act_next'), 'browse next button'
-# The prev/next press is left out here: in this emulator image the tap on the list's first row keeps
-# landing on the system nav bar and sends the app home, which tells us nothing about the app. The
-# buttons are still asserted above, and the entry page's own prev/next is exercised later.
+# Compare swipes with the existing buttons, not just whether some page opens.
+def current_browse_headword():
+    return next((n.get('text') for n in by_id('browse_headword') if n.get('text')), None)
+original_headword = current_browse_headword()
+next_headword = next((t for t in texts_in('act_next') if t), None)
+assert original_headword and next_headword and original_headword != next_headword, 'the neighbor fixture has distinct headwords'
+x0, y0, x1, y1 = card_boxes('browse_list')[0]
+w = x1 - x0
+left, right = x0 + w // 4, x1 - w // 4
+mid = (y0 + y1) // 2
+# Scroll the text down and back; this must not page.
+x = (left + right) // 2
+sh('input', 'swipe', str(x), str(mid + 130), str(x), str(mid - 130), '500')
+sh('input', 'swipe', str(x), str(mid - 130), str(x), str(mid + 130), '500')
+wait(lambda: current_browse_headword() == original_headword, 8, 'vertical drags do not page')
+sh('input', 'swipe', str(left), str(mid), str(right), str(mid), '450')
+wait(lambda: current_browse_headword() == next_headword, 20, 'RTL: swipe right opens the next entry')
+shot('17c-browse-swipe-right-next')
+sh('input', 'swipe', str(right), str(mid), str(left), str(mid), '450')
+wait(lambda: current_browse_headword() == original_headword, 20, 'RTL: swipe left returns to the previous entry')
+shot('17d-browse-swipe-left-previous')
 tap(by_id('browse_mode')[0]); wait(lambda: by_id('browse_item'), 30, 'back to continuous')
 # A plain tap must leave the book and its controls in place.
 tap(by_id('browse_item')[0])
