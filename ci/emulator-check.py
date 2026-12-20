@@ -1530,12 +1530,20 @@ assert by_id('browse_title'), 'the chrome is up again'
 sh('input', 'tap', str(cx), str(cy)); time.sleep(2.5)
 assert by_id('browse_title'), ('a single tap leaves the chrome alone', [t for t in texts() if t][:6])
 shot('50-tap-body-does-nothing')
-# scrolling down hides the top and bottom bars, scrolling up brings them back
+# the bars slide away as the page moves down and come back as it moves up, the way a phone browser's
+# chrome does: they keep their place in the layout, so the check reads where the bar is, not whether
+# it exists - a bar that slid out has left the screen
+def bar_gone(tag):
+    ns = by_id(tag)
+    if not ns: return True
+    b = [int(x) for x in re.findall(r'\d+', ns[0].get('bounds') or '')]
+    return len(b) == 4 and (b[3] <= 0 or b[1] >= 1920)
+assert not bar_gone('browse_title'), ('the bars start on screen', by_id('browse_title')[0].get('bounds'))
 sh('input', 'swipe', '540', '1500', '540', '800', '250'); time.sleep(2.0)
-assert not by_id('browse_title'), ('scrolling down hides the bars', [t for t in texts() if t][:6])
+assert bar_gone('browse_title'), ('scrolling down slides the bars away', by_id('browse_title')[0].get('bounds') if by_id('browse_title') else 'gone')
 shot('51-scroll-down-hides-bars')
 sh('input', 'swipe', '540', '800', '540', '1500', '250'); time.sleep(2.0)
-assert by_id('browse_title'), ('scrolling up brings the bars back', [t for t in texts()][:6])
+assert not bar_gone('browse_title'), ('scrolling up brings the bars back', by_id('browse_title')[0].get('bounds') if by_id('browse_title') else 'missing')
 shot('52-scroll-up-shows-bars')
 # a long press selects the entry's text: the toolbar is the system's, so this prints what it finds
 sh('input', 'swipe', '540', '1500', '540', '900', '200'); time.sleep(1.0)

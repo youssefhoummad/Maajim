@@ -23,6 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.layout.offset
+import kotlin.math.roundToInt
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.LinearEasing
@@ -704,9 +706,13 @@ fun BrowseScreen(vm: MainViewModel) {
     val p = vm.browsePack?.let { vm.pack(it) }
     val e = vm.browseEntry
     val thematic = p?.kind == "thematic"
+    // الشريط العلوي يبقى في مكانه من التنسيق ويزحف خارج الشاشة، فلا تقفز الصفحة عند عودته
+    val shift = if (vm.browseContinuous) vm.chromeShift else 0f
     val chrome = !(vm.browseContinuous && vm.browseImmersive)
     Column(Modifier.fillMaxSize()) {
-        if (chrome) Surface(color = headerBg()) {
+        if (chrome) Surface(color = headerBg(), modifier = Modifier
+            .offset { androidx.compose.ui.unit.IntOffset(0, -(shift * 90.dp.toPx()).roundToInt()) }
+            .alpha(1f - shift)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { vm.tab = if (thematic) Tab.MEANINGS else Tab.HOME }, modifier = Modifier.testTag("back")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع", tint = Ivory) }
                 val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
@@ -761,7 +767,9 @@ fun BrowseScreen(vm: MainViewModel) {
             }
         }
         }
-        if (vm.browseContinuous && chrome) Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+        if (vm.browseContinuous && chrome) Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier
+            .offset { androidx.compose.ui.unit.IntOffset(0, (shift * 90.dp.toPx()).roundToInt()) }
+            .alpha(1f - shift)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 2.dp).testTag("book_footer"), verticalAlignment = Alignment.CenterVertically) {
                 val f = vm.browseFirst?.headword; val l = vm.browseLast?.headword
                 Text(if (f == null) "" else if (l != null && l != f) "$f ‹ $l" else f, fontFamily = NaskhFamily, fontSize = 15.sp, color = MaterialTheme.colorScheme.primary, maxLines = 1)
@@ -771,7 +779,9 @@ fun BrowseScreen(vm: MainViewModel) {
             }
         }
         if (chrome && thematic) TextButton(onClick = { vm.tab = Tab.MEANINGS }, modifier = Modifier.fillMaxWidth().testTag("book_index")) { Text("فهرس الموضوعات والأبواب") }
-        if (chrome && !thematic) Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+        if (chrome && !thematic) Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier
+            .offset { androidx.compose.ui.unit.IntOffset(0, (shift * 90.dp.toPx()).roundToInt()) }
+            .alpha(1f - shift)) {
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp).testTag("letters")) {
                 for (l in listOf("ا", "ب", "ت", "ث", "ج", "ح", "خ", "د", "ذ", "ر", "ز", "س", "ش", "ص", "ض", "ط", "ظ", "ع", "غ", "ف", "ق", "ك", "ل", "م", "ن", "ه", "و", "ي")) {
                     val sel = vm.browseLetter == l
@@ -894,6 +904,7 @@ fun ContinuousBook(vm: MainViewModel, modifier: Modifier) {
     val cfg = androidx.compose.ui.platform.LocalConfiguration.current
     val cols = if (cfg.screenWidthDp >= 600) 2 else 1
     val state = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+    val density = androidx.compose.ui.platform.LocalDensity.current
     LaunchedEffect(vm.browseLetter, vm.browsePack, rows.firstOrNull()?.id) { state.scrollToItem(0) }
     val lastVisible by remember { derivedStateOf { state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 } }
     LaunchedEffect(lastVisible, rows.size) { if (rows.isNotEmpty() && lastVisible >= state.layoutInfo.totalItemsCount - 12) vm.browseMore() }
@@ -910,9 +921,11 @@ fun ContinuousBook(vm: MainViewModel, modifier: Modifier) {
         snapshotFlow { state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset }.collect { (i, o) ->
             val pos = i * 1000000 + o
             if (last >= 0) {
-                val d = pos - last
-                if (d > 12 && !vm.browseImmersive) vm.browseImmersive = true
-                else if (d < -12 && vm.browseImmersive) vm.browseImmersive = false
+                val dPx = (pos - last).toFloat()
+                // الشريط يخرج مع النزول ويعود مع الصعود بنفس حركة الإصبع، والصفحة لا تُعاد تنسيقها
+                val dDp = with(density) { dPx.toDp().value }
+                if (i == 0 && o < 8) vm.chromeShift = 0f
+                else vm.slideChrome(dDp / 90f)
             }
             last = pos
         }

@@ -248,6 +248,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Immersive reading: a light tap on the book text hides the bars; another tap brings them back. */
     var browseImmersive by mutableStateOf(false)
     fun toggleImmersive() { browseImmersive = !browseImmersive }
+    /** كم انزاحت أشرطة التصفح: صفر ظاهرة، واحد خرجت. تتحرك مع الإصبع كما في متصفحات الهاتف،
+     *  والصفحة تحتها لا تُعاد تنسيقها. */
+    var chromeShift by mutableStateOf(0f)
+    fun slideChrome(by: Float) { chromeShift = (chromeShift + by).coerceIn(0f, 1f) }
     /** Reading footer: first/last visible entry and the 1-based position of the first one in book order. */
     var browseFirst by mutableStateOf<BrowseRow?>(null); private set
     var browseLast by mutableStateOf<BrowseRow?>(null); private set

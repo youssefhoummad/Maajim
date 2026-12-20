@@ -20,7 +20,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.layout.offset
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
@@ -67,7 +68,12 @@ fun HomeScreen(vm: MainViewModel, onInstall: () -> Unit) {
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = { SnackbarHost(snack) },
         bottomBar = {
-            if (vm.tab != Tab.SEARCH && !(vm.tab == Tab.BROWSE && vm.browseContinuous && vm.browseImmersive)) Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            // في التصفح المستمر يزحف الشريط السفلي مع التمرير بدل أن يختفي فجأة
+            val bShift = if (vm.tab == Tab.BROWSE && vm.browseContinuous) vm.chromeShift else 0f
+            if (vm.tab != Tab.SEARCH) Row(Modifier.fillMaxWidth().navigationBarsPadding()
+                .offset { androidx.compose.ui.unit.IntOffset(0, (bShift * 90.dp.toPx()).roundToInt()) }
+                .alpha(1f - bShift)
+                .padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Surface(shape = RoundedCornerShape(30.dp), color = Petrol.copy(alpha = 0.95f), shadowElevation = 4.dp, modifier = Modifier.weight(1f).height(60.dp)) {
                     Row(Modifier.fillMaxSize().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         NavTab("الرئيسية", Icons.Default.Home, vm.tab == Tab.HOME, Modifier.weight(1f).testTag("nav_home")) { vm.tab = Tab.HOME }
