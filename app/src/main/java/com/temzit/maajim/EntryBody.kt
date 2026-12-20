@@ -77,14 +77,28 @@ fun EntryBody(
             val shown = if (blocks.none { it.kind == Citations.Kind.POETRY } && poetryRows.isNotEmpty()) {
                 val locs = Citations.locatePoetry(body, poetryRows)
                 if (locs.isEmpty()) blocks else buildList {
+                    // البيت يُقطع من المتن، وما بقي يُحلَّل من جديد على حاله: آيةٌ أو حديثٌ يشارك
+                    // المادةَ بيتاً واحداً يبقى موسوماً. البيت سببُ هذا الطريق لا سببُ إسقاط ما سواه.
+                    val withoutPoetry = verified.orEmpty() - "POETRY"
                     var cut = 0
+                    fun stretch(to: Int) {
+                        if (to <= cut) return
+                        val text = body.substring(cut, to)
+                        val inner = runCatching { Citations.parseBody(text, withoutPoetry, origins) }.getOrNull()
+                        if (inner.isNullOrEmpty()) add(Citations.Block(Citations.Kind.PROSE, text = text))
+                        // مواضع الفقرات تُنقل إلى إحداثيات المتن، وإلا وُسمت الأعلام في غير موضعها
+                        else addAll(inner.map {
+                            if (it.srcStart >= 0) it.copy(srcStart = it.srcStart + cut, srcEnd = it.srcEnd + cut) else it
+                        })
+                        cut = to
+                    }
                     for (l in locs) {
-                        if (l.start > cut) add(Citations.Block(Citations.Kind.PROSE, text = body.substring(cut, l.start)))
+                        stretch(l.start)
                         add(Citations.Block(Citations.Kind.POETRY,
                             verses = listOf(Citations.Verse(l.sadr, l.ajuz)), poet = ""))
                         cut = l.end
                     }
-                    if (cut < body.length) add(Citations.Block(Citations.Kind.PROSE, text = body.substring(cut)))
+                    stretch(body.length)
                 }
             } else blocks
             // the pack decides names per entry, so resolve them once against the whole body and then

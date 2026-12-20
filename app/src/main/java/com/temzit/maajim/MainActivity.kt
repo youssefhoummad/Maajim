@@ -32,6 +32,17 @@ class MainActivity : ComponentActivity() {
     /** Lets the UI test drive the app (query as base64 UTF-8, level, tab). No data leaves the device. */
     private fun applyIntent(i: Intent?) {
         i ?: return
+        // .maj opened from a file manager or from Downloads: straight into the pack installer, the
+        // same validation and the same message as choosing the file by hand
+        if (i.action == Intent.ACTION_VIEW) {
+            val uri = i.data
+            if (uri != null) {
+                if (vm.entry != null) vm.closeEntry()
+                vm.tab = Tab.PACKS
+                vm.install(listOf(uri))
+                return
+            }
+        }
         i.getStringExtra("tab")?.let { t -> Tab.values().firstOrNull { it.name.equals(t, true) }?.let { vm.tab = it } }
         i.getStringExtra("level")?.let { l -> Level.values().firstOrNull { it.name.equals(l, true) }?.let { vm.level = it } }
         if (i.hasExtra("text")) vm.textMode = i.getStringExtra("text") == "1"
