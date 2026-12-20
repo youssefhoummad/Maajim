@@ -1550,3 +1550,66 @@ shot('53-long-press-selects-entry')
 sh('input', 'keyevent', '4'); time.sleep(1)
 sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset')
 print('0.1.49: a tap does nothing, scrolling hides and shows the bars, no headword target remains')
+
+# --- 0.1.49: the two states that had no device proof ---------------------------------------
+sh('wm', 'size', '1080x2200'); sh('wm', 'density', '420'); time.sleep(2)
+
+# 1. One entry holding both a verse and a poem. Before this build the poetry fallback replaced the
+#    parsed blocks and the verse lost its inline mark: القاموس/إلى lost four ranges this way.
+open_lisan('إلى', pack='القاموس المحيط')
+wait(lambda: by_id('entry_body'), 60, 'the القاموس entry for إلى')
+assert by_id('cite_poetry'), ('the poem still draws its card', [t for t in texts() if t][:10])
+verse = None
+for _ in range(8):
+    verse = next((t for t in texts() if 'الصيام' in t and 'الليل' in t), None)
+    if verse: break
+    sh('input', 'swipe', '540', '1600', '540', '700', '300'); time.sleep(1.2)
+assert verse, ('the verse stays on the page beside the poem', [t[:40] for t in texts() if t][:10])
+shot('54-qamus-ila-verse-and-poem')
+print('mixed entry: the poem card and the verse share the page')
+
+# 2. The swipe between entries, both directions. The neighbour buttons carry the headword of the
+#    entry each one opens, so the swipe is checked against the name it must land on, not against
+#    "something changed".
+go(browse='lisan'); wait(lambda: by_id('browse_item'), 60, 'the continuous book'); time.sleep(2)
+tap(by_id('browse_mode')[0]); wait(lambda: by_id('browse_headword'), 45, 'entry by entry')
+def head(): return (by_id('browse_headword') or [{}])[0].get('text') or ''
+def neigh(tag):
+    ns = by_id(tag)
+    return (ns[0].get('text') or '') if ns else ''
+h0, nxt, prv = head(), neigh('act_next'), neigh('act_prev')
+assert h0 and nxt and prv, ('the page shows both neighbours', h0, prv, nxt)
+sh('input', 'swipe', '200', '1100', '900', '1100', '300'); time.sleep(2)
+h1 = head(); shot('55-swipe-right-goes-next')
+assert h1 == nxt, ('a rightward swipe lands on the next entry', h0, nxt, h1)
+sh('input', 'swipe', '900', '1100', '200', '1100', '300'); time.sleep(2)
+h2 = head(); shot('56-swipe-left-goes-previous')
+assert h2 == h0, ('a leftward swipe comes back to the previous entry', h0, h2)
+print('swipe: right goes to', nxt, 'and left returns to', h0)
+
+# 3. A .maj opened from a file manager. The chooser entry is checked against the package manager,
+#    then the file is opened the way a file manager opens it: straight into the installer.
+import urllib.request
+sh('mkdir', '-p', '/sdcard/Download')
+urllib.request.urlretrieve('https://github.com/youssefhoummad/Maajim-assets/releases/download/qamus-rev6/qamus-rev6.maj', '/tmp/qamus-rev6.maj')
+adb('push', '/tmp/qamus-rev6.maj', '/sdcard/Download/qamus-rev6.maj')
+sh('cp', '/sdcard/Download/qamus-rev6.maj', '/sdcard/Download/notes.txt')
+offered = sh('cmd', 'package', 'query-activities', '-a', 'android.intent.action.VIEW',
+             '-d', 'file:///sdcard/Download/qamus-rev6.maj', '-t', '*/*')
+assert PKG in offered, ('Maajim is offered for a .maj file', offered[:400])
+other = sh('cmd', 'package', 'query-activities', '-a', 'android.intent.action.VIEW',
+           '-d', 'file:///sdcard/Download/notes.txt', '-t', 'text/plain')
+assert PKG not in other, ('and not for a text file', other[:400])
+sh('am', 'force-stop', PKG); time.sleep(1)
+sh('am', 'start', '-W', '-a', 'android.intent.action.VIEW',
+   '-d', 'file:///sdcard/Download/qamus-rev6.maj', '-t', 'application/octet-stream',
+   '-n', PKG + '/.MainActivity')
+wait(lambda: any('تم تثبيت' in t for t in texts()), 120, 'the pack installs from the opened file')
+shot('57-maj-opened-installs')
+sh('am', 'force-stop', PKG); time.sleep(1)
+sh('am', 'start', '-W', '-a', 'android.intent.action.VIEW',
+   '-d', 'file:///sdcard/Download/notes.txt', '-t', 'application/octet-stream',
+   '-n', PKG + '/.MainActivity')
+wait(lambda: any('ملف غير صالح' in t for t in texts()), 120, 'a file that is not a pack is refused')
+shot('58-maj-not-a-pack-refused')
+print('a .maj opens into the installer; a file that is not a pack is refused')
