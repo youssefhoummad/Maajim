@@ -711,7 +711,8 @@ def open_lisan(q, pack='لسان العرب'):
     assert hits, ('no hits for ' + q, [t for t in texts()][:8])
     tap(hits[0])
     wait(lambda: by_id('entry_body'), 25, 'entry ' + q)
-    assert any(pack in t for t in texts()), ('entry opened in ' + pack, [t for t in texts()][:6])
+    # the accessibility dump comes back empty for a moment after the page opens
+    wait(lambda: any(pack in t for t in texts()), 20, 'entry opened in ' + pack)
 
 sh('wm', 'size', '1080x2200'); sh('wm', 'density', '420'); time.sleep(3)
 sh('am', 'force-stop', PKG); time.sleep(1)
@@ -1132,7 +1133,8 @@ def open_lisan(q, pack='لسان العرب'):
     assert hits, ('no hits for ' + q, [t for t in texts()][:8])
     tap(hits[0])
     wait(lambda: by_id('entry_body'), 25, 'entry ' + q)
-    assert any(pack in t for t in texts()), ('entry opened in ' + pack, [t for t in texts()][:6])
+    # the accessibility dump comes back empty for a moment after the page opens
+    wait(lambda: any(pack in t for t in texts()), 20, 'entry opened in ' + pack)
 
 sh('wm', 'size', '1080x2200'); sh('wm', 'density', '420'); time.sleep(3)
 sh('am', 'force-stop', PKG); time.sleep(1)

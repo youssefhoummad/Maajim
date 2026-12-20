@@ -329,7 +329,8 @@ fun CompareStack(vm: MainViewModel) {
     // الترتيب من الخلف إلى المقدَّمة: آخر القائمة هي البطاقة الظاهرة كاملة
     var order by remember(keys) { mutableStateOf(keys.indices.toList()) }
     val cardHeight = 196.dp
-    val peek = 56.dp
+    // الشريط الظاهر من كل بطاقة خلفية يكفي لسطرها الأخضر واسم معجمها فقط، فلا يُرى غلاف مقصوص
+    val peek = 42.dp
     val step = with(LocalDensity.current) { 60.dp.toPx() }
     var dragging by remember(keys) { mutableStateOf(false) }
     var dragAcc by remember(keys) { mutableStateOf(0f) }
