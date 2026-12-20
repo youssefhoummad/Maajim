@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Spring
@@ -224,7 +225,9 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
             Surface(color = headerBg()) {
                 Row(Modifier.padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = vm::closeEntry, modifier = Modifier.testTag("entry_back")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع", tint = Ivory) }
-                    Text(e.packTitle, style = MaterialTheme.typography.titleLarge, color = Ivory, textAlign = TextAlign.Center, modifier = Modifier.weight(1f), maxLines = 1)
+                    // في صفحة المقارنة لا اسم معجم في الشريط: كل بطاقة تحمل اسم معجمها
+                    if (!showCompare) Text(e.packTitle, style = MaterialTheme.typography.titleLarge, color = Ivory, textAlign = TextAlign.Center, modifier = Modifier.weight(1f), maxLines = 1)
+                    else Spacer(Modifier.weight(1f))
                     if (vm.compareHits.isNotEmpty()) TextButton(onClick = { showCompare = !showCompare }, modifier = Modifier.testTag("compare_tab")) { Text("مقارنة", color = if (showCompare) Gold else Ivory, fontWeight = FontWeight.Bold) }
                     IconButton(onClick = { val sz = listOf(18, 22, 26, 30, 34); vm.setPref(size = sz.firstOrNull { it > vm.entrySize } ?: 18) }, modifier = Modifier.testTag("aa")) { Text("Aa", color = Ivory, fontWeight = FontWeight.Bold) }
                     IconButton(onClick = { vm.setPref(tashkeel = !vm.showTashkeel) }, modifier = Modifier.testTag("tashkeel_toggle")) { Text("أَ", color = if (vm.showTashkeel) Ivory else Ivory.copy(alpha = 0.45f), fontWeight = FontWeight.Bold, fontSize = 20.sp) }
@@ -241,6 +244,11 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
             }
         },
     ) { pad ->
+        if (showCompare) {
+            // صفحة المقارنة: لا عنوان معجم ولا سنة، والبطاقات في وسط الشاشة، والتلميح في أسفلها،
+            // والصفحة كلها من تحت الشريط إلى شريط الأسفل سطح سحب واحد
+            ComparePage(vm, Modifier.padding(pad))
+        } else {
         LazyColumn(Modifier.padding(pad).fillMaxSize().testTag("entry_body"), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -251,37 +259,6 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
                     }
                 }
             }
-            if (showCompare) {
-                // السحب على البطاقات كلها يعمل من أي موضع في هذا الشريط، لا من البطاقة وحدها: العرض
-                // كله من أعلى اسم المعجم إلى سطر التلميح سطحٌ واحد للسحب العمودي. السحب الأفقي لا
-                // يمسّ الترتيب، وما تحت السطر (المصدر وبطاقات المعاجم الأخرى) يبقى يمرّر الصفحة.
-                item {
-                    val keys = vm.compareHits.map { it.packId to it.entryId }
-                    var order by remember(keys) { mutableStateOf(keys.indices.toList()) }
-                    var fingerDown by remember(keys) { mutableStateOf(false) }
-                    var dragAcc by remember(keys) { mutableStateOf(0f) }
-                    val step = with(LocalDensity.current) { 60.dp.toPx() }
-                    Column(
-                        Modifier.fillMaxWidth().pointerInput(keys, order) {
-                            detectVerticalDragGestures(
-                                onDragStart = { fingerDown = true; dragAcc = 0f },
-                                onDragEnd = {
-                                    if (dragAcc > step) order = order.drop(1) + order.first()
-                                    else if (dragAcc < -step) order = listOf(order.last()) + order.dropLast(1)
-                                    fingerDown = false; dragAcc = 0f
-                                },
-                                onDragCancel = { fingerDown = false; dragAcc = 0f },
-                            ) { change, dy -> change.consume(); dragAcc += dy }
-                        }
-                    ) {
-                        Text(if (e.rootNorm.isNotEmpty()) "مواد من معاجم أخرى بالجذر نفسه: ${e.rootNorm}" else "مواد من معاجم أخرى بالجذر نفسه", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(Modifier.height(10.dp))
-                        CompareStack(vm, order, fingerDown, dragAcc)
-                        Spacer(Modifier.height(8.dp))
-                        Text("اسحب لأعلى أو لأسفل من أي موضع هنا لتغيير الترتيب، واضغط البطاقة المقدَّمة لتفتحها", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().testTag("deck_hint"))
-                    }
-                }
-            } else {
                 item {
                     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), shape = RoundedCornerShape(16.dp),
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)), modifier = Modifier.fillMaxWidth()) {
@@ -324,7 +301,7 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
                     Text(e.citation, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(16.dp))
                 }
-            }
+        }
         }
     }
 }
@@ -355,96 +332,144 @@ private fun deckValue(a: Float, b: Float, c: Float, d: Float, t: Float): Float {
 }
 
 /**
- * The entries of the same root in other dictionaries, drawn as the deck of the reference: at rest the
- * front card is whole at the top, the ones behind step down a little, shrink, dim and tilt, so a thin
- * sliver of each shows at the bottom. While a finger is on the deck it fans into an arc and the card
- * under the finger lifts and comes forward; on release everything settles back. Dragging down still
- * reorders the deck: the front card goes to the bottom and the next one becomes the front.
- *
- *  The order and the finger come from the page's drag surface, so a drag anywhere on it - not only on
- *  a card - turns the deck. */
+ * The comparison page: the deck of the reference in the middle of the page, its caption at the bottom,
+ * and the whole page - the cards, the empty space around them and the space under the caption - one
+ * surface for a vertical drag. A drag down sends the front card to the back of the stack and a drag up
+ * brings the back one forward; a horizontal drag leaves the order alone. A tap on a card opens it where
+ * it is: the card grows and shows its whole text, and the other cards stay around it.
+ */
 @Composable
-fun CompareStack(vm: MainViewModel, order: List<Int>, fingerDown: Boolean, dragAcc: Float) {
+private fun ComparePage(vm: MainViewModel, modifier: Modifier) {
+    val keys = vm.compareHits.map { it.packId to it.entryId }
+    var order by remember(keys) { mutableStateOf(keys.indices.toList()) }
+    var fingerDown by remember(keys) { mutableStateOf(false) }
+    var dragAcc by remember(keys) { mutableStateOf(0f) }
+    var open by remember(keys) { mutableStateOf<Int?>(null) }
+    val step = with(LocalDensity.current) { 60.dp.toPx() }
+    Column(
+        modifier.fillMaxSize()
+            .pointerInput(keys, order) {
+                detectVerticalDragGestures(
+                    onDragStart = { fingerDown = true; dragAcc = 0f },
+                    onDragEnd = {
+                        if (dragAcc > step) order = order.drop(1) + order.first()
+                        else if (dragAcc < -step) order = listOf(order.last()) + order.dropLast(1)
+                        fingerDown = false; dragAcc = 0f
+                    },
+                    onDragCancel = { fingerDown = false; dragAcc = 0f },
+                ) { change, dy -> change.consume(); dragAcc += dy }
+            }
+            .testTag("compare_page"),
+    ) {
+        Spacer(Modifier.weight(1f))
+        CompareStack(vm, order, fingerDown, dragAcc, open) { i -> open = if (open == i) null else i }
+        Spacer(Modifier.weight(1f))
+        Text(
+            "اسحب لأعلى أو لأسفل من أي موضع هنا لتغيير الترتيب، واضغط البطاقة لتقرأها كاملة",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp).testTag("deck_hint"),
+        )
+    }
+}
+
+/**
+ * The deck itself. Each card carries its own animation state through a reorder (keyed by its index in
+ * the hits), so the card that leaves the front is seen travelling under the others - downwards for a
+ * drag down, upwards for a drag up - instead of the front card quietly changing its text.
+ */
+@Composable
+fun CompareStack(vm: MainViewModel, order: List<Int>, fingerDown: Boolean, dragAcc: Float, open: Int?, onCardTap: (Int) -> Unit) {
     val hits = vm.compareHits
     if (hits.isEmpty()) return
     val cardHeight = 196.dp
     val move = tween<Float>(800, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f))
     val dim = tween<Float>(600)
-    BoxWithConstraints(Modifier.fillMaxWidth().height(238.dp)) {
+    val stageH by animateDpAsState(if (open == null) 238.dp else 430.dp, move, label = "stage")
+    BoxWithConstraints(Modifier.fillMaxWidth().height(stageH)) {
         // الفتحة تتسع للبطاقات على شاشة الهاتف: أقصى انزياح للطرفين يبقيها داخل العرض
         val fanOuterScale = 0.62f
         val outerX = (maxWidth.value / 2f) - (maxWidth.value * fanOuterScale / 2f) - 6f
         val n = order.size
         val dragDp = with(LocalDensity.current) { dragAcc.toDp().value }
         order.forEachIndexed { depth, i ->
-            val h = hits[i]
-            val t = if (n <= 1) 0f else depth.toFloat() / (n - 1)
-            val lifted = fingerDown && depth == 0
-            // السكون
-            val restScale = deckValue(1.000f, 0.970f, 0.942f, 0.915f, t)
-            val restY = deckValue(0f, 9.7f, 18.8f, 27.5f, t)
-            val restRot = deckValue(-3f, 2f, -2f, 3f, t)
-            val restBright = deckValue(1f, 0.85f, 0.72f, 0.60f, t)
-            // الفتح: قوس، والطرفان أعلى وأميل
-            val fanScale = deckValue(0.66f, 0.68f, 0.68f, 0.66f, t)
-            val fanX = deckValue(-outerX, -outerX * 0.33f, outerX * 0.33f, outerX, t)
-            val fanY = deckValue(-14f, 8f, 8f, -14f, t)
-            val fanRot = deckValue(-10f, -3f, 3f, 10f, t)
-            val targetScale = if (fingerDown) fanScale * (if (lifted) 1.06f else 1f) else restScale
-            val targetX = if (fingerDown) fanX else 0f
-            val targetY = (if (fingerDown) fanY else restY) + (if (lifted) -20f else 0f)
-            val targetRot = if (fingerDown) fanRot else restRot
-            val targetBright = if (fingerDown) 1f else restBright
-            val sx by animateFloatAsState(targetScale, move, label = "sx$depth")
-            val tx by animateFloatAsState(targetX, move, label = "tx$depth")
-            val ty by animateFloatAsState(targetY + (if (lifted) dragDp else 0f), move, label = "ty$depth")
-            val rz by animateFloatAsState(targetRot, move, label = "rz$depth")
-            val br by animateFloatAsState(targetBright, dim, label = "br$depth")
-            Card(
-                onClick = { vm.open(h.packId, h.entryId) },
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-                elevation = CardDefaults.cardElevation(defaultElevation = if (lifted) 16.dp else 8.dp),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
-                modifier = Modifier.fillMaxWidth().height(cardHeight)
-                    .graphicsLayer {
-                        translationX = tx.dp.toPx()
-                        translationY = ty.dp.toPx()
-                        scaleX = sx; scaleY = sx
-                        rotationZ = rz
-                    }
-                    .zIndex(if (lifted) 100f else (n - depth).toFloat())
-                    .testTag("cmp_card"),
-            ) {
-                Box {
-                    Column(Modifier.padding(14.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                            Text(h.packTitle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("cmp_name"))
+            key(i) {
+                val h = hits[i]
+                val expanded = open == i
+                val t = if (n <= 1) 0f else depth.toFloat() / (n - 1)
+                val lifted = fingerDown && depth == 0
+                // السكون
+                val restScale = deckValue(1.000f, 0.970f, 0.942f, 0.915f, t)
+                val restY = deckValue(0f, 9.7f, 18.8f, 27.5f, t)
+                val restRot = deckValue(-3f, 2f, -2f, 3f, t)
+                val restBright = deckValue(1f, 0.85f, 0.72f, 0.60f, t)
+                // الفتح: قوس، والطرفان أعلى وأميل
+                val fanScale = deckValue(0.66f, 0.68f, 0.68f, 0.66f, t)
+                val fanX = deckValue(-outerX, -outerX * 0.33f, outerX * 0.33f, outerX, t)
+                val fanY = deckValue(-14f, 8f, 8f, -14f, t)
+                val fanRot = deckValue(-10f, -3f, 3f, 10f, t)
+                val targetScale = if (expanded) 1f else if (fingerDown) fanScale * (if (lifted) 1.06f else 1f) else restScale
+                val targetX = if (expanded || !fingerDown) 0f else fanX
+                val targetY = if (expanded) 0f else (if (fingerDown) fanY else restY) + (if (lifted) -20f else 0f)
+                val targetRot = if (expanded) 0f else if (fingerDown) fanRot else restRot
+                val targetBright = if (expanded || fingerDown) 1f else restBright
+                val sx by animateFloatAsState(targetScale, move, label = "sx$i")
+                val tx by animateFloatAsState(targetX, move, label = "tx$i")
+                val ty by animateFloatAsState(targetY + (if (lifted) dragDp else 0f), move, label = "ty$i")
+                val rz by animateFloatAsState(targetRot, move, label = "rz$i")
+                val br by animateFloatAsState(targetBright, dim, label = "br$i")
+                val full = remember(i, expanded) { if (expanded) (vm.store.body(h.packId, h.entryId) ?: h.snippet) else h.snippet }
+                val shown = remember(full, vm.showTashkeel) { if (vm.showTashkeel) full else Normalizer.plain(full) }
+                Card(
+                    onClick = { onCardTap(i) },
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+                    elevation = CardDefaults.cardElevation(defaultElevation = if (lifted || expanded) 16.dp else 8.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
+                    modifier = Modifier.fillMaxWidth()
+                        .height(if (expanded) stageH - 24.dp else cardHeight)
+                        .graphicsLayer {
+                            translationX = tx.dp.toPx()
+                            translationY = ty.dp.toPx()
+                            scaleX = sx; scaleY = sx
+                            rotationZ = rz
                         }
-                        Spacer(Modifier.height(4.dp))
-                        Row(verticalAlignment = Alignment.Top) {
-                            BookBadge(h.packTitle, vm.packIndex(h.packId), w = 85.dp, h = 112.dp)
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(h.headword, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Spacer(Modifier.height(6.dp))
-                                Text(
-                                    if (vm.showTashkeel) h.snippet else Normalizer.plain(h.snippet),
-                                    fontFamily = entryFontOf(vm.entryFont, vm.customFont), fontSize = 16.sp, lineHeight = 26.sp,
-                                    maxLines = 4, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurface,
-                                )
+                        .zIndex(if (expanded) 200f else if (lifted) 100f else (n - depth).toFloat())
+                        .testTag("cmp_card"),
+                ) {
+                    Box {
+                        Column(Modifier.padding(14.dp).fillMaxHeight()) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                Text(h.packTitle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("cmp_name"))
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            Row(verticalAlignment = Alignment.Top, modifier = Modifier.weight(1f)) {
+                                BookBadge(h.packTitle, vm.packIndex(h.packId), w = 85.dp, h = 112.dp)
+                                Spacer(Modifier.width(12.dp))
+                                Column(
+                                    Modifier.weight(1f).then(if (expanded) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                                ) {
+                                    Text(h.headword, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(
+                                        shown,
+                                        fontFamily = entryFontOf(vm.entryFont, vm.customFont), fontSize = 16.sp, lineHeight = 26.sp,
+                                        maxLines = if (expanded) Int.MAX_VALUE else 4, overflow = TextOverflow.Ellipsis,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
                             }
                         }
+                        Box(
+                            Modifier.align(Alignment.TopCenter).fillMaxWidth().height(3.dp)
+                                .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
+                                .background(MaterialTheme.colorScheme.primary)
+                        )
+                        // العتمة مع العمق: البطاقات الخلفية أخفت، والمقدَّمة وحدها بلا غشاء
+                        val scrim = ((1f - br) * 0.5f).coerceIn(0f, 0.25f)
+                        if (scrim > 0.004f) Box(Modifier.matchParentSize().clip(RoundedCornerShape(16.dp)).background(Color.Black.copy(alpha = scrim)))
                     }
-                    Box(
-                        Modifier.align(Alignment.TopCenter).fillMaxWidth().height(3.dp)
-                            .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
-                            .background(MaterialTheme.colorScheme.primary)
-                    )
-                    // العتمة مع العمق: البطاقات الخلفية أخفت، والمقدَّمة وحدها بلا غشاء
-                    val scrim = ((1f - br) * 0.5f).coerceIn(0f, 0.25f)
-                    if (scrim > 0.004f) Box(Modifier.matchParentSize().clip(RoundedCornerShape(16.dp)).background(Color.Black.copy(alpha = scrim)))
                 }
             }
         }

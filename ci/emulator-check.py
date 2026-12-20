@@ -483,13 +483,16 @@ if by_id('compare_tab'):
     assert _covers, ('the comparison cards carry their book covers', [n.get('content-desc') for n in nodes()][:8])
     first = front_card_text()
     assert first, ('the front card carries text', texts()[:8])
-    # 0.1.47: the drag works from anywhere on the deck and its caption, not only from a card, and only
-    # a vertical drag turns it. The hint line under the cards is the spot that is not a card.
+    # 0.1.48: the deck sits in the middle of the page, its caption at the bottom, and the whole page is
+    # the drag surface. The empty space between the deck and the caption is where a drag must work and
+    # where there is no card at all.
     hint = by_id('deck_hint')
-    assert hint, ('the deck carries its hint line', texts()[:8])
+    assert hint, ('the deck carries its caption', texts()[:8])
+    assert by_id('compare_page'), ('the comparison page is its own surface', texts()[:6])
     hb = [int(x) for x in re.findall(r'\d+', hint[0].get('bounds') or '')]
+    assert hb[1] > _fb[3], ('the caption sits under the deck', hb, _fb)
     _cx = (hb[0] + hb[2]) // 2
-    _cy = (hb[1] + hb[3]) // 2
+    _cy = hb[1] - 140          # الفراغ بين البطاقات والتلميح: لا بطاقة هنا
     # a horizontal drag leaves the order alone
     sh('input', 'motionevent', 'DOWN', str(_cx), str(_cy))
     for _k in (120, 240, 360):
@@ -504,17 +507,31 @@ if by_id('compare_tab'):
     time.sleep(0.4)
     shot('06d-compare-mid-drag')
     sh('input', 'motionevent', 'UP', str(_cx), str(_cy - 210))
-    wait(lambda: front_card_text() not in ('', first), 15, 'the drag from the hint line turns the deck')
+    time.sleep(0.35)
+    shot('06e-compare-swap-in-motion')   # البطاقة الخارجة في طريقها تحت البطاقة الجديدة
+    wait(lambda: front_card_text() not in ('', first), 15, 'the drag from the empty space turns the deck')
     shot('06b-compare-after-swap')
-    # a tap on a card opens its entry (the deck fans on a drag; a tap is still a tap). The compare page
-    # draws entry text inside its cards, so the check waits for the cards to be gone and the entry's own
-    # ⋮ to be there, rather than for a body that is already on screen behind them.
+    # 0.1.48: a tap opens the card where it is - it grows and shows its whole text, the other cards stay
+    # and the page does not change. A taller card is the proof; a new page is what must not happen.
     b = [int(x) for x in re.findall(r'\d+', by_id('cmp_card')[-1].get('bounds') or '')]
+    h0 = b[3] - b[1]
+    n0 = len(by_id('cmp_card'))
     sh('input', 'tap', str((b[0] + b[2]) // 2), str(b[1] + 60))
-    wait(lambda: not by_id('cmp_card') and bool(by_id('entry_more')), 25, 'a tap on a card opens its entry')
-    shot('06c-compare-tap-opens')
-    sh('input', 'keyevent', '4'); time.sleep(1.5)
-    if by_id('compare_tab'): tap(by_id('compare_tab')[0]); time.sleep(1)
+    def tallest():
+        out = 0
+        for c in by_id('cmp_card'):
+            bb = [int(x) for x in re.findall(r'\d+', c.get('bounds') or '')]
+            if len(bb) == 4: out = max(out, bb[3] - bb[1])
+        return out
+    wait(lambda: tallest() > h0 + 100, 20, 'the tapped card grows to show its whole text')
+    assert len(by_id('cmp_card')) == n0, ('the other cards stay on the page', n0, len(by_id('cmp_card')))
+    assert not by_id('entry_body'), 'a tap does not leave the comparison page'
+    shot('06f-compare-card-expanded')
+    # a second tap folds it back, and the page is the same as before
+    sh('input', 'tap', str((b[0] + b[2]) // 2), str(b[1] + 60))
+    wait(lambda: tallest() <= h0 + 40, 20, 'a second tap folds the card back')
+    # back to the entry page itself: the compare tab toggles
+    if by_id('compare_tab'): tap(by_id('compare_tab')[0]); time.sleep(1.2)
 # modern dictionary: هاتف is in المعجم الوسيط, and its entry offers the same-root words.
 # (A root lexicon cannot show them: there every entry's root is its own headword.)
 go(tab='search', q='هاتف', level='ortho', text='0'); wait(lambda: by_id('hit'), 30, 'hits هاتف')
