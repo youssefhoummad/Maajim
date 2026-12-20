@@ -245,9 +245,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Continuous browsing (the default): the dictionary reads like a printed book, entries one after another. */
     var browseContinuous by mutableStateOf(prefs.getBoolean("browse_cont", true))
-    /** Immersive reading: a light tap on the book text hides the bars; another tap brings them back. */
-    var browseImmersive by mutableStateOf(false)
-    fun toggleImmersive() { browseImmersive = !browseImmersive }
     /** كم انزاحت أشرطة التصفح: صفر ظاهرة، واحد خرجت. تتحرك مع الإصبع كما في متصفحات الهاتف،
      *  والصفحة تحتها لا تُعاد تنسيقها. */
     var chromeShift by mutableStateOf(0f)
@@ -270,6 +267,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var browseBusy = false
     fun chooseBrowseMode(on: Boolean) {
         if (on && browseEntry != null && browsePack?.let { !alphaFor(it) } == true) browseStartId = browseEntry!!.entryId
+        chromeShift = 0f
         browseContinuous = on; prefs.edit().putBoolean("browse_cont", on).apply()
         val first = browseFirst?.id ?: browseRows.firstOrNull()?.id
         if (on) startRows(browseLetter?.let { Normalizer.norm(it) }) else if (first != null) browsePack?.let { loadBrowseEntry(it, first) }
@@ -297,11 +295,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun browse(id: String) { browseStartId = 0L; browsePack = id; browseLetter = null; browseEntry = null; browseImmersive = false; tab = Tab.BROWSE; if (browseContinuous) startRows(null) else browseOpen(null) }
+    fun browse(id: String) { browseStartId = 0L; browsePack = id; browseLetter = null; browseEntry = null; chromeShift = 0f; tab = Tab.BROWSE; if (browseContinuous) startRows(null) else browseOpen(null) }
 
     fun browseThematic(id: String, fromId: Long = 0L) {
         browseStartId = fromId; browsePack = id; browseLetter = null; browseEntry = null
-        browseImmersive = false; browseContinuous = true; tab = Tab.BROWSE; startRows(null)
+        chromeShift = 0f; browseContinuous = true; tab = Tab.BROWSE; startRows(null)
     }
 
     fun browseJump(letter: String) { browseLetter = letter; if (browseContinuous) startRows(Normalizer.norm(letter)) else browseOpen(letter) }

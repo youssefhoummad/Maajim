@@ -11,7 +11,10 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -29,7 +32,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.geometry.Offset
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -367,9 +369,8 @@ fun SearchTab(vm: MainViewModel, onInstall: () -> Unit) {
     val focusReq = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(Unit) { if (vm.query.isBlank()) { focusReq.requestFocus(); keyboard?.show() } }
-    val chrome = !(vm.browseContinuous && vm.browseImmersive)
     Column(Modifier.fillMaxSize()) {
-        if (chrome) Surface(color = headerBg()) {
+        Surface(color = headerBg()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { vm.tab = Tab.HOME }, modifier = Modifier.testTag("back")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع", tint = Ivory) }
                 Text(if (vm.query.isBlank()) "البحث" else "نتائج البحث", style = MaterialTheme.typography.titleLarge, color = Ivory, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
@@ -698,7 +699,7 @@ fun HistoryScreen(vm: MainViewModel) {
 }
 
 /** Browse one dictionary entry by entry: السابقة/التالية walk the dictionary's own alphabetical order;
- *  the alphabet bar at the bottom jumps to a letter's first entry. Tapping the headword opens the full entry page.
+ *  the alphabet bar at the bottom jumps to a letter's first entry.
  *  In the continuous book view a light tap does nothing at all: scrolling down hides the top and bottom
  *  bars and scrolling up brings them back, and a long press on an entry selects its text to copy. */
 @Composable
@@ -708,9 +709,8 @@ fun BrowseScreen(vm: MainViewModel) {
     val thematic = p?.kind == "thematic"
     // الشريط العلوي يبقى في مكانه من التنسيق ويزحف خارج الشاشة، فلا تقفز الصفحة عند عودته
     val shift = if (vm.browseContinuous) vm.chromeShift else 0f
-    val chrome = !(vm.browseContinuous && vm.browseImmersive)
     Column(Modifier.fillMaxSize()) {
-        if (chrome) Surface(color = headerBg(), modifier = Modifier
+        Surface(color = headerBg(), modifier = Modifier
             .offset { androidx.compose.ui.unit.IntOffset(0, -(shift * 90.dp.toPx()).roundToInt()) }
             .alpha(1f - shift)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -767,7 +767,7 @@ fun BrowseScreen(vm: MainViewModel) {
             }
         }
         }
-        if (vm.browseContinuous && chrome) Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier
+        if (vm.browseContinuous) Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier
             .offset { androidx.compose.ui.unit.IntOffset(0, (shift * 90.dp.toPx()).roundToInt()) }
             .alpha(1f - shift)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 2.dp).testTag("book_footer"), verticalAlignment = Alignment.CenterVertically) {
@@ -778,8 +778,10 @@ fun BrowseScreen(vm: MainViewModel) {
                 Text(if (vm.browsePos > 0 && total > 0) "المادة ${vm.browsePos} من $total" else "", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        if (chrome && thematic) TextButton(onClick = { vm.tab = Tab.MEANINGS }, modifier = Modifier.fillMaxWidth().testTag("book_index")) { Text("فهرس الموضوعات والأبواب") }
-        if (chrome && !thematic) Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier
+        if (thematic) TextButton(onClick = { vm.tab = Tab.MEANINGS }, modifier = Modifier.fillMaxWidth()
+            .offset { androidx.compose.ui.unit.IntOffset(0, (shift * 90.dp.toPx()).roundToInt()) }
+            .alpha(1f - shift).testTag("book_index")) { Text("فهرس الموضوعات والأبواب") }
+        if (!thematic) Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier
             .offset { androidx.compose.ui.unit.IntOffset(0, (shift * 90.dp.toPx()).roundToInt()) }
             .alpha(1f - shift)) {
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp).testTag("letters")) {
@@ -915,22 +917,19 @@ fun ContinuousBook(vm: MainViewModel, modifier: Modifier) {
     LaunchedEffect(vm.browseGeneration, firstRow?.id, lastRow?.id) { kotlinx.coroutines.delay(150); vm.browseViewport(firstRow, lastRow) }
     if (rows.isEmpty()) { Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Text("…", color = MaterialTheme.colorScheme.onSurfaceVariant) }; return }
     Box(modifier) {
-    // الشريطان يظهران ويختفيان مع اتجاه التمرير: نزولًا يختفيان، صعودًا يعودان
-    LaunchedEffect(state) {
-        var last = -1
-        snapshotFlow { state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset }.collect { (i, o) ->
-            val pos = i * 1000000 + o
-            if (last >= 0) {
-                val dPx = (pos - last).toFloat()
-                // الشريط يخرج مع النزول ويعود مع الصعود بنفس حركة الإصبع، والصفحة لا تُعاد تنسيقها
-                val dDp = with(density) { dPx.toDp().value }
-                if (i == 0 && o < 8) vm.chromeShift = 0f
-                else vm.slideChrome(dDp / 90f)
+    // Follow actual scroll deltas, even when the first visible grid item changes.
+    val bookChrome = remember(vm, density) {
+        object : NestedScrollConnection {
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                val upAtEdge = available.y.coerceAtLeast(0f)
+                val shift = with(density) { (consumed.y + upAtEdge).toDp().value }
+                if (shift != 0f) vm.slideChrome(-shift / 90f)
+                return Offset.Zero
             }
-            last = pos
         }
     }
-    androidx.compose.foundation.lazy.grid.LazyVerticalGrid(androidx.compose.foundation.lazy.grid.GridCells.Fixed(cols), Modifier.testTag("browse_book"),
+    androidx.compose.foundation.lazy.grid.LazyVerticalGrid(androidx.compose.foundation.lazy.grid.GridCells.Fixed(cols),
+        Modifier.testTag("browse_book").nestedScroll(bookChrome),
         state = state, contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         var prevKey = ""
         var prevSection = ""

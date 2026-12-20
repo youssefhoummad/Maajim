@@ -636,11 +636,9 @@ for pack in ['mukhassas', 'fiqhlugha']:
     assert by_id('book_banner'), pack + ' topic banner'
     assert not by_id('letters'), pack + ' has no alphabet strip'
     shot('28-thematic-' + pack); no_indic_digits()
-    tap(by_id('browse_item')[0]); time.sleep(1)
-    assert not by_id('book_footer') and not by_id('book_index'), 'thematic immersive hides chrome'
-    shot('29-immersive-' + pack)
-    tap(by_id('browse_item')[0]); time.sleep(1)
-    assert by_id('book_footer') and by_id('book_index'), 'thematic tap restores chrome'
+    tap(by_id('browse_item')[0])
+    assert by_id('browse_book') and not by_id('entry_body'), 'a tap stays in the thematic book'
+    assert by_id('book_footer') and by_id('book_index'), 'a tap leaves the thematic bars in place'
 # book browse: one entry per page; السابقة/التالية walk the same dictionary, the letter bar jumps sections
 go(browse='lisan'); wait(lambda: by_id('browse_item'), 60, 'continuous book'); time.sleep(2)
 shot('17-browse'); no_indic_digits()
@@ -666,17 +664,10 @@ assert by_id('act_next'), 'browse next button'
 # landing on the system nav bar and sends the app home, which tells us nothing about the app. The
 # buttons are still asserted above, and the entry page's own prev/next is exercised later.
 tap(by_id('browse_mode')[0]); wait(lambda: by_id('browse_item'), 30, 'back to continuous')
-# immersive reading: a light tap on the book text hides the bars, another tap brings them back
-tap(by_id('browse_item')[0]); time.sleep(1)
-assert not by_id('browse_mode'), 'immersive hides the top bar'
-assert not by_id('letters'), 'immersive hides the letter bar'
-assert not by_id('nav_home'), 'immersive hides the bottom nav'
-assert not by_id('book_footer'), 'immersive hides the reading footer'
-shot('24-immersive'); no_indic_digits()
-tap(by_id('browse_item')[0]); time.sleep(1)
-assert by_id('browse_mode'), 'a second tap restores the bars'
-assert by_id('nav_home'), 'bottom nav is back'
-assert by_id('book_footer'), 'reading footer is back'
+# A plain tap must leave the book and its controls in place.
+tap(by_id('browse_item')[0])
+assert by_id('browse_book') and not by_id('entry_body'), 'a tap stays in the book'
+assert all(by_id(tag) for tag in ('browse_mode', 'letters', 'nav_home', 'book_footer')), 'a tap leaves the controls in place'
 # The reading path: the same entry reached by browsing the book, with the same cards.
 sh('am', 'force-stop', PKG); time.sleep(1)
 go(browse='lisan'); wait(lambda: by_id('browse_item'), 60, 'continuous book')
@@ -1498,9 +1489,7 @@ print('47-no-ayah: gold pixels on the first viewport:', g_wakhi)
 sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset')
 print('0.1.37: the ayah paragraph keeps its marks, and a page without an ayah is unchanged')
 
-# 0.1.38: the continuous book. A long press used to open the entry under the finger, which replaced the
-# page he was reading; it now does nothing. The headword itself carries the way in, and a tap anywhere
-# else on the row keeps toggling the chrome.
+# Continuous book: a plain tap is inert; long press selects text without opening an entry.
 sh('wm', 'size', '1080x2200'); sh('wm', 'density', '420'); time.sleep(3)
 sh('am', 'force-stop', PKG); time.sleep(1)
 go(browse='lisan'); wait(lambda: by_id('browse_book'), 60, 'the continuous book'); time.sleep(3)
@@ -1510,19 +1499,10 @@ assert rows, ('the book page draws rows', [t for t in texts() if t][:6])
 row = rows[1] if len(rows) > 1 else rows[0]
 rx1, ry1, rx2, ry2 = [int(v) for v in re.findall(r'\d+', row.get('bounds'))]
 cx, cy = (rx1 + rx2) // 2, (ry1 + ry2) // 2
-# a long press in the middle of a row: the page stays where it is
-sh('input', 'swipe', str(cx), str(cy), str(cx), str(cy), '1200'); time.sleep(2.5)
-assert not by_id('entry_body'), ('a long press opens nothing', [t for t in texts() if t][:6])
-assert by_id('browse_book'), ('the book is still the page after a long press', [t for t in texts() if t][:6])
-assert not by_id('compare_tab'), 'a long press does not open the comparison'
-shot('48-longpress-does-nothing')
-# 0.1.49: no headword target at all in the book view - nothing on the page answers a light tap
-assert not by_id('headword_open'), ('the book view carries no headword target', [t for t in texts() if t][:6])
-sh('input', 'tap', str(cx), str(cy)); time.sleep(2.5)
-assert by_id('browse_book'), ('a tap leaves the book where it is', [t for t in texts() if t][:6])
-assert by_id('browse_title'), 'the chrome is up again'
+assert not by_id('headword_open'), 'the book carries no headword target'
 # 0.1.49: a light tap does nothing at all in the book view
 sh('input', 'tap', str(cx), str(cy)); time.sleep(2.5)
+assert by_id('browse_book') and not by_id('entry_body'), 'a tap leaves the book where it is'
 assert by_id('browse_title'), ('a single tap leaves the chrome alone', [t for t in texts() if t][:6])
 shot('50-tap-body-does-nothing')
 # the bars slide away as the page moves down and come back as it moves up, the way a phone browser's
@@ -1540,15 +1520,15 @@ shot('51-scroll-down-hides-bars')
 sh('input', 'swipe', '540', '800', '540', '1500', '250'); time.sleep(2.0)
 assert not bar_gone('browse_title'), ('scrolling up brings the bars back', by_id('browse_title')[0].get('bounds') if by_id('browse_title') else 'missing')
 shot('52-scroll-up-shows-bars')
-# a long press selects the entry's text: the toolbar is the system's, so this prints what it finds
-sh('input', 'swipe', '540', '1500', '540', '900', '200'); time.sleep(1.0)
-sh('input', 'motionevent', 'DOWN', str(cx), str(cy))
-time.sleep(1.4)
-sh('input', 'motionevent', 'UP', str(cx), str(cy))
-time.sleep(1.5)
-sel = [t for t in texts() if t]
-print('after a long press on an entry:', sel[:8])
+# Use visible text inside a book row, not a coordinate saved before scrolling.
+row = next(r for r in by_id('browse_item') if any(n.get('text') for n in r.iter()))
+leaf = next(n for n in row.iter() if n.get('text'))
+x1, y1, x2, y2 = [int(v) for v in re.findall(r'\d+', leaf.get('bounds'))]
+x = x2 - min(32, (x2 - x1) // 2)
+y = y1 + min(24, (y2 - y1) // 2)
+sh('input', 'swipe', str(x), str(y), str(x), str(y), '1200')
+assert by_id('browse_book') and not by_id('entry_body'), 'long press stays in the book'
 shot('53-long-press-selects-entry')
 sh('input', 'keyevent', '4'); time.sleep(1)
 sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset')
-print('0.1.49: a tap does nothing, scrolling hides and shows the bars, the headword still opens its entry')
+print('0.1.49: a tap does nothing, scrolling hides and shows the bars, no headword target remains')
