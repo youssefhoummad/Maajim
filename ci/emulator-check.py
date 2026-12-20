@@ -1498,15 +1498,21 @@ assert g_ayah > 40, ('a name in the paragraph that carries an ayah is drawn gold
 # name shows, and the walk is reported so a page that stops short is visible in the log.
 others = [plain_ar(t) for t, b in seen_ayah + seen_more]
 def named(): return any(('الفراء' in t or 'الجوهري' in t or 'الكسايي' in t) for t in others)
-walked = 0
-for _ in range(20):
+def page(): return [(n.get('text') or '', n.get('bounds') or '') for n in nodes() if n.get('text')]
+# The page moves inside one 3,347-character paragraph, so the same text comes back at a new place:
+# what says the page has stopped is the position, not the text.
+walked, still = 0, 0
+last = page()
+for _ in range(30):
     if named(): break
     sh('input', 'swipe', '540', '1600', '540', '700', '250'); time.sleep(1.2)
     walked += 1
-    fresh = [plain_ar(t) for t in texts() if t]
-    if fresh == others[-len(fresh):] and walked > 3:
+    now = page()
+    still = still + 1 if now == last else 0
+    last = now
+    others += [plain_ar(t) for t in texts() if t]
+    if still >= 3:
         break
-    others += fresh
 print('entry walked', walked, 'screens before the scholar name showed' if named() else 'screens and the name never showed')
 assert named(), ('the entry keeps its other names', others[:6])
 print('46-ayah-paragraph: the entry still names al-Farra, al-Jawhari or al-Kisai further down:', True)
