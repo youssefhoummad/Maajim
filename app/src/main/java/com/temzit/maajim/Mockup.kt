@@ -10,6 +10,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -695,8 +697,8 @@ fun HistoryScreen(vm: MainViewModel) {
 
 /** Browse one dictionary entry by entry: السابقة/التالية walk the dictionary's own alphabetical order;
  *  the alphabet bar at the bottom jumps to a letter's first entry. Tapping the headword opens the full entry page.
- *  In the continuous book view a light tap on the text hides every bar for immersive reading (tap again to
- *  bring them back) and a long press on an entry opens its full page. */
+ *  In the continuous book view a light tap does nothing at all: scrolling down hides the top and bottom
+ *  bars and scrolling up brings them back, and a long press on an entry selects its text to copy. */
 @Composable
 fun BrowseScreen(vm: MainViewModel) {
     val p = vm.browsePack?.let { vm.pack(it) }
@@ -902,7 +904,20 @@ fun ContinuousBook(vm: MainViewModel, modifier: Modifier) {
     LaunchedEffect(vm.browseGeneration, firstRow?.id, lastRow?.id) { kotlinx.coroutines.delay(150); vm.browseViewport(firstRow, lastRow) }
     if (rows.isEmpty()) { Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Text("…", color = MaterialTheme.colorScheme.onSurfaceVariant) }; return }
     Box(modifier) {
-    androidx.compose.foundation.lazy.grid.LazyVerticalGrid(androidx.compose.foundation.lazy.grid.GridCells.Fixed(cols), Modifier.testTag("browse_book").pointerInput(Unit) { detectTapGestures(onTap = { vm.toggleImmersive() }) },
+    // الشريطان يظهران ويختفيان مع اتجاه التمرير: نزولًا يختفيان، صعودًا يعودان
+    LaunchedEffect(state) {
+        var last = -1
+        snapshotFlow { state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset }.collect { (i, o) ->
+            val pos = i * 1000000 + o
+            if (last >= 0) {
+                val d = pos - last
+                if (d > 12 && !vm.browseImmersive) vm.browseImmersive = true
+                else if (d < -12 && vm.browseImmersive) vm.browseImmersive = false
+            }
+            last = pos
+        }
+    }
+    androidx.compose.foundation.lazy.grid.LazyVerticalGrid(androidx.compose.foundation.lazy.grid.GridCells.Fixed(cols), Modifier.testTag("browse_book"),
         state = state, contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         var prevKey = ""
         var prevSection = ""
@@ -937,8 +952,9 @@ fun ContinuousBook(vm: MainViewModel, modifier: Modifier) {
                 val body = if (vm.showTashkeel) drawn.text else Normalizer.plain(drawn.text)
                 val more = drawn.truncated
                 Column(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp)
-                    .pointerInput(r.id) { detectTapGestures(onTap = { vm.toggleImmersive() }, onLongPress = { }) }
                     .testTag("browse_item"), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    // ضغطة واحدة لا تفعل شيئًا، والضغط الطويل يحدّد نص المادة ليُنسخ
+                    SelectionContainer {
                     EntryBody(
                         packId = vm.browsePack ?: "", body = body, headword = r.headword,
                         verified = remember(vm.browsePack, r.id) { vm.store.citations(vm.browsePack ?: "", r.id) },
@@ -950,6 +966,7 @@ fun ContinuousBook(vm: MainViewModel, modifier: Modifier) {
                         leadColor = MaterialTheme.colorScheme.primary, trailingEllipsis = more, spacing = 5.dp,
                         onHeadwordTap = { vm.open(vm.browsePack ?: "", r.id) },
                     )
+                    }
                     }
                 }
             }

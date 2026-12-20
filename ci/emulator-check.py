@@ -1526,11 +1526,26 @@ shot('49-headword-opens-entry')
 sh('input', 'keyevent', '4'); time.sleep(2.5)
 assert by_id('browse_book'), ('back returns to the book', [t for t in texts() if t][:6])
 assert by_id('browse_title'), 'the chrome is up again'
-# a tap on the body still toggles the chrome
+# 0.1.49: a light tap does nothing at all in the book view
 sh('input', 'tap', str(cx), str(cy)); time.sleep(2.5)
-assert not by_id('browse_title'), ('a tap on the body hides the chrome', [t for t in texts() if t][:6])
-shot('50-tap-body-toggles-chrome')
-sh('input', 'tap', str(cx), str(cy)); time.sleep(2.5)
-assert by_id('browse_title'), ('a second tap brings the chrome back', [t for t in texts() if t][:6])
+assert by_id('browse_title'), ('a single tap leaves the chrome alone', [t for t in texts() if t][:6])
+shot('50-tap-body-does-nothing')
+# scrolling down hides the top and bottom bars, scrolling up brings them back
+sh('input', 'swipe', '540', '1500', '540', '800', '250'); time.sleep(2.0)
+assert not by_id('browse_title'), ('scrolling down hides the bars', [t for t in texts() if t][:6])
+shot('51-scroll-down-hides-bars')
+sh('input', 'swipe', '540', '800', '540', '1500', '250'); time.sleep(2.0)
+assert by_id('browse_title'), ('scrolling up brings the bars back', [t for t in texts()][:6])
+shot('52-scroll-up-shows-bars')
+# a long press selects the entry's text: the toolbar is the system's, so this prints what it finds
+sh('input', 'swipe', '540', '1500', '540', '900', '200'); time.sleep(1.0)
+sh('input', 'motionevent', 'DOWN', str(cx), str(cy))
+time.sleep(1.4)
+sh('input', 'motionevent', 'UP', str(cx), str(cy))
+time.sleep(1.5)
+sel = [t for t in texts() if t]
+print('after a long press on an entry:', sel[:8])
+shot('53-long-press-selects-entry')
+sh('input', 'keyevent', '4'); time.sleep(1)
 sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset')
-print('0.1.38: the long press does nothing, the headword opens its entry, and the body still toggles the chrome')
+print('0.1.49: a tap does nothing, scrolling hides and shows the bars, the headword still opens its entry')
