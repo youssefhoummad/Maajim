@@ -476,13 +476,13 @@ if by_id('compare_tab'):
     sh('input', 'motionevent', 'UP', str(_cx), str(_cy + 210))
     wait(lambda: front_card_text() not in ('', first), 15, 'the swap brings another card to the front')
     shot('06b-compare-after-swap')
-    second = front_card_text()
-    # a tap on a card behind still brings it to the front
+    # a tap on a card opens its entry (the deck fans on a drag; a tap is still a tap)
     b = [int(x) for x in re.findall(r'\d+', by_id('cmp_card')[0].get('bounds') or '')]
-    sh('input', 'tap', str((b[0] + b[2]) // 2), str(b[1] + 40))
-    wait(lambda: front_card_text() not in ('', second), 12, 'a tap on a card behind brings it to the front')
-    shot('06c-compare-after-tap')
-    tap(by_id('compare_tab')[0])
+    sh('input', 'tap', str((b[0] + b[2]) // 2), str(b[1] + 60))
+    wait(lambda: by_id('entry_body'), 25, 'a tap on a card opens its entry')
+    shot('06c-compare-tap-opens')
+    tap(by_id('entry_back')[0]); time.sleep(1.5)
+    if by_id('compare_tab'): tap(by_id('compare_tab')[0])
 assert not by_id('fav_toggle'), 'favorite icon removed from top bar'
 # open the ⋮ menu and photograph it (evidence that مفضلة lives there); popups are invisible to uiautomator, so no item tap
 tap(by_id('entry_more')[0]); time.sleep(2); shot('05b-entry-menu')
@@ -1273,10 +1273,10 @@ def upgrade_path(candidate='app.apk'):
     subprocess.run(['adb', 'root'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     subprocess.run(['adb', 'wait-for-device'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(3)
-    old = 'Maajim-0.1.43.apk'
+    old = 'Maajim-0.1.45.apk'
     if not os.path.exists(old):
         urllib.request.urlretrieve(
-            'https://github.com/youssefhoummad/Maajim-assets/releases/download/v0.1.43/Maajim-0.1.43.apk', old)
+            'https://github.com/youssefhoummad/Maajim-assets/releases/download/v0.1.45/Maajim-0.1.45.apk', old)
     subprocess.run(['adb', 'uninstall', PKG], check=False, stdout=subprocess.DEVNULL)
     time.sleep(2)
     subprocess.run(['adb', 'install', '-r', old], check=True, stdout=subprocess.DEVNULL)

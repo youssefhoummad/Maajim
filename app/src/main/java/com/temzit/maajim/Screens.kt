@@ -25,6 +25,10 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Spring
 import kotlin.math.roundToInt
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -314,75 +318,103 @@ private fun NavTab(label: String, icon: androidx.compose.ui.graphics.vector.Imag
 
 fun cite(e: EntryDetail) = "${e.packTitle}، ${e.author}، " + (if (e.path.isNotEmpty()) "«${e.headword}»" else "مادة «${e.headword}»") + (if (e.page > 0) "، ج ${e.vol} ص ${e.page}" else "")
 
+/** One value sampled across the four slots of the reference deck: front, then each card behind. */
+private fun deckValue(a: Float, b: Float, c: Float, d: Float, t: Float): Float {
+    val x = (t.coerceIn(0f, 1f)) * 3f
+    val i = x.toInt().coerceAtMost(2)
+    val f = x - i
+    return when (i) {
+        0 -> a + (b - a) * f
+        1 -> b + (c - b) * f
+        else -> c + (d - c) * f
+    }
+}
+
 /**
- * The entries of the same root in other dictionaries, stacked: the front card is whole at the bottom,
- * the ones behind peek above it, each raised a little, smaller and fainter. The stack does not slide as
- * a whole: dragging the front card down swaps the order, so the card below it becomes the front and the
- * card that was front goes to the bottom of the stack; dragging up brings the bottom card forward. A
- * tap on a card behind brings it to the front, and a tap on the front card opens its entry.
+ * The entries of the same root in other dictionaries, drawn as the deck of the reference: at rest the
+ * front card is whole at the top, the ones behind step down a little, shrink, dim and tilt, so a thin
+ * sliver of each shows at the bottom. While a finger is on the deck it fans into an arc and the card
+ * under the finger lifts and comes forward; on release everything settles back. Dragging down still
+ * reorders the deck: the front card goes to the bottom and the next one becomes the front.
  */
 @Composable
 fun CompareStack(vm: MainViewModel) {
     val hits = vm.compareHits
     if (hits.isEmpty()) return
     val keys = hits.map { it.packId to it.entryId }
-    // الترتيب من الخلف إلى المقدَّمة: آخر القائمة هي البطاقة الظاهرة كاملة
+    // order[0] هي البطاقة المقدَّمة
     var order by remember(keys) { mutableStateOf(keys.indices.toList()) }
-    val cardHeight = 196.dp
-    // الشريط الظاهر من كل بطاقة خلفية يكفي لسطرها الأخضر واسم معجمها فقط، فلا يُرى غلاف مقصوص
-    val peek = 42.dp
-    val step = with(LocalDensity.current) { 60.dp.toPx() }
-    var dragging by remember(keys) { mutableStateOf(false) }
+    var fingerDown by remember(keys) { mutableStateOf(false) }
     var dragAcc by remember(keys) { mutableStateOf(0f) }
-    val offsetY by animateFloatAsState(
-        targetValue = if (dragging) dragAcc else 0f,
-        animationSpec = if (dragging) snap() else spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow),
-        label = "stackDrag",
-    )
-    Column(
-        Modifier.fillMaxWidth()
+    val cardHeight = 196.dp
+    val step = with(LocalDensity.current) { 60.dp.toPx() }
+    val move = tween<Float>(800, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f))
+    val dim = tween<Float>(600)
+    BoxWithConstraints(
+        Modifier.fillMaxWidth().height(238.dp)
             .pointerInput(keys, order) {
                 detectVerticalDragGestures(
-                    onDragStart = { dragging = true; dragAcc = 0f },
+                    onDragStart = { fingerDown = true; dragAcc = 0f },
                     onDragEnd = {
-                        // إلى الأسفل: المقدَّمة تهبط إلى آخر الكومة والتي تحتها تتقدّم. وإلى الأعلى بالعكس
-                        if (dragAcc > step) order = listOf(order.last()) + order.dropLast(1)
-                        else if (dragAcc < -step) order = order.drop(1) + order.first()
-                        dragging = false
+                        if (dragAcc > step) order = order.drop(1) + order.first()
+                        else if (dragAcc < -step) order = listOf(order.last()) + order.dropLast(1)
+                        fingerDown = false
                         dragAcc = 0f
                     },
-                    onDragCancel = { dragging = false; dragAcc = 0f },
+                    onDragCancel = { fingerDown = false; dragAcc = 0f },
                 ) { change, dy ->
                     change.consume()
                     dragAcc += dy
                 }
-            },
-        verticalArrangement = Arrangement.spacedBy(-(cardHeight - peek)),
+            }
     ) {
-        order.forEachIndexed { drawIndex, i ->
+        // الفتحة تتسع للبطاقات على شاشة الهاتف: أقصى انزياح للطرفين يبقيها داخل العرض
+        val fanOuterScale = 0.62f
+        val outerX = (maxWidth.value / 2f) - (maxWidth.value * fanOuterScale / 2f) - 6f
+        val n = order.size
+        val dragDp = with(LocalDensity.current) { dragAcc.toDp().value }
+        order.forEachIndexed { depth, i ->
             val h = hits[i]
-            val depth = order.size - 1 - drawIndex
-            val isFront = depth == 0
+            val t = if (n <= 1) 0f else depth.toFloat() / (n - 1)
+            val lifted = fingerDown && depth == 0
+            // السكون
+            val restScale = deckValue(1.000f, 0.970f, 0.942f, 0.915f, t)
+            val restY = deckValue(0f, 9.7f, 18.8f, 27.5f, t)
+            val restRot = deckValue(-3f, 2f, -2f, 3f, t)
+            val restBright = deckValue(1f, 0.85f, 0.72f, 0.60f, t)
+            // الفتح: قوس، والطرفان أعلى وأميل
+            val fanScale = deckValue(0.66f, 0.68f, 0.68f, 0.66f, t)
+            val fanX = deckValue(-outerX, -outerX * 0.33f, outerX * 0.33f, outerX, t)
+            val fanY = deckValue(-14f, 8f, 8f, -14f, t)
+            val fanRot = deckValue(-10f, -3f, 3f, 10f, t)
+            val targetScale = if (fingerDown) fanScale * (if (lifted) 1.06f else 1f) else restScale
+            val targetX = if (fingerDown) fanX else 0f
+            val targetY = (if (fingerDown) fanY else restY) + (if (lifted) -20f else 0f)
+            val targetRot = if (fingerDown) fanRot else restRot
+            val targetBright = if (fingerDown) 1f else restBright
+            val sx by animateFloatAsState(targetScale, move, label = "sx$depth")
+            val tx by animateFloatAsState(targetX, move, label = "tx$depth")
+            val ty by animateFloatAsState(targetY + (if (lifted) dragDp else 0f), move, label = "ty$depth")
+            val rz by animateFloatAsState(targetRot, move, label = "rz$depth")
+            val br by animateFloatAsState(targetBright, dim, label = "br$depth")
             Card(
-                onClick = {
-                    if (isFront) vm.open(h.packId, h.entryId)
-                    else order = order.filter { it != i } + i
-                },
+                onClick = { vm.open(h.packId, h.entryId) },
                 shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = if (lifted) 16.dp else 8.dp),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
                 modifier = Modifier.fillMaxWidth().height(cardHeight)
                     .graphicsLayer {
-                        val s = 1f - depth * 0.035f
-                        scaleX = s; scaleY = s; alpha = 1f - depth * 0.13f
-                        translationY = if (isFront) offsetY else 0f
+                        translationX = tx.dp.toPx()
+                        translationY = ty.dp.toPx()
+                        scaleX = sx; scaleY = sx
+                        rotationZ = rz
                     }
+                    .zIndex(if (lifted) 100f else (n - depth).toFloat())
                     .testTag("cmp_card"),
             ) {
                 Box {
                     Column(Modifier.padding(14.dp)) {
-                        // اسم المعجم في أعلى يسار البطاقة
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                             Text(h.packTitle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("cmp_name"))
@@ -402,13 +434,14 @@ fun CompareStack(vm: MainViewModel) {
                             }
                         }
                     }
-                    // إطار أخضر على الحافة العلوية لكل بطاقة: كل شريط ظاهر يصير سطراً أخضر واسم معجمه،
-                    // والقاعدة نفسها للجميع — المقدَّمة أوضح لأنها وحدها غير باهتة
                     Box(
                         Modifier.align(Alignment.TopCenter).fillMaxWidth().height(3.dp)
                             .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
                             .background(MaterialTheme.colorScheme.primary)
                     )
+                    // العتمة مع العمق: البطاقات الخلفية أخفت، والمقدَّمة وحدها بلا غشاء
+                    val scrim = ((1f - br) * 0.5f).coerceIn(0f, 0.25f)
+                    if (scrim > 0.004f) Box(Modifier.matchParentSize().clip(RoundedCornerShape(16.dp)).background(Color.Black.copy(alpha = scrim)))
                 }
             }
         }
