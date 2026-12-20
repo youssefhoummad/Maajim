@@ -180,6 +180,20 @@ sh('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1')
 go()
 wait(lambda: any('معاجم، كلها على جهازك' in t or ' معاجم' in t and 'مادة في' in t for t in texts()), 360, 'packs installed')
 shot('01-home')
+# ما تحمله نسخة الهاتف من القاموس المحيط: كلمةٌ يشملها ملف الحزمة المشحون لا تعود من البحث، فاقرأ
+# الحزمة المثبَّتة نفسها بدل التخمين - العدد، والكلمات الثلاث التي تنجح وتفشل
+try:
+    print('adb root:', adb('root'))
+    adb('wait-for-device'); time.sleep(4)   # adbd restarts as root, and the next command has to wait for it
+    adb('pull', '/data/data/%s/files/packs/qamus.db' % PKG, '/tmp/qamus_installed.db')
+    import sqlite3 as _sq
+    _d = _sq.connect('/tmp/qamus_installed.db')
+    print('installed qamus: %d entries' % _d.execute('select count(*) from entry').fetchone()[0])
+    for _w in ('مزقه', 'دحرض', 'الدغل'):
+        print('installed qamus has %s: %d' % (_w, _d.execute('select count(*) from entry where hw_norm=?', (_w,)).fetchone()[0]))
+    _d.close()
+except Exception as _e:
+    print('installed-pack inspection skipped:', _e)
 # The animated opening: its four phases as stills, in light and in dark, plus a cold-start recording.
 def cold_start(tag, night, phases):
     sh('cmd', 'uimode', 'night', night); time.sleep(4)
