@@ -32,7 +32,9 @@ android {
             signingConfig = if (System.getenv("MAAJIM_KEYSTORE") != null) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
         }
     }
-    sourceSets["main"].assets.srcDir(rootProject.file("build-packs"))
+    // A second build of the same app with no packs inside, for a download that is a few megabytes: the
+    // workflow passes -PnoPacks and the assets come from an empty directory instead.
+    sourceSets["main"].assets.srcDir(rootProject.file(if (project.hasProperty("noPacks")) "build-packs-empty" else "build-packs"))
     androidResources { noCompress += "maj" }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }

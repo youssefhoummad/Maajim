@@ -103,6 +103,22 @@ jobs:
           cp "$APK" "Maajim-$VN.apk"; echo "VN=$VN" >> "$GITHUB_ENV"
           ls -la Maajim-*.apk
           test $(stat -c %s Maajim-*.apk) -gt 30000000 || { echo 'packs not bundled'; exit 1; }
+      # the same app with no packs bundled: same package, same version, same key, so it installs over the
+      # full build and keeps favourites and history. Only the assets differ
+      - name: Build the APK without packs
+        env:
+          MAAJIM_KEYSTORE: ${{ runner.temp }}/maajim.keystore
+          MAAJIM_STORE_PASS: ${{ secrets.MAAJIM_STORE_PASS }}
+          MAAJIM_KEY_PASS: ${{ secrets.MAAJIM_KEY_PASS }}
+        run: |
+          mkdir -p build-packs-empty
+          gradle :app:assembleRelease -PnoPacks --no-daemon
+          VN=$(grep -m1 versionName app/build.gradle.kts | sed 's/.*"\(.*\)".*/\1/')
+          cp app/build/outputs/apk/release/app-release.apk "Maajim-$VN-no-packs.apk"
+          ls -la Maajim-*.apk
+          test $(stat -c %s "Maajim-$VN-no-packs.apk") -lt 20000000 || { echo 'the empty build still carries packs'; exit 1; }
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --print-certs "Maajim-$VN-no-packs.apk" | head -3
       - run: rm -f "$RUNNER_TEMP/maajim.keystore"
         if: always()
       - uses: actions/upload-artifact@v4
@@ -117,7 +133,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: signed-apk }
-      - run: cp Maajim-*.apk app.apk
+      # the device run installs the full build, the one with the packs inside
+      - run: cp "$(ls Maajim-*.apk | grep -v no-packs | head -1)" app.apk
       - run: pip install pillow      # the check reads the gold of the scholar names off the pixels
       - name: Enable KVM
         run: |
