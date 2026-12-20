@@ -977,7 +977,8 @@ fun ContinuousBook(vm: MainViewModel, modifier: Modifier) {
                         fam = entryFontOf(vm.entryFont, vm.customFont),
                         size = vm.entrySize.sp, lineHeight = (vm.entrySize * vm.lineSpacing).sp,
                         leadColor = MaterialTheme.colorScheme.primary, trailingEllipsis = more, spacing = 5.dp,
-                        onHeadwordTap = { vm.open(vm.browsePack ?: "", r.id) },
+                        // في وضع تصفح الكتاب لا عنوان ولا كلمة تُفتح: الضغط القصير لا يفعل شيئًا
+                        onHeadwordTap = null,
                     )
                     }
                     }

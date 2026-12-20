@@ -1516,15 +1516,10 @@ assert not by_id('entry_body'), ('a long press opens nothing', [t for t in texts
 assert by_id('browse_book'), ('the book is still the page after a long press', [t for t in texts() if t][:6])
 assert not by_id('compare_tab'), 'a long press does not open the comparison'
 shot('48-longpress-does-nothing')
-# the headword is its own target: a tap on it opens that entry
-hw = by_id('headword_open')
-assert hw, ('the headword carries a target of its own', [t for t in texts() if t][:6])
-hx1, hy1, hx2, hy2 = [int(v) for v in re.findall(r'\d+', hw[0].get('bounds'))]
-sh('input', 'tap', str((hx1 + hx2) // 2), str((hy1 + hy2) // 2)); time.sleep(3)
-assert by_id('entry_body'), ('a tap on the headword opens the entry', [t for t in texts() if t][:6])
-shot('49-headword-opens-entry')
-sh('input', 'keyevent', '4'); time.sleep(2.5)
-assert by_id('browse_book'), ('back returns to the book', [t for t in texts() if t][:6])
+# 0.1.49: no headword target at all in the book view - nothing on the page answers a light tap
+assert not by_id('headword_open'), ('the book view carries no headword target', [t for t in texts() if t][:6])
+sh('input', 'tap', str(cx), str(cy)); time.sleep(2.5)
+assert by_id('browse_book'), ('a tap leaves the book where it is', [t for t in texts() if t][:6])
 assert by_id('browse_title'), 'the chrome is up again'
 # 0.1.49: a light tap does nothing at all in the book view
 sh('input', 'tap', str(cx), str(cy)); time.sleep(2.5)
