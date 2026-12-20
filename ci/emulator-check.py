@@ -706,7 +706,10 @@ def open_lisan(q, pack='لسان العرب'):
         assert want is not None, ('the picker lists ' + pack,
                                   [row_label(r) for r in nodes() if (n.get('resource-id') or '').startswith('dict_')])
         tap(want)
-        wait(lambda: by_id('hit'), 25, 'the filtered results for ' + q)
+        # the old list is still on screen while the filter re-runs: wait until every card left names
+        # this dictionary, or the tap below opens an entry from another one
+        wait(lambda: texts_in('hit_source') and all(pack in t for t in texts_in('hit_source')), 30,
+             'the results narrowed to ' + pack)
     hits = by_id('hit')
     assert hits, ('no hits for ' + q, [t for t in texts()][:8])
     tap(hits[0])
@@ -1128,7 +1131,10 @@ def open_lisan(q, pack='لسان العرب'):
         assert want is not None, ('the picker lists ' + pack,
                                   [row_label(r) for r in nodes() if (n.get('resource-id') or '').startswith('dict_')])
         tap(want)
-        wait(lambda: by_id('hit'), 25, 'the filtered results for ' + q)
+        # the old list is still on screen while the filter re-runs: wait until every card left names
+        # this dictionary, or the tap below opens an entry from another one
+        wait(lambda: texts_in('hit_source') and all(pack in t for t in texts_in('hit_source')), 30,
+             'the results narrowed to ' + pack)
     hits = by_id('hit')
     assert hits, ('no hits for ' + q, [t for t in texts()][:8])
     tap(hits[0])
