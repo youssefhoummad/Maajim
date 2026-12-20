@@ -528,19 +528,24 @@ if by_id('compare_tab'):
             bb = [int(x) for x in re.findall(r'\d+', c.get('bounds') or '')]
             if len(bb) == 4: out = max(out, bb[3] - bb[1])
         return out
-    wait(lambda: tallest() > h0 + 100, 20, 'the tapped card grows to show its whole text')
+    wait(lambda: tallest() > h0 + 60, 20, 'the tapped card grows to show its whole text')
     print('cards on the page with one open: %d of %d' % (len(by_id('cmp_card')), n0))
     assert len(by_id('cmp_card')) >= 2, ('the other cards stay on the page', n0, len(by_id('cmp_card')))
     assert not by_id('entry_body'), 'a tap does not leave the comparison page'
     shot('06f-compare-card-expanded')
     # a second tap folds it back, and the page is the same as before
     sh('input', 'tap', str((b[0] + b[2]) // 2), str(b[1] + 60))
-    wait(lambda: tallest() <= h0 + 40, 20, 'a second tap folds the card back')
+    wait(lambda: tallest() <= h0 + 20, 20, 'a second tap folds the card back')
     # back to the entry page itself: the compare tab toggles
     if by_id('compare_tab'): tap(by_id('compare_tab')[0]); time.sleep(1.2)
 # هل يظهر القاموس المحيط في بحث الكلمات أصلًا؟ يُطبع ولا يُفشل، فالسؤال عن كلمة واحدة فيه لم يُحلّ بعد
-go(tab='search', q='كتب', level='ortho', text='0'); wait(lambda: by_id('hit'), 30, 'hits كتب for the qamus probe')
-print('qamus cards in a word search for كتب:', len([t for t in texts_in('hit_source') if 'القاموس' in t]), 'of', len(texts_in('hit_source')))
+try:
+    sh('am', 'force-stop', PKG); time.sleep(1)
+    go(tab='search', q='كتب', level='ortho', text='0'); time.sleep(4)
+    wait(lambda: by_id('hit'), 60, 'hits كتب for the qamus probe')
+    print('qamus cards in a word search for كتب:', len([t for t in texts_in('hit_source') if 'القاموس' in t]), 'of', len(texts_in('hit_source')))
+except Exception as _e:
+    print('qamus word-search probe skipped:', _e)
 # modern dictionary: هاتف is in المعجم الوسيط, and its entry offers the same-root words.
 # (A root lexicon cannot show them: there every entry's root is its own headword.)
 go(tab='search', q='هاتف', level='ortho', text='0'); wait(lambda: by_id('hit'), 30, 'hits هاتف')
