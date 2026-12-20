@@ -360,10 +360,9 @@ private fun deckValue(a: Float, b: Float, c: Float, d: Float, t: Float): Float {
  * sliver of each shows at the bottom. While a finger is on the deck it fans into an arc and the card
  * under the finger lifts and comes forward; on release everything settles back. Dragging down still
  * reorders the deck: the front card goes to the bottom and the next one becomes the front.
- */
-@Composable
-/** The deck itself: the order and the finger come from the page's drag surface, so a drag anywhere on
- *  it - not only on a card - turns the deck. */
+ *
+ *  The order and the finger come from the page's drag surface, so a drag anywhere on it - not only on
+ *  a card - turns the deck. */
 @Composable
 fun CompareStack(vm: MainViewModel, order: List<Int>, fingerDown: Boolean, dragAcc: Float) {
     val hits = vm.compareHits
