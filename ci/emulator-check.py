@@ -1448,3 +1448,20 @@ sh('input', 'tap', str(cx), str(cy)); time.sleep(2.5)
 assert by_id('browse_title'), ('a second tap brings the chrome back', [t for t in texts() if t][:6])
 sh('wm', 'size', 'reset'); sh('wm', 'density', 'reset')
 print('0.1.38: the long press does nothing, the headword opens its entry, and the body still toggles the chrome')
+
+# ---- the empty build: the same app with no dictionaries inside ----
+# A change that does not touch a pack should not cost a 52 MB download. The empty build is the same
+# app, package, version and key, so it installs over the full one and keeps favourites and history;
+# it also has to work as a fresh install, so the check wipes the app, installs it, and reads the
+# screen to see it say plainly that it holds no dictionaries.
+empty = sorted(p for p in os.listdir('.') if p.endswith('no-packs.apk'))
+if empty:
+    subprocess.run(['adb', 'uninstall', PKG], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    adb('install', empty[0])
+    assert 'android.permission.INTERNET' not in sh('dumpsys', 'package', PKG), 'INTERNET granted in the empty build'
+    go()
+    wait(lambda: any('لا توجد معاجم' in t for t in texts()), 180, 'the empty build says it holds no dictionaries')
+    shot('60-empty-build-no-dictionaries')
+    print('the empty build installs as a fresh app and says it holds no dictionaries: %s' % empty[0])
+else:
+    print('no empty build in the artifact, skipped the empty-build check')
