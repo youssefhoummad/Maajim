@@ -439,8 +439,7 @@ assert not by_id('fav_toggle'), 'favorite icon removed from top bar'
 # the ⋮ menu, photographed on this entry (popups are invisible to uiautomator, so no item tap)
 assert by_id('entry_more'), ('the entry carries its ⋮ menu', texts()[:8])
 tap(by_id('entry_more')[0]); time.sleep(2); shot('05b-entry-menu')
-sh('input', 'keyevent', '4'); time.sleep(1.2)   # close the menu
-sh('input', 'keyevent', '4'); time.sleep(1.5)   # leave the entry, back to the results
+sh('input', 'keyevent', '4'); time.sleep(1.5)   # close the menu and stay on the entry: the compare tab lives here
 if by_id('compare_tab'):
     tap(by_id('compare_tab')[0])
     wait(lambda: by_id('cmp_card'), 25, 'the comparison stack')
