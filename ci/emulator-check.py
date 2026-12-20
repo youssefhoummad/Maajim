@@ -1493,13 +1493,22 @@ assert any(CLOSED in t for t in para), ('the ayah closes after its last mark',
 assert g_ayah > 40, ('a name in the paragraph that carries an ayah is drawn gold', g_ayah, plain_ar(para[0])[:40])
 # the rest of the entry keeps its names: they sit further down the entry than the ayah paragraph, so the
 # page is walked until one of them shows rather than assumed to be on the first screen
+# the first paragraph of this entry is 3,347 characters on its own - one screenful and more - so a
+# fixed six swipes is a guess about the layout, not about the entry. The page is walked until the
+# name shows, and the walk is reported so a page that stops short is visible in the log.
 others = [plain_ar(t) for t, b in seen_ayah + seen_more]
-for _ in range(6):
-    if any(('الفراء' in t or 'الجوهري' in t or 'الكسايي' in t) for t in others):
-        break
+def named(): return any(('الفراء' in t or 'الجوهري' in t or 'الكسايي' in t) for t in others)
+walked = 0
+for _ in range(20):
+    if named(): break
     sh('input', 'swipe', '540', '1600', '540', '700', '250'); time.sleep(1.2)
-    others += [plain_ar(t) for t in texts() if t]
-assert any(('الفراء' in t or 'الجوهري' in t or 'الكسايي' in t) for t in others), ('the entry keeps its other names', others[:6])
+    walked += 1
+    fresh = [plain_ar(t) for t in texts() if t]
+    if fresh == others[-len(fresh):] and walked > 3:
+        break
+    others += fresh
+print('entry walked', walked, 'screens before the scholar name showed' if named() else 'screens and the name never showed')
+assert named(), ('the entry keeps its other names', others[:6])
 print('46-ayah-paragraph: the entry still names al-Farra, al-Jawhari or al-Kisai further down:', True)
 # the no-ayah page is here for the eye, against the same page from 0.1.36: its gold is proven above,
 # where the check walks the page to the name rather than trusting the first viewport
