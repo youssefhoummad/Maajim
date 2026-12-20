@@ -20,6 +20,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
@@ -352,8 +353,10 @@ private fun ComparePage(vm: MainViewModel, modifier: Modifier) {
                 detectVerticalDragGestures(
                     onDragStart = { fingerDown = true; dragAcc = 0f },
                     onDragEnd = {
-                        if (dragAcc > step) order = order.drop(1) + order.first()
-                        else if (dragAcc < -step) order = listOf(order.last()) + order.dropLast(1)
+                        if (open == null) {
+                            if (dragAcc > step) order = order.drop(1) + order.first()
+                            else if (dragAcc < -step) order = listOf(order.last()) + order.dropLast(1)
+                        }
                         fingerDown = false; dragAcc = 0f
                     },
                     onDragCancel = { fingerDown = false; dragAcc = 0f },
@@ -387,7 +390,7 @@ fun CompareStack(vm: MainViewModel, order: List<Int>, fingerDown: Boolean, dragA
     val moveDp = tween<androidx.compose.ui.unit.Dp>(800, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f))
     val dim = tween<Float>(600)
     val stageH by animateDpAsState(if (open == null) 238.dp else 430.dp, moveDp, label = "stage")
-    BoxWithConstraints(Modifier.fillMaxWidth().height(stageH)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().height(stageH).clipToBounds()) {
         // الفتحة تتسع للبطاقات على شاشة الهاتف: أقصى انزياح للطرفين يبقيها داخل العرض
         val fanOuterScale = 0.62f
         val outerX = (maxWidth.value / 2f) - (maxWidth.value * fanOuterScale / 2f) - 6f
@@ -409,11 +412,23 @@ fun CompareStack(vm: MainViewModel, order: List<Int>, fingerDown: Boolean, dragA
                 val fanX = deckValue(-outerX, -outerX * 0.33f, outerX * 0.33f, outerX, t)
                 val fanY = deckValue(-14f, 8f, 8f, -14f, t)
                 val fanRot = deckValue(-10f, -3f, 3f, 10f, t)
-                val targetScale = if (expanded) 1f else if (fingerDown) fanScale * (if (lifted) 1.06f else 1f) else restScale
-                val targetX = if (expanded || !fingerDown) 0f else fanX
-                val targetY = if (expanded) 0f else (if (fingerDown) fanY else restY) + (if (lifted) -20f else 0f)
-                val targetRot = if (expanded) 0f else if (fingerDown) fanRot else restRot
-                val targetBright = if (expanded || fingerDown) 1f else restBright
+                // بطاقة مفتوحة: الباقي يتراجع تحتها ويبقى ظاهرًا في شريط أسفلها
+                val openTop = stageH.value - 64f
+                val targetScale = when {
+                    expanded -> 1f
+                    open != null -> 0.94f
+                    fingerDown -> fanScale * (if (lifted) 1.06f else 1f)
+                    else -> restScale
+                }
+                val targetX = if (expanded || open != null || !fingerDown) 0f else fanX
+                val targetY = when {
+                    expanded -> 0f
+                    open != null -> openTop + 6f + depth * 9f
+                    fingerDown -> fanY + (if (lifted) -20f else 0f)
+                    else -> restY
+                }
+                val targetRot = if (expanded || open != null) 0f else if (fingerDown) fanRot else restRot
+                val targetBright = if (expanded || fingerDown || open != null) 1f else restBright
                 val sx by animateFloatAsState(targetScale, move, label = "sx$i")
                 val tx by animateFloatAsState(targetX, move, label = "tx$i")
                 val ty by animateFloatAsState(targetY + (if (lifted) dragDp else 0f), move, label = "ty$i")
@@ -428,7 +443,7 @@ fun CompareStack(vm: MainViewModel, order: List<Int>, fingerDown: Boolean, dragA
                     elevation = CardDefaults.cardElevation(defaultElevation = if (lifted || expanded) 16.dp else 8.dp),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
                     modifier = Modifier.fillMaxWidth()
-                        .height(if (expanded) stageH - 24.dp else cardHeight)
+                        .height(if (expanded) stageH - 64.dp else cardHeight)
                         .graphicsLayer {
                             translationX = tx.dp.toPx()
                             translationY = ty.dp.toPx()
