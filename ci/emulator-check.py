@@ -1676,8 +1676,10 @@ go(browse='lisan'); wait(lambda: by_id('browse_item'), 60, 'the continuous book'
 tap(by_id('browse_mode')[0]); wait(lambda: by_id('browse_headword'), 45, 'entry by entry')
 def head(): return (by_id('browse_headword') or [{}])[0].get('text') or ''
 def neigh(tag):
+    # الزر يحمل الوسم، والكلمة على نصٍّ داخله: تُقرأ من داخل حدوده لا من عقدته
     ns = by_id(tag)
-    return (ns[0].get('text') or '') if ns else ''
+    return row_label(ns[0]) if ns else ''
+wait(lambda: neigh('act_next') and neigh('act_prev'), 30, 'both neighbours named')
 h0, nxt, prv = head(), neigh('act_next'), neigh('act_prev')
 assert h0 and nxt and prv, ('the page shows both neighbours', h0, prv, nxt)
 sh('input', 'swipe', '200', '1100', '900', '1100', '300'); time.sleep(2)
