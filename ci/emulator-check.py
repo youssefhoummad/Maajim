@@ -1708,16 +1708,18 @@ sh('mkdir', '-p', '/sdcard/Download')
 urllib.request.urlretrieve('https://github.com/youssefhoummad/Maajim-assets/releases/download/qamus-rev6/qamus-rev6.maj', '/tmp/qamus-rev6.maj')
 adb('push', '/tmp/qamus-rev6.maj', '/sdcard/Download/qamus-rev6.maj')
 sh('cp', '/sdcard/Download/qamus-rev6.maj', '/sdcard/Download/notes.txt')
-offered = sh('cmd', 'package', 'query-activities', '-a', 'android.intent.action.VIEW',
+# مدير الملفات يفتح الملف بقصد VIEW ضمني: يحلّه النظام إلى تطبيقنا
+offered = sh('cmd', 'package', 'resolve-activity', '--brief', '-a', 'android.intent.action.VIEW',
              '-d', 'file:///sdcard/Download/qamus-rev6.maj', '-t', '*/*')
+print('resolve .maj:', offered.replace('\n', ' ')[:200])
 assert PKG in offered, ('Maajim is offered for a .maj file', offered[:400])
-other = sh('cmd', 'package', 'query-activities', '-a', 'android.intent.action.VIEW',
+other = sh('cmd', 'package', 'resolve-activity', '--brief', '-a', 'android.intent.action.VIEW',
            '-d', 'file:///sdcard/Download/notes.txt', '-t', 'text/plain')
+print('resolve .txt:', other.replace('\n', ' ')[:200])
 assert PKG not in other, ('and not for a text file', other[:400])
 sh('am', 'force-stop', PKG); time.sleep(1)
 sh('am', 'start', '-W', '-a', 'android.intent.action.VIEW',
-   '-d', 'file:///sdcard/Download/qamus-rev6.maj', '-t', 'application/octet-stream',
-   '-n', PKG + '/.MainActivity')
+   '-d', 'file:///sdcard/Download/qamus-rev6.maj', '-t', '*/*')
 wait(lambda: any('تم تثبيت' in t for t in texts()), 120, 'the pack installs from the opened file')
 shot('57-maj-opened-installs')
 sh('am', 'force-stop', PKG); time.sleep(1)
