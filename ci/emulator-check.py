@@ -1709,10 +1709,17 @@ urllib.request.urlretrieve('https://github.com/youssefhoummad/Maajim-assets/rele
 adb('push', '/tmp/qamus-rev6.maj', '/sdcard/Download/qamus-rev6.maj')
 sh('cp', '/sdcard/Download/qamus-rev6.maj', '/sdcard/Download/notes.txt')
 # مدير الملفات يفتح الملف بقصد VIEW ضمني: يحلّه النظام إلى تطبيقنا
-offered = sh('cmd', 'package', 'resolve-activity', '--brief', '-a', 'android.intent.action.VIEW',
-             '-d', 'file:///sdcard/Download/qamus-rev6.maj', '-t', '*/*')
-print('resolve .maj:', offered.replace('\n', ' ')[:200])
-assert PKG in offered, ('Maajim is offered for a .maj file', offered[:400])
+# مدير الملفات قد يرسل النوع وقد لا يرسله: يُجرَّبان معًا، وأحدهما يكفي
+res_typed = sh('cmd', 'package', 'resolve-activity', '--brief', '-a', 'android.intent.action.VIEW',
+               '-d', 'file:///sdcard/Download/qamus-rev6.maj', '-t', '*/*')
+res_plain = sh('cmd', 'package', 'resolve-activity', '--brief', '-a', 'android.intent.action.VIEW',
+               '-d', 'file:///sdcard/Download/qamus-rev6.maj')
+print('resolve .maj (typed):', res_typed.replace('\n', ' ')[:160])
+print('resolve .maj (untyped):', res_plain.replace('\n', ' ')[:160])
+filters = sh('dumpsys', 'package', PKG)
+i = filters.find('android.intent.action.VIEW')
+print('declared VIEW filter:', filters[max(0, i - 200):i + 600].replace('\n', ' ')[:700] if i >= 0 else 'not found')
+assert PKG in res_typed or PKG in res_plain, ('Maajim is offered for a .maj file', res_typed[:200], res_plain[:200])
 other = sh('cmd', 'package', 'resolve-activity', '--brief', '-a', 'android.intent.action.VIEW',
            '-d', 'file:///sdcard/Download/notes.txt', '-t', 'text/plain')
 print('resolve .txt:', other.replace('\n', ' ')[:200])

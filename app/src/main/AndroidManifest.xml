@@ -23,10 +23,17 @@
                  ومزوّد المستندات (محتوى content، وهو لا يحمل اسم الملف فيُطابَق بنوعه). الأنواع
                  أدناه هي ما يصل به الملف من تلك المصادر، والتطبيق يتحقق من الحزمة نفسها بعدها:
                  ما ليس حزمة يُعطي «ملف غير صالح» ولا يُثبَّت. -->
+            <!-- مدير الملفات يرسل file بلا نوع أحيانًا وبالنوع أحيانًا: فلتران، أحدهما بلا نوع -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
-                <data android:scheme="file" android:mimeType="*/*" android:pathPattern=".*.maj" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="file" android:host="*" android:pathPattern=".*maj" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="file" android:host="*" android:mimeType="*/*" android:pathPattern=".*maj" />
                 <data android:scheme="content" android:mimeType="application/octet-stream" />
                 <data android:scheme="content" android:mimeType="application/zip" />
                 <data android:scheme="content" android:mimeType="application/x-zip-compressed" />
