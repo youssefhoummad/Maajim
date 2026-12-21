@@ -1658,10 +1658,12 @@ wait(lambda: by_id('entry_body'), 60, 'the القاموس entry for إلى')
 assert by_id('cite_poetry'), ('the poem still draws its card', [t for t in texts() if t][:10])
 verse = None
 for _ in range(8):
-    verse = next((t for t in texts() if 'الصيام' in t and 'الليل' in t), None)
+    # the page is drawn pointed, so the words are looked for with the marks stripped - the same way
+    # every other assertion here reads the book
+    verse = next((t for t in texts() if 'الصيام' in plain_ar(t) and 'الليل' in plain_ar(t)), None)
     if verse: break
     sh('input', 'swipe', '540', '1600', '540', '700', '300'); time.sleep(1.2)
-assert verse, ('the verse stays on the page beside the poem', [t[:40] for t in texts() if t][:10])
+assert verse, ('the verse stays on the page beside the poem', [plain_ar(t)[:40] for t in texts() if t][:10])
 shot('54-qamus-ila-verse-and-poem')
 print('mixed entry: the poem card and the verse share the page')
 
