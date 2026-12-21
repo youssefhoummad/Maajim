@@ -1710,23 +1710,31 @@ adb('push', '/tmp/qamus-rev6.maj', '/sdcard/Download/qamus-rev6.maj')
 sh('cp', '/sdcard/Download/qamus-rev6.maj', '/sdcard/Download/notes.txt')
 # مدير الملفات يفتح الملف بقصد VIEW ضمني: يحلّه النظام إلى تطبيقنا
 # مدير الملفات قد يرسل النوع وقد لا يرسله: يُجرَّبان معًا، وأحدهما يكفي
-res_typed = sh('cmd', 'package', 'resolve-activity', '--brief', '-a', 'android.intent.action.VIEW',
-               '-d', 'file:///sdcard/Download/qamus-rev6.maj', '-t', '*/*')
-res_plain = sh('cmd', 'package', 'resolve-activity', '--brief', '-a', 'android.intent.action.VIEW',
-               '-d', 'file:///sdcard/Download/qamus-rev6.maj')
-print('resolve .maj (typed):', res_typed.replace('\n', ' ')[:160])
-print('resolve .maj (untyped):', res_plain.replace('\n', ' ')[:160])
+def resolve(*args):
+    return sh('cmd', 'package', 'resolve-activity', '--brief', '-a', 'android.intent.action.VIEW', *args)
+
+# مدير الملفات الحديث يرسل content من مزوّد المستندات مع النوع، والقديم يرسل file مع النوع.
+# أما رابط file بلا نوع فلا يمكن قصره على الامتداد في النظام: مطابقة المسار تشترط مضيفًا في
+# الفلتر، ورابط file لا مضيف له، وفلترٌ بلا مضيف يتجاهل المسار ويقبل كل ملف. فيُطبع ولا يُشترط.
+res_file_typed = resolve('-d', 'file:///sdcard/Download/qamus-rev6.maj', '-t', 'application/octet-stream')
+res_content_typed = resolve('-d', 'content://com.android.providers.downloads.documents/document/1', '-t', 'application/octet-stream')
+res_file_plain = resolve('-d', 'file:///sdcard/Download/notes.txt', '-t', 'text/plain')
+res_content_plain = resolve('-d', 'content://com.android.providers.downloads.documents/document/2', '-t', 'text/plain')
+res_file_untyped = resolve('-d', 'file:///sdcard/Download/qamus-rev6.maj')
+print('resolve .maj (file, typed):', res_file_typed.replace('\n', ' ')[:160])
+print('resolve .maj (content, typed):', res_content_typed.replace('\n', ' ')[:160])
+print('resolve .txt (file, typed):', res_file_plain.replace('\n', ' ')[:160])
+print('resolve .txt (content, typed):', res_content_plain.replace('\n', ' ')[:160])
+print('resolve .maj (file, no type, not required):', res_file_untyped.replace('\n', ' ')[:160])
 filters = sh('dumpsys', 'package', PKG)
 i = filters.find('android.intent.action.VIEW')
-print('declared VIEW filter:', filters[max(0, i - 200):i + 600].replace('\n', ' ')[:700] if i >= 0 else 'not found')
-assert PKG in res_typed or PKG in res_plain, ('Maajim is offered for a .maj file', res_typed[:200], res_plain[:200])
-other = sh('cmd', 'package', 'resolve-activity', '--brief', '-a', 'android.intent.action.VIEW',
-           '-d', 'file:///sdcard/Download/notes.txt', '-t', 'text/plain')
-print('resolve .txt:', other.replace('\n', ' ')[:200])
-assert PKG not in other, ('and not for a text file', other[:400])
+print('declared VIEW filter:', filters[max(0, i - 200):i + 1600].replace('\n', ' ')[:1600] if i >= 0 else 'not found')
+assert PKG in res_file_typed, ('Maajim is offered for a typed .maj file', res_file_typed[:300])
+assert PKG in res_content_typed, ('Maajim is offered for a .maj from a document provider', res_content_typed[:300])
+assert PKG not in res_file_plain and PKG not in res_content_plain, ('and not for a text file', res_file_plain[:200], res_content_plain[:200])
 sh('am', 'force-stop', PKG); time.sleep(1)
 sh('am', 'start', '-W', '-a', 'android.intent.action.VIEW',
-   '-d', 'file:///sdcard/Download/qamus-rev6.maj', '-t', '*/*')
+   '-d', 'file:///sdcard/Download/qamus-rev6.maj', '-t', 'application/octet-stream')
 wait(lambda: any('تم تثبيت' in t for t in texts()), 120, 'the pack installs from the opened file')
 shot('57-maj-opened-installs')
 sh('am', 'force-stop', PKG); time.sleep(1)
