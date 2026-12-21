@@ -1562,8 +1562,20 @@ assert not bar_gone('browse_title'), ('the bars start on screen', by_id('browse_
 # A swipe that lands on a card carrying its own gesture does not move the page, so the gesture is
 # repeated a few times and the count is printed: the assertion is unchanged, and a page that never
 # moves still fails, with the number of tries in the log.
+def under(x, y):
+    """What sits under the finger when the swipe starts: a card with its own gesture reads differently
+    from the page itself, and the difference is what the swipe count is telling us."""
+    for n in nodes():
+        b = [int(v) for v in re.findall(r'\d+', n.get('bounds') or '')]
+        if len(b) == 4 and b[0] <= x <= b[2] and b[1] <= y <= b[3]:
+            tag = (n.get('resource-id') or '').split('/')[-1]
+            t = plain_ar(n.get('text') or '')[:40]
+            if tag or t:
+                return tag + (' | ' + t if t else '')
+    return 'nothing named'
 def swipe_until(fn, a, b, tries=4):
     for i in range(tries):
+        print('  swipe', i + 1, 'starts on:', under(540, a))
         sh('input', 'swipe', '540', str(a), '540', str(b), '250'); time.sleep(1.5)
         if fn(): return i + 1
     return 0
