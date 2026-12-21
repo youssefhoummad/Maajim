@@ -1670,6 +1670,8 @@ print('mixed entry: the poem card and the verse share the page')
 # 2. The swipe between entries, both directions. The neighbour buttons carry the headword of the
 #    entry each one opens, so the swipe is checked against the name it must land on, not against
 #    "something changed".
+# التطبيق في المقدّمة على صفحة مادة: am start لا يعيد التوجيه، فيُغلق ويُفتح على التصفح
+sh('am', 'force-stop', PKG); time.sleep(1)
 go(browse='lisan'); wait(lambda: by_id('browse_item'), 60, 'the continuous book'); time.sleep(2)
 tap(by_id('browse_mode')[0]); wait(lambda: by_id('browse_headword'), 45, 'entry by entry')
 def head(): return (by_id('browse_headword') or [{}])[0].get('text') or ''
