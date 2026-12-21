@@ -1615,8 +1615,12 @@ def book_swipe(label, y0, y1, ms):
 gb = by_id('browse_book')
 print('browse_book:', gb[0].get('bounds') if gb else 'missing', 'scrollable',
       gb[0].get('scrollable') if gb else '?', '| rows drawn', len(by_id('browse_item')))
+# The gesture has to start inside the reading area itself: the book ends above the footer and the
+# letter bar, so a swipe from the bottom of the screen starts on the bars and never reaches the page.
+gx1, gy1, gx2, gy2 = [int(v) for v in re.findall(r'\d+', gb[0].get('bounds'))] if gb else (0, 200, 1080, 1300)
+print('  the reading area runs from y', gy1, 'to y', gy2)
 down = 0
-for i, (a, b, ms) in enumerate(((1500, 800, 250), (1500, 800, 900), (1600, 600, 400))):
+for i, (a, b, ms) in enumerate(((gy2 - 40, gy1 + 220, 250), (gy2 - 40, gy1 + 220, 900), (gy2 - 60, gy1 + 400, 400))):
     print('  swipe', i + 1, 'starts on:', under(540, a))
     if book_swipe('swipe %d' % (i + 1), a, b, ms): down = i + 1; break
 print('the bars slid away after', down, 'downward swipes')
@@ -1627,7 +1631,7 @@ except Exception as e:
     print('logcat read failed:', e)
 assert down, ('scrolling down slides the bars away', by_id('browse_title')[0].get('bounds') if by_id('browse_title') else 'gone')
 shot('51-scroll-down-hides-bars')
-up = swipe_until(lambda: not bar_gone('browse_title'), 800, 1500)
+up = swipe_until(lambda: not bar_gone('browse_title'), gy1 + 300, gy2 - 40)
 print('the bars came back after', up, 'upward swipes')
 assert up, ('scrolling up brings the bars back', by_id('browse_title')[0].get('bounds') if by_id('browse_title') else 'missing')
 shot('52-scroll-up-shows-bars')
