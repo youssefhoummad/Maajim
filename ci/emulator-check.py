@@ -1579,8 +1579,16 @@ def swipe_until(fn, a, b, tries=4):
         sh('input', 'swipe', '540', str(a), '540', str(b), '250'); time.sleep(1.5)
         if fn(): return i + 1
     return 0
+def first_row_top():
+    ns = by_id('browse_item')
+    if not ns: return None
+    b = [int(v) for v in re.findall(r'\d+', ns[0].get('bounds') or '')]
+    return b[1] if len(b) == 4 else None
+row_before = first_row_top()
 down = swipe_until(lambda: bar_gone('browse_title'), 1500, 800)
-print('the bars slid away after', down, 'downward swipes')
+row_after = first_row_top()
+print('the bars slid away after', down, 'downward swipes; the first row top went', row_before, '->', row_after,
+      'so the page', 'did not scroll' if row_before == row_after else 'did scroll')
 assert down, ('scrolling down slides the bars away', by_id('browse_title')[0].get('bounds') if by_id('browse_title') else 'gone')
 shot('51-scroll-down-hides-bars')
 up = swipe_until(lambda: not bar_gone('browse_title'), 800, 1500)
