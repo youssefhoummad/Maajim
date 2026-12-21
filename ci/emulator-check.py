@@ -1583,19 +1583,48 @@ def swipe_until(fn, a, b, tries=4):
         sh('input', 'swipe', '540', str(a), '540', str(b), '250'); time.sleep(1.5)
         if fn(): return i + 1
     return 0
-def first_row_top():
-    ns = by_id('browse_item')
-    if not ns: return None
-    # the row's own words, not only its top edge: a page that scrolled shows a different entry at
-    # the same offset, and an edge alone cannot tell those apart
-    b = [int(v) for v in re.findall(r'\d+', ns[0].get('bounds') or '')]
-    t = plain_ar((ns[0].get('text') or '')[:24])
-    return (b[1] if len(b) == 4 else None, t)
-row_before = first_row_top()
-down = swipe_until(lambda: bar_gone('browse_title'), 1500, 800)
-row_after = first_row_top()
-print('the bars slid away after', down, 'downward swipes; the first row went', row_before, '->', row_after,
-      'so the page', 'did not scroll' if row_before == row_after else 'did scroll')
+# The first viewport of this book is a single entry taller than the screen, so no node's bounds can
+# say whether the page moved: uiautomator clips them to the screen and the row stays the first row.
+# The pixels say it, and the bands say which part moved - the reading area, or the bars.
+def raw_screen():
+    data = subprocess.check_output(['adb', 'exec-out', 'screencap'])
+    w = int.from_bytes(data[0:4], 'little'); h = int.from_bytes(data[4:8], 'little')
+    return w, h, data[len(data) - w * h * 4:]
+def band_changed(before, after, y0, y1):
+    w, h, pa = before; _, _, pb = after
+    if len(pa) != w * h * 4 or len(pa) != len(pb): return -1.0
+    y0, y1 = max(0, y0), min(h, y1)
+    tot = hit = 0
+    for y in range(y0, y1, 4):
+        s = y * w * 4
+        ra, rb = pa[s:s + w * 4], pb[s:s + w * 4]
+        for x in range(0, w * 4, 16):
+            tot += 1
+            if ra[x:x + 4] != rb[x:x + 4]: hit += 1
+    return hit / max(1, tot)
+def book_swipe(label, y0, y1, ms):
+    before = raw_screen()
+    sh('input', 'swipe', '540', str(y0), '540', str(y1), str(ms)); time.sleep(1.3)
+    after = raw_screen()
+    read = band_changed(before, after, 400, 1500) * 100
+    bar = band_changed(before, after, 60, 200) * 100
+    gone = bar_gone('browse_title')
+    print('  %s: %d->%d over %dms | reading band changed %.1f%% | top bar band changed %.1f%% | bar gone %s'
+          % (label, y0, y1, ms, read, bar, gone))
+    return gone
+gb = by_id('browse_book')
+print('browse_book:', gb[0].get('bounds') if gb else 'missing', 'scrollable',
+      gb[0].get('scrollable') if gb else '?', '| rows drawn', len(by_id('browse_item')))
+down = 0
+for i, (a, b, ms) in enumerate(((1500, 800, 250), (1500, 800, 900), (1600, 600, 400))):
+    print('  swipe', i + 1, 'starts on:', under(540, a))
+    if book_swipe('swipe %d' % (i + 1), a, b, ms): down = i + 1; break
+print('the bars slid away after', down, 'downward swipes')
+try:
+    print('--- scroll/chrome log ---')
+    print(sh('logcat', '-d', '-s', 'MaajimScroll:D', 'MaajimChrome:D', '*:S')[-2500:])
+except Exception as e:
+    print('logcat read failed:', e)
 assert down, ('scrolling down slides the bars away', by_id('browse_title')[0].get('bounds') if by_id('browse_title') else 'gone')
 shot('51-scroll-down-hides-bars')
 up = swipe_until(lambda: not bar_gone('browse_title'), 800, 1500)

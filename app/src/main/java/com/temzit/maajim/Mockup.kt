@@ -944,17 +944,23 @@ fun ContinuousBook(vm: MainViewModel, modifier: Modifier) {
     // الشريط يتبع تمرير الشبكة نفسها أيضًا: أي حركة للصفحة تحرّكه، أيًّا كان الطريق الذي سلكته اللمسة
     LaunchedEffect(state) {
         var last = state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset
+        var seen = 0
         androidx.compose.runtime.snapshotFlow { state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset }.collect { now ->
             val step = if (now.first != last.first) now.first - last.first else now.second - last.second
             last = now
+            seen++
+            if (seen % 6 == 1) android.util.Log.d("MaajimScroll", "grid " + now.first + "/" + now.second + " step " + step)
             if (step > 0) vm.slideChrome(0.25f) else if (step < 0) vm.slideChrome(-0.25f)
         }
     }
     val bookChrome = remember(vm, density) {
         object : NestedScrollConnection {
+            private var seen = 0
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
                 val upAtEdge = available.y.coerceAtLeast(0f)
                 val shift = with(density) { (consumed.y + upAtEdge).toDp().value }
+                seen++
+                if (seen % 6 == 1) android.util.Log.d("MaajimScroll", "post consumed " + consumed.y + " available " + available.y + " shift " + shift)
                 if (shift != 0f) vm.slideChrome(-shift / 90f)
                 return Offset.Zero
             }
