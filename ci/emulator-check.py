@@ -1679,16 +1679,27 @@ def neigh(tag):
     # الزر يحمل الوسم، والكلمة على نصٍّ داخله: تُقرأ من داخل حدوده لا من عقدته
     ns = by_id(tag)
     return row_label(ns[0]) if ns else ''
-wait(lambda: neigh('act_next') and neigh('act_prev'), 30, 'both neighbours named')
+# أول مادة في المعجم لا سابقة لها، وآخر مادة لا لاحقة لها: الصفحة تُسمّي ما هو موجود، والسحب
+# يُختبر في الاتجاه الذي له جار ثم يعود من حيث جاء
+wait(lambda: neigh('act_next') or neigh('act_prev'), 40, 'a neighbour named')
 h0, nxt, prv = head(), neigh('act_next'), neigh('act_prev')
-assert h0 and nxt and prv, ('the page shows both neighbours', h0, prv, nxt)
-sh('input', 'swipe', '200', '1100', '900', '1100', '300'); time.sleep(2)
-h1 = head(); shot('55-swipe-right-goes-next')
-assert h1 == nxt, ('a rightward swipe lands on the next entry', h0, nxt, h1)
-sh('input', 'swipe', '900', '1100', '200', '1100', '300'); time.sleep(2)
-h2 = head(); shot('56-swipe-left-goes-previous')
-assert h2 == h0, ('a leftward swipe comes back to the previous entry', h0, h2)
-print('swipe: right goes to', nxt, 'and left returns to', h0)
+assert h0 and (nxt or prv), ('the page names a neighbour', h0, prv, nxt)
+if nxt:
+    sh('input', 'swipe', '200', '1100', '900', '1100', '300'); time.sleep(2)
+    h1 = head(); shot('55-swipe-right-goes-next')
+    assert h1 == nxt, ('a rightward swipe lands on the next entry', h0, nxt, h1)
+    sh('input', 'swipe', '900', '1100', '200', '1100', '300'); time.sleep(2)
+    h2 = head(); shot('56-swipe-left-goes-previous')
+    assert h2 == h0, ('a leftward swipe comes back to the previous entry', h0, h2)
+    print('swipe: right goes to', nxt, 'and left returns to', h0)
+else:
+    sh('input', 'swipe', '900', '1100', '200', '1100', '300'); time.sleep(2)
+    h1 = head(); shot('55-swipe-left-goes-previous')
+    assert h1 == prv, ('a leftward swipe lands on the previous entry', h0, prv, h1)
+    sh('input', 'swipe', '200', '1100', '900', '1100', '300'); time.sleep(2)
+    h2 = head(); shot('56-swipe-right-goes-next')
+    assert h2 == h0, ('a rightward swipe comes back to the next entry', h0, h2)
+    print('swipe: left goes to', prv, 'and right returns to', h0)
 
 # 3. A .maj opened from a file manager. The chooser entry is checked against the package manager,
 #    then the file is opened the way a file manager opens it: straight into the installer.
