@@ -350,6 +350,10 @@ object Citations {
     /** A verse found in the entry body: where it sits, and its two halves. */
     data class Located(val start: Int, val end: Int, val sadr: String, val ajuz: String)
 
+    /** A diacritic or a tatweel: it belongs to the letter before it, never to a stretch of its own. */
+    private fun Char.isArabicMark(): Boolean =
+        this in '\u064B'..'\u065F' || this == '\u0670' || this in '\u06D6'..'\u06ED' || this == '\u0640'
+
     /**
      * Where a book wraps a verse across its column, a line-by-line parse cannot see it. This finds the
      * verified verse in the whole body instead: the pack stores it letters only, so the same letters
@@ -382,8 +386,13 @@ object Citations {
                 val clash = taken.any { pos < it.last + 1 && end > it.first }
                 if (before && after && !clash) {
                     taken.add(pos until end)
-                    val a = at[pos]
-                    val b = at[end - 1] + 1
+                    // The pack stores the verse letters only, so the cut lands on the last letter and
+                    // leaves that letter's own diacritic behind: a lone damma or fatha would open the
+                    // prose that follows the card. The cut takes the mark with the letter it belongs to.
+                    var a = at[pos]
+                    var b = at[end - 1] + 1
+                    while (a < body.length && body[a].isArabicMark()) a++
+                    while (b < body.length && body[b].isArabicMark()) b++
                     // draw the book's own pointed text, split where the stored halves split
                     val orig = body.substring(a, b).trim()
                     val ws = orig.split(Regex("\\s+")).filter { it.isNotEmpty() }
