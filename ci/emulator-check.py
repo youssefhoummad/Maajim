@@ -1731,27 +1731,27 @@ i = filters.find('android.intent.action.VIEW')
 print('declared VIEW filter:', filters[max(0, i - 200):i + 900].replace('\n', ' ')[:900] if i >= 0 else 'not found')
 assert PKG in res_content_typed, ('Maajim is offered for a .maj from a document provider', res_content_typed[:300])
 assert PKG not in res_content_plain and PKG not in res_file_plain, ('and not for a text file', res_content_plain[:200], res_file_plain[:200])
-# الفتح الفعلي: نفس القصد الذي يرسله مدير الملفات، بمحتوى حقيقي وإذن قراءة، ثم تُقرأ النتيجة من
-# الرسالة نفسها لا من كلمة «تم تثبيت» وحدها: الرسالة الفاشلة تحملها أيضًا
+# الفتح الفعلي: النتيجة تُقرأ من الرسالة نفسها لا من كلمة «تم تثبيت» وحدها: الفاشلة تحملها أيضًا
+# الشل نفسه لا يملك MANAGE_DOCUMENTS فلا يقدر أن يمنح التطبيق إذن قراءة مزوّد التنزيلات؛
+# فيُثبت الفتح بحزمة يقرأها التطبيق بنفسه: ملفّه الخارجي بلا أي إذن، والمسار
+# من القصد إلى المخزن هو نفسه
+PRIV = '/sdcard/Android/data/%s/files' % PKG
+sh('mkdir', '-p', PRIV)
+adb('push', '/tmp/qamus-rev6.maj', PRIV + '/qamus-rev6.maj')
+adb('push', '/tmp/qamus-rev6.maj', PRIV + '/notes.txt')
 sh('logcat', '-c')
 sh('am', 'force-stop', PKG); time.sleep(1)
-sh('am', 'start', '-W', '--grant-read-uri-permission', '-a', 'android.intent.action.VIEW',
-   '-d', RAW_PACK, '-t', 'application/octet-stream', '-n', PKG + '/.MainActivity')
-# المزوّد نفسه: هل يقرأ رابط raw: ويُعيد بايتات الحزمة؟
-try:
-    head = sh('sh', '-c', 'content read --uri ' + RAW_PACK + ' 2>&1 | head -c 4 | od -c | head -1')
-    print('provider first bytes:', head.strip()[:120])
-except Exception as e:
-    print('provider read failed:', str(e)[:200])
+sh('am', 'start', '-W', '-a', 'android.intent.action.VIEW',
+   '-d', 'file://' + PRIV + '/qamus-rev6.maj', '-t', 'application/octet-stream', '-n', PKG + '/.MainActivity')
 msg = wait(lambda: next((t for t in texts() if 'تم تثبيت' in t or 'ملف غير صالح' in t), None), 120, 'the opened pack reports its result')
 print('opened .maj says:', msg)
 for line in adb('logcat', '-d', '-v', 'brief', '-s', 'Maajim:W').splitlines()[:12]:
-    print('  app log:', line[:220])
+    print('  app log:', line[:300])
 shot('57-maj-opened-installs')
 assert 'تم تثبيت 1 من الحزم' in msg, ('the opened .maj installs', msg)
 sh('am', 'force-stop', PKG); time.sleep(1)
-sh('am', 'start', '-W', '--grant-read-uri-permission', '-a', 'android.intent.action.VIEW',
-   '-d', RAW_TEXT, '-t', 'application/octet-stream', '-n', PKG + '/.MainActivity')
+sh('am', 'start', '-W', '-a', 'android.intent.action.VIEW',
+   '-d', 'file://' + PRIV + '/notes.txt', '-t', 'application/octet-stream', '-n', PKG + '/.MainActivity')
 msg2 = wait(lambda: next((t for t in texts() if 'ملف غير صالح' in t or 'من الحزم' in t), None), 120, 'a file that is not a pack is refused')
 print('opened .txt says:', msg2)
 shot('58-maj-not-a-pack-refused')
