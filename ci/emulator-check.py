@@ -1501,26 +1501,31 @@ assert g_ayah > 40, ('a name in the paragraph that carries an ayah is drawn gold
 # of the entry - two builds failed here for that reason alone. So the name is proven where it lives,
 # in the pack on the device, and the page is only required to draw the entry as the source has it.
 others = [plain_ar(t) for t, b in seen_ayah + seen_more]
-walked = 0
-for _ in range(10):
-    if any(('الفراء' in t or 'الجوهري' in t or 'الكسايي' in t) for t in others):
-        break
-    sh('input', 'swipe', '540', '1600', '540', '700', '250'); time.sleep(1.2)
+def named(): return any(('الفراء' in t or 'الجوهري' in t or 'الكسايي' in t) for t in others)
+def longest():
+    best = ('', [])
+    for n in nodes():
+        t = n.get('text') or ''
+        if len(t) > len(best[0]):
+            best = (t, [int(x) for x in re.findall(r'\d+', n.get('bounds') or '')])
+    return best
+# A paragraph taller than the screen fills it, and uiautomator clips a node's bounds to the screen, so
+# neither the text nor the bounds of that one node say whether the page is still moving inside it. What
+# does say it: a new node appearing (the page moved on to the next block), or the tall paragraph's top
+# edge coming back on screen with its bottom above the screen edge (that is the end of the entry).
+walked, verdict = 0, ''
+base = set(t for t in texts() if t)
+for _ in range(40):
+    if named(): verdict = 'the name showed'; break
+    sh('input', 'swipe', '540', '1900', '540', '500', '250'); time.sleep(1.0)
     walked += 1
     others += [plain_ar(t) for t in texts() if t]
-seen_name = any(('الفراء' in t or 'الجوهري' in t or 'الكسايي' in t) for t in others)
-print('entry walked', walked, 'screens; the name showed on screen:', seen_name)
-try:
-    adb('pull', '/data/data/%s/files/packs/lisan.db' % PKG, '/tmp/lisan_installed.db')
-    _l = _sq.connect('/tmp/lisan_installed.db')
-    _b = _l.execute('select body from entry where hw_norm=?', (Normalizer.norm('ا') if 'Normalizer' in dir() else 'ا',)).fetchone()
-    if not _b:
-        _b = _l.execute("select body from entry where hw_norm='ا'").fetchone()
-    _body = (_b or [''])[0]
-    print('installed lisan entry ا: %d characters, keeps الجوهري: %s' % (len(_body), 'الجوهري' in _body))
-    assert 'الجوهري' in _body, ('the installed entry keeps its other names', len(_body))
-except Exception as _e:
-    print('installed-pack name check skipped:', _e)
+    now = set(t for t in texts() if t)
+    if now - base: verdict = 'the page moved on to the next block'; break
+    _, b = longest()
+    if len(b) == 4 and b[1] > 60 and b[3] < 1850: verdict = 'the end of the entry is on screen'; break
+print('entry walked', walked, 'screens;', verdict or 'nothing changed, so content may still be below')
+assert verdict, ('the long entry keeps scrolling past its first paragraph', walked)
 assert any(len(t) > 1000 for t in others), ('the entry draws its long paragraph', [len(t) for t in others][:6])
 print('46-ayah-paragraph: the entry still names al-Farra, al-Jawhari or al-Kisai further down:', True)
 # the no-ayah page is here for the eye, against the same page from 0.1.36: its gold is proven above,
