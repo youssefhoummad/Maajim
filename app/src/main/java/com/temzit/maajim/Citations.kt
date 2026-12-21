@@ -401,7 +401,9 @@ object Citations {
         val locs = locatePoetry(body, rows)
         if (locs.isNotEmpty()) {
             val cut = partition(body, locs, verified!! - "POETRY", verified, origins)
-            if (faithful(cut, body) && keepsCitations(parsed, cut)) return cut
+            // ولا بطاقة تُفقد: القطع لا يُستعمل إن كان يرسم أقلّ مما رسمه المحلّل
+            val cardsOf = { bs: List<Block> -> bs.count { it.kind == Kind.POETRY } }
+            if (faithful(cut, body) && keepsCitations(parsed, cut) && cardsOf(cut) >= cardsOf(parsed)) return cut
         }
         return base
     }
@@ -424,7 +426,8 @@ object Citations {
         val shown = blocks.joinToString(" ") { b ->
             if (b.kind == Kind.POETRY) b.verses.joinToString(" ") { it.sadr + " " + it.ajuz } else b.text
         }
-        return key(shown) == key(body)
+        // الفقرات تُوصل بفراغ، والمتن قد لا يكون فيه فراغ عند حدّ الفقرة: الحروف هي المرجع
+        return key(shown).replace(" ", "") == key(body).replace(" ", "")
     }
 
     private fun partition(body: String, locs: List<Located>, withoutPoetry: Map<String, Set<String>>, full: Map<String, Set<String>>?, origins: Map<String, String>?): List<Block> {
