@@ -65,42 +65,14 @@ fun EntryBody(
             // a display-time parse must never take the page down: if anything in it throws, the
             // entry still reads as plain text rather than showing nothing
             val blocks = remember(body, verified, origins) {
-                runCatching { Citations.parseBody(body, verified, origins) }
+                runCatching { Citations.renderEntry(body, verified, origins) }
                     .getOrElse { t ->
                         android.util.Log.e("Citations", "parse failed, showing plain text", t)
                         listOf(Citations.Block(Citations.Kind.PROSE, text = body))
                     }
             }
-            // A book that wraps a verse across its column defeats the line parser: when it drew no
-            // verse but the pack holds one for this entry, find it in the whole body instead.
-            val poetryRows = verified["POETRY"] ?: emptySet()
-            val shown = if (blocks.none { it.kind == Citations.Kind.POETRY } && poetryRows.isNotEmpty()) {
-                val locs = Citations.locatePoetry(body, poetryRows)
-                if (locs.isEmpty()) blocks else buildList {
-                    // البيت يُقطع من المتن، وما بقي يُحلَّل من جديد على حاله: آيةٌ أو حديثٌ يشارك
-                    // المادةَ بيتاً واحداً يبقى موسوماً. البيت سببُ هذا الطريق لا سببُ إسقاط ما سواه.
-                    val withoutPoetry = verified.orEmpty() - "POETRY"
-                    var cut = 0
-                    fun stretch(to: Int) {
-                        if (to <= cut) return
-                        val text = body.substring(cut, to)
-                        val inner = runCatching { Citations.parseBody(text, withoutPoetry, origins) }.getOrNull()
-                        if (inner.isNullOrEmpty()) add(Citations.Block(Citations.Kind.PROSE, text = text))
-                        // مواضع الفقرات تُنقل إلى إحداثيات المتن، وإلا وُسمت الأعلام في غير موضعها
-                        else addAll(inner.map {
-                            if (it.srcStart >= 0) it.copy(srcStart = it.srcStart + cut, srcEnd = it.srcEnd + cut) else it
-                        })
-                        cut = to
-                    }
-                    for (l in locs) {
-                        stretch(l.start)
-                        add(Citations.Block(Citations.Kind.POETRY,
-                            verses = listOf(Citations.Verse(l.sadr, l.ajuz)), poet = ""))
-                        cut = l.end
-                    }
-                    stretch(body.length)
-                }
-            } else blocks
+            // الرسم يأتي من renderEntry: كل شاهد بطاقةٌ واحدة، والفقرة تبقى كما هي
+            val shown = blocks
             // the pack decides names per entry, so resolve them once against the whole body and then
             // hand each paragraph only the marks that fall inside it
             val allMarks = remember(body, scholars) { if (scholars == null) null else Scholars.spans(body, scholars) }

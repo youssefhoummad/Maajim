@@ -350,6 +350,121 @@ object Citations {
     /** A verse found in the entry body: where it sits, and its two halves. */
     data class Located(val start: Int, val end: Int, val sadr: String, val ajuz: String)
 
+    /**
+     * كل شاهد في الحزمة يُرسم، ولو كان البيت الذي قبله قد رسمه المحلّل سطرًا سطرًا.
+     *
+     * The line parser stops at the first verse it recognises in a paragraph, so a second verse the pack
+     * holds for the same entry never got a card and its text stayed in the prose. This splits the
+     * paragraph it sits in at the verse's own boundaries: the paragraph keeps every character it had,
+     * only the boundary moves, and no neighbouring card is touched or lost.
+     */
+    fun completePoetry(blocks: List<Block>, rows: Set<String>): List<Block> {
+        if (rows.isEmpty() || blocks.isEmpty()) return blocks
+        val drawn = HashSet<String>()
+        for (b in blocks) if (b.kind == Kind.POETRY) for (v in b.verses) drawn.add(key(v.sadr + " " + v.ajuz))
+        val missing = LinkedHashSet<String>()
+        for (row in rows) if (key(row.replace(" | ", " ")) !in drawn) missing.add(row)
+        if (missing.isEmpty()) return blocks
+        val out = ArrayList<Block>(blocks.size + missing.size)
+        for (b in blocks) {
+            if (b.kind != Kind.PROSE || b.text.isEmpty() || missing.isEmpty()) { out.add(b); continue }
+            // البيت الذي يقطع آيةً أو حديثًا لا يُرسم: الوسم القائم أولى من بطاقة جديدة
+            val locs = locatePoetry(b.text, missing).filter { l -> b.ayahs.none { a -> l.start < a.last + 1 && l.end > a.first } }
+            if (locs.isEmpty()) { out.add(b); continue }
+            var cut = 0
+            for (l in locs) {
+                if (l.start > cut) out.add(proseSlice(b, cut, l.start))
+                out.add(Block(Kind.POETRY, verses = listOf(Verse(l.sadr, l.ajuz))))
+                cut = l.end
+                missing.remove(key(l.sadr + " " + l.ajuz))
+            }
+            if (cut < b.text.length) out.add(proseSlice(b, cut, b.text.length))
+        }
+        return out
+    }
+
+    /**
+     * رسم المادة: كل شاهد في الحزمة بطاقةٌ واحدة، ولا بيت يُزيل بيتًا.
+     */
+    fun renderEntry(
+        body: String,
+        verified: Map<String, Set<String>>? = null,
+        origins: Map<String, String>? = null,
+    ): List<Block> {
+        val rows = verified?.get("POETRY").orEmpty().filter { it.replace(" | ", " ").isNotBlank() }.toSet()
+        if (rows.isEmpty()) return parseBody(body, verified, origins)
+        val parsed = parseBody(body, verified, origins)
+        val completed = completePoetry(parsed, rows)
+        val base = if (keepsCitations(parsed, completed)) completed else parsed
+        if (faithful(base, body)) return base
+        // قطع المتن عند الأبيات التي وُجدت فيه: لا يمكن أن يكرّر نصًّا، ولا يُسقط بطاقةً قائمة
+        val locs = locatePoetry(body, rows)
+        if (locs.isNotEmpty()) {
+            val cut = partition(body, locs, verified!! - "POETRY", verified, origins)
+            if (faithful(cut, body) && keepsCitations(parsed, cut)) return cut
+        }
+        return base
+    }
+
+    /** كل آية وحديث في الأولى موجود في الثانية، وإلا فالثانية أسقطت شاهدًا. */
+    private fun keepsCitations(before: List<Block>, after: List<Block>): Boolean {
+        fun ayat(bs: List<Block>): Set<String> {
+            val out = HashSet<String>()
+            for (b in bs) {
+                if (b.kind == Kind.QURAN) out.add(key(b.text))
+                for (r in b.ayahs) if (r.first >= 0 && r.last < b.text.length) out.add(key(b.text.substring(r.first, r.last + 1)))
+            }
+            return out
+        }
+        fun hadith(bs: List<Block>) = bs.filter { it.kind == Kind.HADITH }.map { key(it.text) }.toSet()
+        return ayat(before).all { it in ayat(after) } && hadith(before).all { it in hadith(after) }
+    }
+
+    private fun faithful(blocks: List<Block>, body: String): Boolean {
+        val shown = blocks.joinToString(" ") { b ->
+            if (b.kind == Kind.POETRY) b.verses.joinToString(" ") { it.sadr + " " + it.ajuz } else b.text
+        }
+        return key(shown) == key(body)
+    }
+
+    private fun partition(body: String, locs: List<Located>, withoutPoetry: Map<String, Set<String>>, full: Map<String, Set<String>>?, origins: Map<String, String>?): List<Block> {
+        val out = ArrayList<Block>()
+        var cut = 0
+        for (l in locs) {
+            if (l.start > cut) out.addAll(proseStretch(body.substring(cut, l.start), withoutPoetry, full, origins, cut))
+            out.add(Block(Kind.POETRY, verses = listOf(Verse(l.sadr, l.ajuz))))
+            cut = l.end
+        }
+        if (cut < body.length) out.addAll(proseStretch(body.substring(cut), withoutPoetry, full, origins, cut))
+        return out
+    }
+
+    private fun proseStretch(text: String, withoutPoetry: Map<String, Set<String>>?, full: Map<String, Set<String>>?, origins: Map<String, String>?, at: Int): List<Block> {
+        if (text.isBlank()) return emptyList()
+        // بلا أبيات أولًا، فإن لم يعد النصّ كما هو يُعاد التحليل بالأبيات: وسوم الآيات والأحاديث
+        // تبقى، والبطاقة التي تُرسم هنا بطاقةٌ تشهد عليها الحزمة، فلا شاهد يُحذف
+        for (map in listOf(withoutPoetry, full)) {
+            val inner = runCatching { parseBody(text, map, origins) }.getOrNull()
+            if (inner != null && faithful(inner, text)) {
+                return inner.map { if (it.srcStart >= 0) it.copy(srcStart = it.srcStart + at, srcEnd = it.srcEnd + at) else it }
+            }
+        }
+        // آخر الطرق: النصّ كما هو، ووسوم الآيات والأحاديث تُلتقط فيه بالبحث عنها، فلا شاهد يُحذف
+        val marks = withoutPoetry.orEmpty().filterKeys { it == "QURAN" || it == "HADITH" }.values.flatten().toSet()
+        val spans = if (marks.isEmpty()) emptyList() else locateVerses(text, marks).map { it.start..it.end }
+        return listOf(Block(Kind.PROSE, text = text, ayahs = spans, srcStart = at, srcEnd = at + text.length))
+    }
+
+    private fun proseSlice(b: Block, from: Int, to: Int): Block {
+        val ayahs = b.ayahs.mapNotNull { r ->
+            val s = maxOf(r.first, from); val e = minOf(r.last, to - 1)
+            if (s <= e) (s - from)..(e - from) else null
+        }
+        return if (b.srcStart >= 0) b.copy(text = b.text.substring(from, to), verses = emptyList(), ayahs = ayahs,
+                                          srcStart = b.srcStart + from, srcEnd = b.srcStart + to)
+               else b.copy(text = b.text.substring(from, to), verses = emptyList(), ayahs = ayahs)
+    }
+
     /** A diacritic or a tatweel: it belongs to the letter before it, never to a stretch of its own. */
     private fun Char.isArabicMark(): Boolean =
         this in '\u064B'..'\u065F' || this == '\u0670' || this in '\u06D6'..'\u06ED' || this == '\u0640'
@@ -817,6 +932,11 @@ object Citations {
                         run.add(hit.before)
                         flush()
                     }
+                    // البيت الذي يحتوي آيةً أو حديثًا لا يصير بطاقة: النصّ يبقى في الصفحة والوسم قائم
+                    val cardText = key(shown.sadr + " " + shown.ajuz)
+                    val holy = (verified?.get("QURAN").orEmpty() + verified?.get("HADITH").orEmpty())
+                        .map { key(it) }.filter { it.isNotEmpty() }
+                    if (holy.any { cardText.contains(it) }) { run.add(rawLines[i]); i++; continue }
                     if (verses.isEmpty() && i > 0) poetOf(lines[i - 1])?.let { cardPoet = it; poet = it }
                     if (cardOrigin.isEmpty() && !hit?.origin.isNullOrEmpty()) cardOrigin = hit!!.origin
                     verses.add(shown)
