@@ -959,11 +959,15 @@ assert any('\uFD3F' in t and '\uFD3E' in t for t in ts), ('the ayah is set betwe
 shot('42o-inline-ayat')
 # الفقرة التي فيها أكثر من آية: الآيتان متجاورتان في متن واحد، والنزول خطوةً خطوةً يحمل الشاشة
 # إليهما ويحفظ كل إطار، فالصورة تُظهر وسمين في متن واحد لا بطاقة
+# ما يثبت أن الآيتين في متن واحد هو أن تمرّ الصفحة عليهما، لا أن تبقيا على الشاشة بعد ثماني
+# سحبات: الشريط صار يختفي عند التمرير فتتّسع الصفحة وتقطع السحبة مسافة أطول من قبل.
+seen_ayah_text = list(ts)
 for _ in range(8):
     shot('42p-ayah-%02d' % _)
     sh('input', 'swipe', '540', '1700', '540', '1250', '300'); time.sleep(0.7)
+    seen_ayah_text += [t for t in texts() if t]
 ts2 = [t for t in texts() if t]
-assert any(plain_ar('اصطفي') in plain_ar(t) for t in ts2), ('the two-ayah paragraph is on screen', ts2[:6])
+assert any(plain_ar('اصطفي') in plain_ar(t) for t in seen_ayah_text), ('the two-ayah paragraph was on screen during the walk', seen_ayah_text[:6])
 assert not by_id('cite_quran'), 'no ayah card in the two-ayah paragraph either'
 # آية تمتدّ سطرين: يُكبَّر المتن خطوتين حتى تنكسر الآية، فالشريط يفتح ويغلق على كل سطر من سطريها
 tap(by_id('aa')[0]); time.sleep(1.5); tap(by_id('aa')[0]); time.sleep(2.5)
