@@ -1713,34 +1713,38 @@ sh('cp', '/sdcard/Download/qamus-rev6.maj', '/sdcard/Download/notes.txt')
 def resolve(*args):
     return sh('cmd', 'package', 'resolve-activity', '--brief', '-a', 'android.intent.action.VIEW', *args)
 
-# مدير الملفات الحديث يرسل content من مزوّد المستندات مع النوع، والقديم يرسل file مع النوع.
-# أما رابط file بلا نوع فلا يمكن قصره على الامتداد في النظام: مطابقة المسار تشترط مضيفًا في
-# الفلتر، ورابط file لا مضيف له، وفلترٌ بلا مضيف يتجاهل المسار ويقبل كل ملف. فيُطبع ولا يُشترط.
+# الحزمة تصل من التنزيلات ومن مدير الملفات عبر content مع إذن قراءة، لا عبر مسار file: التطبيق
+# بلا أي إذن تخزين فمسارٌ في الذاكرة المشتركة لا يُقرأ، ومسار file لا يُطابَق بامتداده أصلًا.
+# فيُشترط content، ويُطبع file للمرجع ولا يُشترط.
+RAW_PACK = 'content://com.android.providers.downloads.documents/document/raw%3A%2Fsdcard%2FDownload%2Fqamus-rev6.maj'
+RAW_TEXT = 'content://com.android.providers.downloads.documents/document/raw%3A%2Fsdcard%2FDownload%2Fnotes.txt'
+res_content_typed = resolve('-d', RAW_PACK, '-t', 'application/octet-stream')
+res_content_plain = resolve('-d', RAW_TEXT, '-t', 'text/plain')
 res_file_typed = resolve('-d', 'file:///sdcard/Download/qamus-rev6.maj', '-t', 'application/octet-stream')
-res_content_typed = resolve('-d', 'content://com.android.providers.downloads.documents/document/1', '-t', 'application/octet-stream')
 res_file_plain = resolve('-d', 'file:///sdcard/Download/notes.txt', '-t', 'text/plain')
-res_content_plain = resolve('-d', 'content://com.android.providers.downloads.documents/document/2', '-t', 'text/plain')
-res_file_untyped = resolve('-d', 'file:///sdcard/Download/qamus-rev6.maj')
-print('resolve .maj (file, typed):', res_file_typed.replace('\n', ' ')[:160])
 print('resolve .maj (content, typed):', res_content_typed.replace('\n', ' ')[:160])
-print('resolve .txt (file, typed):', res_file_plain.replace('\n', ' ')[:160])
 print('resolve .txt (content, typed):', res_content_plain.replace('\n', ' ')[:160])
-print('resolve .maj (file, no type, not required):', res_file_untyped.replace('\n', ' ')[:160])
+print('resolve .maj (file, typed, not required):', res_file_typed.replace('\n', ' ')[:160])
+print('resolve .txt (file, typed, not required):', res_file_plain.replace('\n', ' ')[:160])
 filters = sh('dumpsys', 'package', PKG)
 i = filters.find('android.intent.action.VIEW')
-print('declared VIEW filter:', filters[max(0, i - 200):i + 1600].replace('\n', ' ')[:1600] if i >= 0 else 'not found')
-assert PKG in res_file_typed, ('Maajim is offered for a typed .maj file', res_file_typed[:300])
+print('declared VIEW filter:', filters[max(0, i - 200):i + 900].replace('\n', ' ')[:900] if i >= 0 else 'not found')
 assert PKG in res_content_typed, ('Maajim is offered for a .maj from a document provider', res_content_typed[:300])
-assert PKG not in res_file_plain and PKG not in res_content_plain, ('and not for a text file', res_file_plain[:200], res_content_plain[:200])
+assert PKG not in res_content_plain and PKG not in res_file_plain, ('and not for a text file', res_content_plain[:200], res_file_plain[:200])
+# الفتح الفعلي: نفس القصد الذي يرسله مدير الملفات، بمحتوى حقيقي وإذن قراءة، ثم تُقرأ النتيجة من
+# الرسالة نفسها لا من كلمة «تم تثبيت» وحدها: الرسالة الفاشلة تحملها أيضًا
 sh('am', 'force-stop', PKG); time.sleep(1)
-sh('am', 'start', '-W', '-a', 'android.intent.action.VIEW',
-   '-d', 'file:///sdcard/Download/qamus-rev6.maj', '-t', 'application/octet-stream')
-wait(lambda: any('تم تثبيت' in t for t in texts()), 120, 'the pack installs from the opened file')
+sh('am', 'start', '-W', '--grant-read-uri-permission', '-a', 'android.intent.action.VIEW',
+   '-d', RAW_PACK, '-t', 'application/octet-stream', '-n', PKG + '/.MainActivity')
+msg = wait(lambda: next((t for t in texts() if 'تم تثبيت' in t or 'ملف غير صالح' in t), None), 120, 'the opened pack reports its result')
+print('opened .maj says:', msg)
 shot('57-maj-opened-installs')
+assert 'تم تثبيت 1 من الحزم' in msg, ('the opened .maj installs', msg)
 sh('am', 'force-stop', PKG); time.sleep(1)
-sh('am', 'start', '-W', '-a', 'android.intent.action.VIEW',
-   '-d', 'file:///sdcard/Download/notes.txt', '-t', 'application/octet-stream',
-   '-n', PKG + '/.MainActivity')
-wait(lambda: any('ملف غير صالح' in t for t in texts()), 120, 'a file that is not a pack is refused')
+sh('am', 'start', '-W', '--grant-read-uri-permission', '-a', 'android.intent.action.VIEW',
+   '-d', RAW_TEXT, '-t', 'application/octet-stream', '-n', PKG + '/.MainActivity')
+msg2 = wait(lambda: next((t for t in texts() if 'ملف غير صالح' in t or 'من الحزم' in t), None), 120, 'a file that is not a pack is refused')
+print('opened .txt says:', msg2)
 shot('58-maj-not-a-pack-refused')
+assert 'ملف غير صالح' in msg2, ('a file that is not a pack is refused', msg2)
 print('a .maj opens into the installer; a file that is not a pack is refused')

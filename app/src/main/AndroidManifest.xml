@@ -19,12 +19,12 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- ملف الحزمة .maj يُفتح بالتطبيق مباشرة من مدير الملفات ومن التنزيلات. والنظام لا
-                 يطابق امتداد المسار في روابط file: أصلًا: مطابقة المسار تشترط مضيفًا (host) في
-                 الفلتر، ورابط file:///sdcard/... لا مضيف له فتُردّ المطابقة؛ وفلترٌ بلا مضيف
-                 يتجاهل المسار ويقبل كل ملف. فلا امتداد في الفلتر، ويُقبل النوعان اللذان يصل بهما
-                 الملف: content من مزوّد المستندات وfile من مدير الملفات، بأربعة أنواع. والتطبيق
-                 يتحقق من الحزمة بعدها: ما ليس حزمة يُعطي «ملف غير صالح» ولا يُثبَّت. -->
+            <!-- ملف الحزمة .maj يُفتح بالتطبيق مباشرة من التنزيلات ومن مدير الملفات. ويصل الملف
+                 عبر content لا عبر مسار file: التطبيق لا يطلب أي إذن تخزين (وهو بلا أذونات
+                 أصلًا)، ومسارٌ في الذاكرة المشتركة لا يُقرأ بلا إذن، بينما content يمنحه النظام
+                 إذن القراءة مع القصد. ومسار file لا يُطابَق بامتداده في النظام: مطابقة المسار
+                 تشترط مضيفًا في الفلتر، ورابط file لا مضيف له. ففلترٌ واحد بالأنواع الأربعة،
+                 والتطبيق يتحقق من الحزمة بعدها: ما ليس حزمة يُعطي «ملف غير صالح» ولا يُثبَّت. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -32,14 +32,6 @@
                 <data android:scheme="content" android:mimeType="application/zip" />
                 <data android:scheme="content" android:mimeType="application/x-zip-compressed" />
                 <data android:scheme="content" android:mimeType="application/vnd.maajim.pack" />
-            </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:scheme="file" android:mimeType="application/octet-stream" />
-                <data android:scheme="file" android:mimeType="application/zip" />
-                <data android:scheme="file" android:mimeType="application/x-zip-compressed" />
-                <data android:scheme="file" android:mimeType="application/vnd.maajim.pack" />
             </intent-filter>
         </activity>
     </application>
