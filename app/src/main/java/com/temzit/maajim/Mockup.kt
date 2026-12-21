@@ -941,6 +941,15 @@ fun ContinuousBook(vm: MainViewModel, modifier: Modifier) {
     if (rows.isEmpty()) { Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Text("…", color = MaterialTheme.colorScheme.onSurfaceVariant) }; return }
     Box(modifier) {
     // Follow actual scroll deltas, even when the first visible grid item changes.
+    // الشريط يتبع تمرير الشبكة نفسها أيضًا: أي حركة للصفحة تحرّكه، أيًّا كان الطريق الذي سلكته اللمسة
+    LaunchedEffect(state) {
+        var last = state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset
+        androidx.compose.runtime.snapshotFlow { state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset }.collect { now ->
+            val step = if (now.first != last.first) now.first - last.first else now.second - last.second
+            last = now
+            if (step > 0) vm.slideChrome(0.25f) else if (step < 0) vm.slideChrome(-0.25f)
+        }
+    }
     val bookChrome = remember(vm, density) {
         object : NestedScrollConnection {
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {

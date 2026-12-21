@@ -1582,12 +1582,15 @@ def swipe_until(fn, a, b, tries=4):
 def first_row_top():
     ns = by_id('browse_item')
     if not ns: return None
+    # the row's own words, not only its top edge: a page that scrolled shows a different entry at
+    # the same offset, and an edge alone cannot tell those apart
     b = [int(v) for v in re.findall(r'\d+', ns[0].get('bounds') or '')]
-    return b[1] if len(b) == 4 else None
+    t = plain_ar((ns[0].get('text') or '')[:24])
+    return (b[1] if len(b) == 4 else None, t)
 row_before = first_row_top()
 down = swipe_until(lambda: bar_gone('browse_title'), 1500, 800)
 row_after = first_row_top()
-print('the bars slid away after', down, 'downward swipes; the first row top went', row_before, '->', row_after,
+print('the bars slid away after', down, 'downward swipes; the first row went', row_before, '->', row_after,
       'so the page', 'did not scroll' if row_before == row_after else 'did scroll')
 assert down, ('scrolling down slides the bars away', by_id('browse_title')[0].get('bounds') if by_id('browse_title') else 'gone')
 shot('51-scroll-down-hides-bars')
