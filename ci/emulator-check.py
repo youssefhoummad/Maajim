@@ -1559,11 +1559,21 @@ def bar_gone(tag):
     b = [int(x) for x in re.findall(r'\d+', ns[0].get('bounds') or '')]
     return len(b) == 4 and (b[3] <= 0 or b[1] >= 1920)
 assert not bar_gone('browse_title'), ('the bars start on screen', by_id('browse_title')[0].get('bounds'))
-sh('input', 'swipe', '540', '1500', '540', '800', '250'); time.sleep(2.0)
-assert bar_gone('browse_title'), ('scrolling down slides the bars away', by_id('browse_title')[0].get('bounds') if by_id('browse_title') else 'gone')
+# A swipe that lands on a card carrying its own gesture does not move the page, so the gesture is
+# repeated a few times and the count is printed: the assertion is unchanged, and a page that never
+# moves still fails, with the number of tries in the log.
+def swipe_until(fn, a, b, tries=4):
+    for i in range(tries):
+        sh('input', 'swipe', '540', str(a), '540', str(b), '250'); time.sleep(1.5)
+        if fn(): return i + 1
+    return 0
+down = swipe_until(lambda: bar_gone('browse_title'), 1500, 800)
+print('the bars slid away after', down, 'downward swipes')
+assert down, ('scrolling down slides the bars away', by_id('browse_title')[0].get('bounds') if by_id('browse_title') else 'gone')
 shot('51-scroll-down-hides-bars')
-sh('input', 'swipe', '540', '800', '540', '1500', '250'); time.sleep(2.0)
-assert not bar_gone('browse_title'), ('scrolling up brings the bars back', by_id('browse_title')[0].get('bounds') if by_id('browse_title') else 'missing')
+up = swipe_until(lambda: not bar_gone('browse_title'), 800, 1500)
+print('the bars came back after', up, 'upward swipes')
+assert up, ('scrolling up brings the bars back', by_id('browse_title')[0].get('bounds') if by_id('browse_title') else 'missing')
 shot('52-scroll-up-shows-bars')
 # Use visible text inside a book row, not a coordinate saved before scrolling.
 row = next(r for r in by_id('browse_item') if any(n.get('text') for n in r.iter()))
