@@ -357,7 +357,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         installing = true
         viewModelScope.launch(Dispatchers.IO) {
             var ok = 0; var bad = 0
-            for (u in uris) runCatching { getApplication<Application>().contentResolver.openInputStream(u)!!.use { store.install(it) } }.onSuccess { ok++ }.onFailure { bad++ }
+            for (u in uris) runCatching { getApplication<Application>().contentResolver.openInputStream(u)!!.use { store.install(it) } }
+                .onSuccess { ok++ }
+                // سبب الرفض في السجل: الرسالة على الشاشة واحدة، والسبب (إذن أو مزوّد أو ملف تالف) لا يُرى
+                .onFailure { bad++; android.util.Log.w("Maajim", "install failed for " + u, it) }
             val removed = (prefs.getStringSet("removed_packs", emptySet()) ?: emptySet()).toMutableSet()
             val p = store.list(); removed.removeAll(p.map { it.id }.toSet()); prefs.edit().putStringSet("removed_packs", removed).apply()
             withContext(Dispatchers.Main) {
