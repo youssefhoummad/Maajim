@@ -1738,7 +1738,9 @@ assert PKG not in res_content_plain and PKG not in res_file_plain, ('and not for
 PRIV = '/sdcard/Android/data/%s/files' % PKG
 sh('mkdir', '-p', PRIV)
 adb('push', '/tmp/qamus-rev6.maj', PRIV + '/qamus-rev6.maj')
-adb('push', '/tmp/qamus-rev6.maj', PRIV + '/notes.txt')
+# ملف نصّي حقيقي: نسخة من الحزمة باسم .txt تُثبّت لأن التطبيق يحكم بالمحتوى لا بالامتداد
+open('/tmp/notes.txt', 'w', encoding='utf-8').write('هذا ملف نصّي لا حزمة\n')
+adb('push', '/tmp/notes.txt', PRIV + '/notes.txt')
 sh('logcat', '-c')
 sh('am', 'force-stop', PKG); time.sleep(1)
 sh('am', 'start', '-W', '-a', 'android.intent.action.VIEW',
