@@ -174,10 +174,12 @@ jobs:
           # published are the ones people installed, and only a missing file is added.
           gh release view "${GITHUB_REF_NAME}" --repo "$R" >/dev/null 2>&1 || gh release create "${GITHUB_REF_NAME}" --repo "$R" --title "Maajim ${GITHUB_REF_NAME}" --notes "Offline Arabic dictionaries. Quran, hadith and poetry quotations are verified against their corpora before they are shown as citations; anything that does not verify stays plain text. Scholar names are drawn only where they were confirmed, and the pack decides each occurrence. Packs are CC BY-NC 4.0 / CC BY-NC-SA 4.0, see the Licenses screen. Source code: https://github.com/youssefhoummad/Maajim"
           have=$(gh release view "${GITHUB_REF_NAME}" --repo "$R" --json assets -q '.assets[].name')
-          # download-artifact puts each artifact in a folder of its own: the APKs land in
-          # signed-apk/, so a bare Maajim-*.apk glob finds nothing and the job fails after the
-          # release is already created, leaving it published with no files
-          for a in signed-apk/Maajim-*.apk Maajim-*-source.zip packs/*.maj; do
+          # لا يُعتمد على موضع الملفات بعد التنزيل: يُبحث عنها، فإن لم يجدها النمط لا يمرّ النمط
+          # حرفيًا إلى gh فيفشل الإصدار بعد إنشائه ويبقى منشورًا بلا ملفات - وهو ما وقع مرتين
+          files=$(find . -maxdepth 3 -type f \( -name 'Maajim-*.apk' -o -name 'Maajim-*-source.zip' -o -name '*.maj' \) | sort)
+          echo "publishing:"; echo "$files"
+          test -n "$files" || { echo 'no files to publish'; exit 1; }
+          for a in $files; do
             n=$(basename "$a")
             if echo "$have" | grep -qx "$n"; then echo "already published, left as it is: $n"
             else gh release upload "${GITHUB_REF_NAME}" "$a" --repo "$R"; fi
