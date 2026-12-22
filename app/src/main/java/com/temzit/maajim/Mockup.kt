@@ -1,5 +1,7 @@
 package com.temzit.maajim
 
+import android.util.Log
+
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -46,6 +48,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.input.pointer.pointerInput
@@ -710,7 +713,7 @@ fun BrowseScreen(vm: MainViewModel) {
     // الشريط العلوي يزحف خارج الشاشة، وصندوقه يقصر معه فيأخذ الكتاب المساحة: لا بلاصة محجوزة
     // ولا مستطيل فارغ مكان الشريط، والصفحة لا تقفز عند عودته لأن الارتفاع يعود معه
     val shift = if (vm.browseContinuous) vm.chromeShift else 0f
-    Column(Modifier.fillMaxSize().testTag("browse_col")) {
+    Column(Modifier.fillMaxSize().testTag("browse_col").onSizeChanged { Log.d("MaajimBox", "browse_col ${it.height} shift=$shift") }) {
         SlidingBar(shift, fromTop = true) {
         Surface(color = headerBg()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -729,7 +732,7 @@ fun BrowseScreen(vm: MainViewModel) {
             }
         }
         }
-        if (vm.browseContinuous) ContinuousBook(vm, Modifier.weight(1f))
+        if (vm.browseContinuous) ContinuousBook(vm, Modifier.weight(1f).onSizeChanged { Log.d("MaajimBox", "book ${it.height} shift=$shift") })
         else {
         if (e == null) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { Text(if (vm.browseLetter == null) "…" else "لا مواد في هذا القسم.", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(24.dp)) }
         else key(e.packId, e.entryId) {

@@ -1713,6 +1713,11 @@ for k in range(6):
     sh('input', 'swipe', '540', str(gy2 - 40), '540', str(gy1 + 200), '300'); time.sleep(0.8)
 time.sleep(1)
 shot('51b-scrolled-to-the-end')
+try:
+    print('--- box log at the end of the page ---')
+    print(sh('logcat', '-d', '-s', 'MaajimBox:D', '*:S')[-2000:])
+except Exception as e:
+    print('logcat read failed:', e)
 end_scr = raw_screen()
 end_top, end_last, end_h = gaps(end_scr, 'at the end of the page')
 print('  end of page: last text row %s of %s -> %d px (%.1f dp) of blank under it'

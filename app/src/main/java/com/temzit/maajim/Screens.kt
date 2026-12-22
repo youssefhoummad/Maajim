@@ -30,6 +30,7 @@ import androidx.compose.animation.core.Spring
 import kotlin.math.roundToInt
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.CubicBezierEasing
+import android.util.Log
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.platform.LocalDensity
@@ -87,13 +88,35 @@ fun SlidingBar(shift: Float, fromTop: Boolean, bar: @Composable () -> Unit) {
 fun HomeScreen(vm: MainViewModel, onInstall: () -> Unit) {
     val snack = remember { SnackbarHostState() }
     LaunchedEffect(vm.message) { vm.message?.let { snack.showSnackbar(it); vm.message = null } }
+    // في التصفح المستمر يزحف الشريط السفلي مع التمرير بدل أن يختفي فجأة، ومساحته تعود للمحتوى
+    val bShift = if (vm.tab == Tab.BROWSE && vm.browseContinuous) vm.chromeShift else 0f
+    val cfg = androidx.compose.ui.platform.LocalConfiguration.current
+    val dens = androidx.compose.ui.platform.LocalDensity.current
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = { SnackbarHost(snack) },
-        bottomBar = {
-            // في التصفح المستمر يزحف الشريط السفلي مع التمرير بدل أن يختفي فجأة، ومساحته تعود للمحتوى
-            val bShift = if (vm.tab == Tab.BROWSE && vm.browseContinuous) vm.chromeShift else 0f
+    ) { pad ->
+        // الشريط السفلي داخل الصفحة نفسها لا في Scaffold: ارتفاعه هو ارتفاعه المقيس، فإذا اختفى
+        // اختفت مساحته معه، ولم يبق تحت آخر سطر مستطيل فارغ يحجز مكانه
+        Column(Modifier.padding(pad).fillMaxSize()) {
+            Box(Modifier.weight(1f).fillMaxWidth().testTag("page_box")
+                .onSizeChanged {
+                    Log.d("MaajimBox", "page ${it.width}x${it.height} padTop=${pad.calculateTopPadding().value} padBottom=${pad.calculateBottomPadding().value} shift=$bShift tab=${vm.tab} screen=${cfg.screenHeightDp}dp dens=${dens.density}")
+                }) {
+                when (vm.tab) {
+                    Tab.HOME -> HomeTab(vm)
+                    Tab.SEARCH -> SearchTab(vm, onInstall)
+                    Tab.FAVORITES -> SavedList("المفضلة", "لا توجد مواد في المفضلة بعد. احفظ أي مادة من قائمة الخيارات ⋮ داخل صفحتها.", vm.favorites, vm, null)
+                    Tab.HISTORY -> HistoryScreen(vm)
+                    Tab.MEANINGS -> MeaningsTab(vm, onInstall)
+                    Tab.MORE -> SettingsTab(vm)
+                    Tab.PACKS -> PacksScreen(vm, onInstall)
+                    Tab.ABOUT -> AboutScreen(vm)
+                    Tab.PRIVACY -> PrivacyScreen(vm)
+                    Tab.BROWSE -> BrowseScreen(vm)
+                }
+            }
             if (vm.tab != Tab.SEARCH && bShift < 1f) SlidingBar(bShift, fromTop = false) { Row(Modifier.fillMaxWidth().navigationBarsPadding()
                 .padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Surface(shape = RoundedCornerShape(30.dp), color = Petrol.copy(alpha = 0.95f), shadowElevation = 4.dp, modifier = Modifier.weight(1f).height(60.dp)) {
@@ -109,24 +132,10 @@ fun HomeScreen(vm: MainViewModel, onInstall: () -> Unit) {
                         Icon(Icons.Default.Search, "البحث", tint = if (vm.tab in listOf(Tab.SEARCH, Tab.MEANINGS, Tab.HISTORY)) Color.White else Color.White.copy(alpha = 0.75f))
                     }
                 }
-            } }
-        },
-    ) { pad ->
-        Box(Modifier.padding(bottom = pad.calculateBottomPadding()).fillMaxSize().testTag("page_box")) {
-            when (vm.tab) {
-                Tab.HOME -> HomeTab(vm)
-                Tab.SEARCH -> SearchTab(vm, onInstall)
-                Tab.FAVORITES -> SavedList("المفضلة", "لا توجد مواد في المفضلة بعد. احفظ أي مادة من قائمة الخيارات ⋮ داخل صفحتها.", vm.favorites, vm, null)
-                Tab.HISTORY -> HistoryScreen(vm)
-                Tab.MEANINGS -> MeaningsTab(vm, onInstall)
-                Tab.MORE -> SettingsTab(vm)
-                Tab.PACKS -> PacksScreen(vm, onInstall)
-                Tab.ABOUT -> AboutScreen(vm)
-                Tab.PRIVACY -> PrivacyScreen(vm)
-                Tab.BROWSE -> BrowseScreen(vm)
             }
         }
     }
+}
 }
 
 @Composable
