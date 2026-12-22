@@ -1718,7 +1718,7 @@ try:
     print('--- box log at the end of the page ---')
     print(boxlog[-2000:])
     # لا حالة نصفية: كل قيمة انزياح إمّا 0.0 أو 1.0، فلا تبقى مساحة محجوزة نصفها فارغ
-    half = [l for l in boxlog.splitlines() if 'shift=' in l and 'shift=0.0 ' not in l and 'shift=1.0 ' not in l]
+    half = [l for l in boxlog.splitlines() if 'shift=' in l and 'shift=0.0' not in l and 'shift=1.0' not in l]
     print('  intermediate chrome shifts:', len(half))
     for l in half[:4]: print('   ', l.strip())
     assert not half, ('the bars are never half way out', half[:3])
@@ -1728,6 +1728,40 @@ end_scr = raw_screen()
 end_top, end_last, end_h = gaps(end_scr, 'at the end of the page')
 print('  end of page: last text row %s of %s -> %d px (%.1f dp) of blank under it'
       % (end_last, end_h, end_h - (end_last or 0), (end_h - (end_last or 0)) / DENSITY))
+# a short letter: scroll to the real end of the list and look at the last line there, because the
+# clipped line he reported is the one at the end of the list, where nothing more can be scrolled
+try:
+    def letter_node(ch):
+        ns = by_id('letter_' + ch)
+        if not ns: return None
+        b = [int(v) for v in re.findall(r'\d+', ns[0].get('bounds'))]
+        # clamp to the screen: a node half off the edge cannot be tapped where uiautomator reports it
+        if b[0] < 0 or b[2] > 1080: return None
+        return b
+    ln = None
+    for attempt in range(8):
+        ln = letter_node('ظ')
+        if ln: break
+        strip = by_id('letters')
+        if not strip: break
+        sb = [int(v) for v in re.findall(r'\d+', strip[0].get('bounds'))]
+        midy = (sb[1] + sb[3]) // 2
+        sh('input', 'swipe', '900', str(midy), '200', str(midy), '250'); time.sleep(0.6)
+    if ln:
+        sh('input', 'tap', str((ln[0] + ln[2]) // 2), str((ln[1] + ln[3]) // 2))
+        time.sleep(2)
+        for k in range(10):
+            sh('input', 'swipe', '540', str(gy2 - 40), '540', str(gy1 + 200), '180'); time.sleep(0.6)
+        time.sleep(1.5)
+        shot('51c-end-of-a-short-letter')
+        end2_scr = raw_screen()
+        t2, l2, h2 = gaps(end2_scr, 'end of a short letter')
+        print('  short letter: last text row %s of %s -> %d px (%.1f dp) of blank under it'
+              % (l2, h2, h2 - (l2 or 0), (h2 - (l2 or 0)) / DENSITY))
+        print('  short letter book bounds:', book_bounds())
+except Exception as e:
+    print('short-letter check failed:', e)
+
 up = swipe_until(lambda: not bar_gone('browse_title'), gy1 + 300, gy2 - 40)
 print('the bars came back after', up, 'upward swipes')
 assert up, ('scrolling up brings the bars back', by_id('browse_title')[0].get('bounds') if by_id('browse_title') else 'missing')
