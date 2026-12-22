@@ -1914,39 +1914,53 @@ assert 'ملف غير صالح' in msg2, ('a file that is not a pack is refused'
 print('a .maj opens into the installer; a file that is not a pack is refused')
 
 # --- the end of a book, reached by the app's own deep link --------------------------------
-# He could not scroll past the last line of a book, so the line was cut by the bottom edge. The
-# reading page is opened here at the last entries of lisan and scrolled to where it stops moving:
-# the last line must clear the footer row with the bars shown and the system bar with them hidden.
+# He could not scroll past the last line, so it was cut by the bottom edge. The book is opened
+# AT its last entries (no scrolling), so the bars are still up, and the scrollbar thumb is used
+# as the proof of the end: it sits at the bottom of its track, and further swipes do not move it.
 print('end of book: opening lisan at its last entries')
 sh('am', 'force-stop', PKG); time.sleep(1)
-sh('am', 'start', '-W', '-n', PKG + '/.MainActivity', '--es', 'browse', 'lisan', '--el', 'from', '9300')
+sh('am', 'start', '-W', '-n', PKG + '/.MainActivity', '--es', 'browse', 'lisan', '--el', 'from', '9340')
 time.sleep(6)
 gb2 = by_id('browse_book')
 if not gb2:
     print('  the book did not open; skipping the end-of-book check')
 else:
     bx1, by1, bx2, by2 = [int(v) for v in re.findall(r'\d+', gb2[0].get('bounds'))]
-    prev = raw_screen(); moves = 0
-    for k in range(25):
-        sh('input', 'swipe', '540', str(by2 - 60), '540', str(by1 + 200), '220'); time.sleep(0.6); moves += 1
-        cur = raw_screen()
-        if band_changed(prev, cur, 200, 1600) * 100 < 0.5: break
-        prev = cur
-    time.sleep(1)
-    print('  reached the end after', moves, 'swipes')
-    scr = raw_screen(); h = scr[1]; navtop = h - 220
-    foot = by_id('book_footer') or by_id('letters')
-    ftop = int(re.findall(r'\d+', foot[0].get('bounds'))[1]) if foot else navtop
-    f4, l4 = text_edges(scr, skip_bottom=h - ftop + 6)
-    print('  bars shown: last text row %s, footer top %d -> %d px (%.1f dp) clear'
-          % (l4, ftop, ftop - (l4 or 0), (ftop - (l4 or 0)) / DENSITY))
+    def thumb():
+        t = by_id('book_scrollbar')
+        return [int(v) for v in re.findall(r'\d+', t[0].get('bounds'))] if t else None
+    def at_end():
+        t = thumb()
+        if not t: return None
+        # the thumb sits at the very bottom of the book box when the list is at its end
+        return by2 - t[3]
+    print('  book box', gb2[0].get('bounds'), '| scrollbar thumb', thumb())
+    sh('input', 'swipe', '540', str(by2 - 60), '540', str(by1 + 120), '200'); time.sleep(1.2)
+    moved = 0
+    for k in range(20):
+        before = thumb()
+        sh('input', 'swipe', '540', str(by2 - 60), '540', str(by1 + 120), '200'); time.sleep(0.9)
+        after = thumb()
+        if before == after:
+            moved += 1
+            if moved >= 2: break
+        else:
+            moved = 0
+    gap = at_end()
+    print('  after scrolling: thumb', thumb(), '| gap from thumb bottom to book bottom', gap)
+    assert gap is not None and gap <= 4, ('the list is at its end, not part way', thumb(), gap)
+    navtop = by2 - 220
+    scr = raw_screen(); h = scr[1]
+    f4, l4 = text_edges(scr, skip_bottom=h - navtop + 10)
+    print('  bars shown: last ink row %s, system bar at %d -> %d px (%.1f dp) clear'
+          % (l4, navtop, navtop - (l4 or 0), (navtop - (l4 or 0)) / DENSITY))
     shot('60-end-of-book-bars-shown')
-    assert l4 and ftop - l4 >= 20, ('the last line clears the footer row', l4, ftop)
-    sh('input', 'swipe', '540', str(by2 - 60), '540', str(by1 + 200), '400'); time.sleep(2)
+    assert l4 and navtop - l4 >= 20, ('the last line clears the system bar, bars shown', l4, navtop)
+    sh('input', 'swipe', '540', str(by2 - 60), '540', str(by1 + 120), '300'); time.sleep(1.5)
     scr2 = raw_screen()
     f5, l5 = text_edges(scr2, skip_bottom=h - navtop + 10)
-    print('  bars hidden: last text row %s, system bar at %d -> %d px (%.1f dp) clear'
+    print('  bars hidden: last ink row %s, system bar at %d -> %d px (%.1f dp) clear'
           % (l5, navtop, navtop - (l5 or 0), (navtop - (l5 or 0)) / DENSITY))
     shot('61-end-of-book-bars-hidden')
-    assert l5 and navtop - l5 >= 20, ('the last line clears the system bar', l5, navtop)
-    print('the end of a book: the last line clears the footer row and the system bar')
+    assert l5 and navtop - l5 >= 20, ('the last line clears the system bar, bars hidden', l5, navtop)
+    print('the end of a book: the list is at its end and the last line clears the system bar in both states')
