@@ -794,9 +794,10 @@ fun BrowseScreen(vm: MainViewModel) {
             }
         }
         }
-        if (vm.browseContinuous) Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier
-            .offset { androidx.compose.ui.unit.IntOffset(0, (shift * 90.dp.toPx()).roundToInt()) }
-            .alpha(1f - shift)) {
+        // الشريط السفلي للأرقام وحروف المعجم يزحف مع التمرير داخل صندوقٍ يقصر بارتفاع الزحف، فيأخذ
+        // الكتاب المساحة التي يتركها. كان يُزاح بالـoffset ويُخفى بالشفافية، فتبقى مساحته محجوزة
+        // فارغة تحت آخر سطر - وهو المستطيل الذي رآه القارئ فوق شريط النظام.
+        if (vm.browseContinuous) SlidingBar(shift, fromTop = false) { Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 2.dp).testTag("book_footer"), verticalAlignment = Alignment.CenterVertically) {
                 val f = vm.browseFirst?.headword; val l = vm.browseLast?.headword
                 Text(if (f == null) "" else if (l != null && l != f) "$f ‹ $l" else f, fontFamily = NaskhFamily, fontSize = 15.sp, color = MaterialTheme.colorScheme.primary, maxLines = 1)
@@ -804,13 +805,10 @@ fun BrowseScreen(vm: MainViewModel) {
                 val total = p?.entries ?: 0
                 Text(if (vm.browsePos > 0 && total > 0) "المادة ${vm.browsePos} من $total" else "", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-        }
-        if (thematic) TextButton(onClick = { vm.tab = Tab.MEANINGS }, modifier = Modifier.fillMaxWidth()
-            .offset { androidx.compose.ui.unit.IntOffset(0, (shift * 90.dp.toPx()).roundToInt()) }
-            .alpha(1f - shift).testTag("book_index")) { Text("فهرس الموضوعات والأبواب") }
-        if (!thematic) Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier
-            .offset { androidx.compose.ui.unit.IntOffset(0, (shift * 90.dp.toPx()).roundToInt()) }
-            .alpha(1f - shift)) {
+        } }
+        if (thematic) SlidingBar(shift, fromTop = false) { TextButton(onClick = { vm.tab = Tab.MEANINGS }, modifier = Modifier.fillMaxWidth()
+            .testTag("book_index")) { Text("فهرس الموضوعات والأبواب") } }
+        if (!thematic) SlidingBar(shift, fromTop = false) { Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp).testTag("letters")) {
                 for (l in listOf("ا", "ب", "ت", "ث", "ج", "ح", "خ", "د", "ذ", "ر", "ز", "س", "ش", "ص", "ض", "ط", "ظ", "ع", "غ", "ف", "ق", "ك", "ل", "م", "ن", "ه", "و", "ي")) {
                     val sel = vm.browseLetter == l
@@ -821,7 +819,7 @@ fun BrowseScreen(vm: MainViewModel) {
                         modifier = Modifier.clip(CircleShape).clickable { vm.browseJump(l) }.padding(horizontal = 9.dp, vertical = 4.dp).testTag("letter_$l"))
                 }
             }
-        }
+        } }
     }
 }
 
