@@ -1926,29 +1926,24 @@ if not gb2:
     print('  the book did not open; skipping the end-of-book check')
 else:
     bx1, by1, bx2, by2 = [int(v) for v in re.findall(r'\d+', gb2[0].get('bounds'))]
-    def thumb():
-        t = by_id('book_scrollbar')
-        return [int(v) for v in re.findall(r'\d+', t[0].get('bounds'))] if t else None
-    def at_end():
-        t = thumb()
-        if not t: return None
-        # the thumb sits at the very bottom of the book box when the list is at its end
-        return by2 - t[3]
-    print('  book box', gb2[0].get('bounds'), '| scrollbar thumb', thumb())
-    sh('input', 'swipe', '540', str(by2 - 60), '540', str(by1 + 120), '200'); time.sleep(1.2)
-    moved = 0
+    # the list opened at id 9340 holds only the last five entries, so the end is a swipe or two
+    # away; three swipes in a row that change nothing on screen is the end of the list
+    still = 0
     for k in range(20):
-        before = thumb()
+        before = raw_screen()
         sh('input', 'swipe', '540', str(by2 - 60), '540', str(by1 + 120), '200'); time.sleep(0.9)
-        after = thumb()
-        if before == after:
-            moved += 1
-            if moved >= 2: break
+        after = raw_screen()
+        if band_changed(before, after, 80, by2 - 20) * 100 < 0.1:
+            still += 1
+            if still >= 3: break
         else:
-            moved = 0
-    gap = at_end()
-    print('  after scrolling: thumb', thumb(), '| gap from thumb bottom to book bottom', gap)
-    assert gap is not None and gap <= 4, ('the list is at its end, not part way', thumb(), gap)
+            still = 0
+    print('  three swipes in a row changed nothing after', k + 1, 'swipes')
+    assert still >= 3, ('the list is at its end, not part way', still)
+    # the last entry of lisan is بدأ at id 9344: if the list is really at its end it is on screen
+    seen = [t for t in texts() if 'بدأ' in t]
+    print('  the last entry is on screen:', bool(seen), (seen[0][:40] if seen else ''))
+    assert seen, ('the last entry of the book is on screen at its end', seen)
     navtop = by2 - 220
     scr = raw_screen(); h = scr[1]
     f4, l4 = text_edges(scr, skip_bottom=h - navtop + 10)
