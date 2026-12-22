@@ -1731,6 +1731,10 @@ print('  end of page: last text row %s of %s -> %d px (%.1f dp) of blank under i
 # a short letter: scroll to the real end of the list and look at the last line there, because the
 # clipped line he reported is the one at the end of the list, where nothing more can be scrolled
 try:
+    # the bars must be back before the letter strip can be tapped: after a downward swipe they are
+    # collapsed, and a collapsed strip has no tappable letters
+    swipe_until(lambda: not bar_gone('browse_title'), gy1 + 300, gy2 - 40)
+    time.sleep(1)
     def letter_node(ch):
         ns = by_id('letter_' + ch)
         if not ns: return None
@@ -1747,6 +1751,8 @@ try:
         sb = [int(v) for v in re.findall(r'\d+', strip[0].get('bounds'))]
         midy = (sb[1] + sb[3]) // 2
         sh('input', 'swipe', '900', str(midy), '200', str(midy), '250'); time.sleep(0.6)
+    if not ln:
+        print('  short letter: the letter strip did not offer ظ, so the end of the list was not tested')
     if ln:
         sh('input', 'tap', str((ln[0] + ln[2]) // 2), str((ln[1] + ln[3]) // 2))
         time.sleep(2)
