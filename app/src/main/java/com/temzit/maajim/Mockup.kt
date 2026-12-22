@@ -707,12 +707,12 @@ fun BrowseScreen(vm: MainViewModel) {
     val p = vm.browsePack?.let { vm.pack(it) }
     val e = vm.browseEntry
     val thematic = p?.kind == "thematic"
-    // الشريط العلوي يبقى في مكانه من التنسيق ويزحف خارج الشاشة، فلا تقفز الصفحة عند عودته
+    // الشريط العلوي يزحف خارج الشاشة، وصندوقه يقصر معه فيأخذ الكتاب المساحة: لا بلاصة محجوزة
+    // ولا مستطيل فارغ مكان الشريط، والصفحة لا تقفز عند عودته لأن الارتفاع يعود معه
     val shift = if (vm.browseContinuous) vm.chromeShift else 0f
     Column(Modifier.fillMaxSize()) {
-        Surface(color = headerBg(), modifier = Modifier
-            .offset { androidx.compose.ui.unit.IntOffset(0, -(shift * 90.dp.toPx()).roundToInt()) }
-            .alpha(1f - shift)) {
+        SlidingBar(shift, fromTop = true) {
+        Surface(color = headerBg()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { vm.tab = if (thematic) Tab.MEANINGS else Tab.HOME }, modifier = Modifier.testTag("back")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع", tint = Ivory) }
                 val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
@@ -727,6 +727,7 @@ fun BrowseScreen(vm: MainViewModel) {
                 Text(if (vm.browseContinuous) "حسب المادة" else "مستمر", color = Ivory, fontSize = 13.sp, textAlign = TextAlign.Center,
                     modifier = Modifier.width(64.dp).clip(RoundedCornerShape(10.dp)).clickable { vm.chooseBrowseMode(!vm.browseContinuous) }.padding(vertical = 8.dp).testTag("browse_mode"))
             }
+        }
         }
         if (vm.browseContinuous) ContinuousBook(vm, Modifier.weight(1f))
         else {
@@ -962,7 +963,9 @@ fun ContinuousBook(vm: MainViewModel, modifier: Modifier) {
     }
     androidx.compose.foundation.lazy.grid.LazyVerticalGrid(androidx.compose.foundation.lazy.grid.GridCells.Fixed(cols),
         Modifier.testTag("browse_book").nestedScroll(bookChrome),
-        state = state, contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        state = state, contentPadding = PaddingValues(horizontal = 18.dp, top = 12.dp,
+            bottom = 12.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
+        horizontalArrangement = Arrangement.spacedBy(28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         var prevKey = ""
         var prevSection = ""
         for (r in rows) {

@@ -1619,6 +1619,58 @@ print('browse_book:', gb[0].get('bounds') if gb else 'missing', 'scrollable',
 # letter bar, so a swipe from the bottom of the screen starts on the bars and never reaches the page.
 gx1, gy1, gx2, gy2 = [int(v) for v in re.findall(r'\d+', gb[0].get('bounds'))] if gb else (0, 200, 1080, 1300)
 print('  the reading area runs from y', gy1, 'to y', gy2)
+# الشريط إذا اختفى يجب أن تعود مساحته للكتاب: يُقاس من البكسل، لا من التنسيق. لكل سطر صورة
+# يُعدّ فيه ما يخالف لونه الغالب - حروف في الوضعين الفاتح والداكن - فأول سطر وآخر سطر يقولا كم
+# بقي فارغًا فوق النص وتحته.
+DENSITY = 2.75
+try:
+    m = re.search(r'(\d+)', sh('wm', 'density'))
+    if m: DENSITY = int(m.group(1)) / 160.0
+except Exception as e:
+    print('density read failed, assuming 2.75:', e)
+
+
+def text_edges(scr, skip_top=0.055, skip_bottom=26):
+    w, h, p = scr
+    first = last = None
+    for y in range(int(h * skip_top), h - skip_bottom, 2):
+        s0 = y * w * 4
+        row = p[s0:s0 + w * 4]
+        vals = sorted(row[x] for x in range(0, w * 4, 16))
+        med = vals[len(vals) // 2]
+        ink = sum(1 for x in range(0, w * 4, 16) if abs(row[x] - med) > 35)
+        if ink > 2:
+            if first is None: first = y
+            last = y
+    return first, last
+
+
+def gaps(scr, label):
+    w, h, _ = scr
+    f, l = text_edges(scr)
+    if f is None:
+        print('  %s: no text found on screen' % label)
+        return None, None, h
+    print('  %s: text from y %d to y %d of %d | top gap %d px (%.1f dp) | bottom gap %d px (%.1f dp)'
+          % (label, f, l, h, f, f / DENSITY, h - l, (h - l) / DENSITY))
+    return f, l, h
+
+
+def book_bounds():
+    ns = by_id('browse_book')
+    return [int(v) for v in re.findall(r'\d+', ns[0].get('bounds'))] if ns else None
+
+
+def screen_h():
+    m = re.search(r'(\d+)x(\d+)', sh('wm', 'size'))
+    return int(m.group(2)) if m else 0
+
+
+shown_scr = raw_screen()
+shown_top, shown_last, scr_h = gaps(shown_scr, 'bars shown')
+shown_bb = book_bounds()
+print('  book bounds with the bars shown:', shown_bb)
+
 down = 0
 for i, (a, b, ms) in enumerate(((gy2 - 40, gy1 + 220, 250), (gy2 - 40, gy1 + 220, 900), (gy2 - 60, gy1 + 400, 400))):
     print('  swipe', i + 1, 'starts on:', under(540, a))
@@ -1631,6 +1683,20 @@ except Exception as e:
     print('logcat read failed:', e)
 assert down, ('scrolling down slides the bars away', by_id('browse_title')[0].get('bounds') if by_id('browse_title') else 'gone')
 shot('51-scroll-down-hides-bars')
+hidden_top, hidden_last, _ = gaps(raw_screen(), 'bars hidden')
+hidden_bb = book_bounds()
+sh_h = screen_h()
+print('  book bounds with the bars hidden:', hidden_bb, '| screen height', sh_h)
+assert shown_bb and hidden_bb, ('the book is on screen in both states', shown_bb, hidden_bb)
+top_back = (shown_bb[1] - hidden_bb[1]) / DENSITY
+bottom_back = (hidden_bb[3] - shown_bb[3]) / DENSITY
+print('  space handed back when the bars hide: top %.1f dp, bottom %.1f dp' % (top_back, bottom_back))
+assert top_back >= 35, ('the top bar gives its space back to the page', top_back, shown_bb, hidden_bb)
+assert bottom_back >= 60, ('the bottom bar gives its space back to the page', bottom_back, shown_bb, hidden_bb)
+if sh_h:
+    left_under = (sh_h - hidden_bb[3]) / DENSITY
+    print('  the book ends %.1f dp above the screen bottom' % left_under)
+    assert left_under <= 40, ('the book runs to the bottom of the screen', left_under, hidden_bb, sh_h)
 up = swipe_until(lambda: not bar_gone('browse_title'), gy1 + 300, gy2 - 40)
 print('the bars came back after', up, 'upward swipes')
 assert up, ('scrolling up brings the bars back', by_id('browse_title')[0].get('bounds') if by_id('browse_title') else 'missing')

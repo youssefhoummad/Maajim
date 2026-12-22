@@ -33,6 +33,8 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -58,6 +60,28 @@ import androidx.compose.ui.platform.LocalFocusManager
 
 // ---------------------------------------------------------------- Home
 
+/**
+ * شريط يردّ مساحته وهو يزحف خارج الشاشة.
+ *
+ * الشريط يُرسم كاملًا داخل صندوقٍ يقصر بارتفاع الزحف، فيأخذ المحتوى المساحة التي يتركها بدل أن تبقى
+ * بلاصة محجوزة أو مستطيل فارغ مكانه. القياس يؤخذ من الشريط نفسه لا من رقم ثابت، فحجمه يتبع الخط
+ * وإعدادات النظام.
+ */
+@Composable
+fun SlidingBar(shift: Float, fromTop: Boolean, bar: @Composable () -> Unit) {
+    val d = LocalDensity.current
+    // التقدير الأول يمنع إطارًا بلا شريط قبل أول قياس
+    var h by remember { mutableStateOf(with(d) { 56.dp.toPx() }) }
+    val room = with(d) { (h * (1f - shift)).coerceAtLeast(0f).toDp() }
+    Box(Modifier.fillMaxWidth().height(room).clipToBounds()) {
+        Box(Modifier.fillMaxWidth()
+            .wrapContentHeight(align = if (fromTop) Alignment.Top else Alignment.Bottom, unbounded = true)
+            .onSizeChanged { if (it.height > 0) h = it.height.toFloat() }
+            .offset { androidx.compose.ui.unit.IntOffset(0, ((if (fromTop) -1 else 1) * (h * shift)).roundToInt()) }
+            .alpha(1f - shift)) { bar() }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(vm: MainViewModel, onInstall: () -> Unit) {
@@ -68,11 +92,9 @@ fun HomeScreen(vm: MainViewModel, onInstall: () -> Unit) {
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         snackbarHost = { SnackbarHost(snack) },
         bottomBar = {
-            // في التصفح المستمر يزحف الشريط السفلي مع التمرير بدل أن يختفي فجأة
+            // في التصفح المستمر يزحف الشريط السفلي مع التمرير بدل أن يختفي فجأة، ومساحته تعود للمحتوى
             val bShift = if (vm.tab == Tab.BROWSE && vm.browseContinuous) vm.chromeShift else 0f
-            if (vm.tab != Tab.SEARCH) Row(Modifier.fillMaxWidth().navigationBarsPadding()
-                .offset { androidx.compose.ui.unit.IntOffset(0, (bShift * 90.dp.toPx()).roundToInt()) }
-                .alpha(1f - bShift)
+            if (vm.tab != Tab.SEARCH) SlidingBar(bShift, fromTop = false) { Row(Modifier.fillMaxWidth().navigationBarsPadding()
                 .padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Surface(shape = RoundedCornerShape(30.dp), color = Petrol.copy(alpha = 0.95f), shadowElevation = 4.dp, modifier = Modifier.weight(1f).height(60.dp)) {
                     Row(Modifier.fillMaxSize().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -87,7 +109,7 @@ fun HomeScreen(vm: MainViewModel, onInstall: () -> Unit) {
                         Icon(Icons.Default.Search, "البحث", tint = if (vm.tab in listOf(Tab.SEARCH, Tab.MEANINGS, Tab.HISTORY)) Color.White else Color.White.copy(alpha = 0.75f))
                     }
                 }
-            }
+            } }
         },
     ) { pad ->
         Box(Modifier.padding(bottom = pad.calculateBottomPadding()).fillMaxSize()) {
