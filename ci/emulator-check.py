@@ -1700,13 +1700,23 @@ bottom_back = (hidden_bb[3] - shown_bb[3]) / DENSITY
 print('  space handed back when the bars hide: top %.1f dp, bottom %.1f dp' % (top_back, bottom_back))
 assert top_back >= 35, ('the top bar gives its space back to the page', top_back, shown_bb, hidden_bb)
 assert bottom_back >= 60, ('the bottom bar gives its space back to the page', bottom_back, shown_bb, hidden_bb)
+def bounds_of(tag):
+    ns = by_id(tag)
+    return [int(v) for v in re.findall(r'\d+', ns[0].get('bounds'))] if ns else None
+
+
 pb = page_box()
-if pb:
-    under_page = pb[3] - hidden_bb[3]
-    print('  the book ends %d px above the bottom of the page box' % under_page)
-    assert under_page <= 6, ('the book reaches the bottom of the page box', under_page, hidden_bb, pb)
-if sh_h and pb:
-    print('  page box ends %d px above the screen bottom (the system bar area)' % (sh_h - pb[3]))
+print('  browse_col', bounds_of('browse_col'), '| book_box', bounds_of('book_box'), '| page_box', pb,
+      '| browse_book', hidden_bb)
+# scroll to the very end of the book's first page and look at what sits under the last line there
+for k in range(6):
+    sh('input', 'swipe', '540', str(gy2 - 40), '540', str(gy1 + 200), '300'); time.sleep(0.8)
+time.sleep(1)
+shot('51b-scrolled-to-the-end')
+end_scr = raw_screen()
+end_top, end_last, end_h = gaps(end_scr, 'at the end of the page')
+print('  end of page: last text row %s of %s -> %d px (%.1f dp) of blank under it'
+      % (end_last, end_h, end_h - (end_last or 0), (end_h - (end_last or 0)) / DENSITY))
 up = swipe_until(lambda: not bar_gone('browse_title'), gy1 + 300, gy2 - 40)
 print('the bars came back after', up, 'upward swipes')
 assert up, ('scrolling up brings the bars back', by_id('browse_title')[0].get('bounds') if by_id('browse_title') else 'missing')

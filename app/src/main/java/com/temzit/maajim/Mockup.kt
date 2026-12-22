@@ -710,7 +710,7 @@ fun BrowseScreen(vm: MainViewModel) {
     // الشريط العلوي يزحف خارج الشاشة، وصندوقه يقصر معه فيأخذ الكتاب المساحة: لا بلاصة محجوزة
     // ولا مستطيل فارغ مكان الشريط، والصفحة لا تقفز عند عودته لأن الارتفاع يعود معه
     val shift = if (vm.browseContinuous) vm.chromeShift else 0f
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().testTag("browse_col")) {
         SlidingBar(shift, fromTop = true) {
         Surface(color = headerBg()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -940,7 +940,7 @@ fun ContinuousBook(vm: MainViewModel, modifier: Modifier) {
     val lastRow = rows.firstOrNull { it.id == lastId }
     LaunchedEffect(vm.browseGeneration, firstRow?.id, lastRow?.id) { kotlinx.coroutines.delay(150); vm.browseViewport(firstRow, lastRow) }
     if (rows.isEmpty()) { Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Text("…", color = MaterialTheme.colorScheme.onSurfaceVariant) }; return }
-    Box(modifier) {
+    Box(modifier.testTag("book_box")) {
     // Follow actual scroll deltas, even when the first visible grid item changes.
     // الشريط يتبع تمرير الشبكة نفسها أيضًا: أي حركة للصفحة تحرّكه، أيًّا كان الطريق الذي سلكته اللمسة
     LaunchedEffect(state) {
