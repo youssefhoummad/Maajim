@@ -156,11 +156,13 @@ jobs:
     needs: [build, emulator]
     runs-on: ubuntu-latest
     steps:
+      # المستودع أولًا: actions/checkout ينظّف الملفات غير المتعقّبة، فلو نُزّلت الحزم قبله
+      # لمحاها التنظيف وبقي الإصدار بلا APK ولا حزمة - وهو ما وقع في 0.1.50 و0.1.51
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: signed-apk }
       - uses: actions/download-artifact@v4
         with: { name: packs, path: packs }
-      - uses: actions/checkout@v4
       - name: source zip with the build
         run: |
           VN=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
