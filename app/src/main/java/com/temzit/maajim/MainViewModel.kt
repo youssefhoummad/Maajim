@@ -248,9 +248,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** كم انزاحت أشرطة التصفح: صفر ظاهرة، واحد خرجت. تتحرك مع الإصبع كما في متصفحات الهاتف،
      *  والصفحة تحتها لا تُعاد تنسيقها. */
     var chromeShift by mutableStateOf(0f)
-    // لا حالة نصفية: الشريط إمّا في مكانه أو خارج الشاشة. الحالة النصفية كانت تحجز جزءًا من
-    // ارتفاعه وتُبقي شريطًا باهتًا تحت آخر سطر - وهو المستطيل الذي رآه القارئ مرّتين.
-    fun slideChrome(by: Float) { chromeShift = if ((chromeShift + by) >= 0.5f) 1f else 0f }
+    // ما يتراكم من حركة الإصبع يبقى هنا، والذي يراه التنسيق إمّا صفر أو واحد: لا حالة نصفية
+    // تحجز جزءًا من ارتفاع الشريط وتُبقي شريطًا باهتًا تحت آخر سطر. التراكم ضروري، فخطوة
+    // واحدة صغيرة لا تبلغ النصف أبدًا لو قيس عليها وحدها.
+    private var chromeRaw by mutableStateOf(0f)
+    fun slideChrome(by: Float) {
+        chromeRaw = (chromeRaw + by).coerceIn(0f, 1f)
+        chromeShift = if (chromeRaw >= 0.5f) 1f else 0f
+    }
+    private fun resetChrome() { chromeRaw = 0f; chromeShift = 0f }
     /** Reading footer: first/last visible entry and the 1-based position of the first one in book order. */
     var browseFirst by mutableStateOf<BrowseRow?>(null); private set
     var browseLast by mutableStateOf<BrowseRow?>(null); private set
@@ -269,7 +275,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var browseBusy = false
     fun chooseBrowseMode(on: Boolean) {
         if (on && browseEntry != null && browsePack?.let { !alphaFor(it) } == true) browseStartId = browseEntry!!.entryId
-        chromeShift = 0f
+        resetChrome()
         browseContinuous = on; prefs.edit().putBoolean("browse_cont", on).apply()
         val first = browseFirst?.id ?: browseRows.firstOrNull()?.id
         if (on) startRows(browseLetter?.let { Normalizer.norm(it) }) else if (first != null) browsePack?.let { loadBrowseEntry(it, first) }
@@ -297,11 +303,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun browse(id: String) { browseStartId = 0L; browsePack = id; browseLetter = null; browseEntry = null; chromeShift = 0f; tab = Tab.BROWSE; if (browseContinuous) startRows(null) else browseOpen(null) }
+    fun browse(id: String) { browseStartId = 0L; browsePack = id; browseLetter = null; browseEntry = null; resetChrome(); tab = Tab.BROWSE; if (browseContinuous) startRows(null) else browseOpen(null) }
 
     fun browseThematic(id: String, fromId: Long = 0L) {
         browseStartId = fromId; browsePack = id; browseLetter = null; browseEntry = null
-        chromeShift = 0f; browseContinuous = true; tab = Tab.BROWSE; startRows(null)
+        resetChrome(); browseContinuous = true; tab = Tab.BROWSE; startRows(null)
     }
 
     fun browseJump(letter: String) { browseLetter = letter; if (browseContinuous) startRows(Normalizer.norm(letter)) else browseOpen(letter) }
