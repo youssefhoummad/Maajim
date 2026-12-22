@@ -94,7 +94,7 @@ fun HomeScreen(vm: MainViewModel, onInstall: () -> Unit) {
         bottomBar = {
             // في التصفح المستمر يزحف الشريط السفلي مع التمرير بدل أن يختفي فجأة، ومساحته تعود للمحتوى
             val bShift = if (vm.tab == Tab.BROWSE && vm.browseContinuous) vm.chromeShift else 0f
-            if (vm.tab != Tab.SEARCH) SlidingBar(bShift, fromTop = false) { Row(Modifier.fillMaxWidth().navigationBarsPadding()
+            if (vm.tab != Tab.SEARCH && bShift < 1f) SlidingBar(bShift, fromTop = false) { Row(Modifier.fillMaxWidth().navigationBarsPadding()
                 .padding(horizontal = 16.dp).padding(top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Surface(shape = RoundedCornerShape(30.dp), color = Petrol.copy(alpha = 0.95f), shadowElevation = 4.dp, modifier = Modifier.weight(1f).height(60.dp)) {
                     Row(Modifier.fillMaxSize().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -112,7 +112,7 @@ fun HomeScreen(vm: MainViewModel, onInstall: () -> Unit) {
             } }
         },
     ) { pad ->
-        Box(Modifier.padding(bottom = pad.calculateBottomPadding()).fillMaxSize()) {
+        Box(Modifier.padding(bottom = pad.calculateBottomPadding()).fillMaxSize().testTag("page_box")) {
             when (vm.tab) {
                 Tab.HOME -> HomeTab(vm)
                 Tab.SEARCH -> SearchTab(vm, onInstall)

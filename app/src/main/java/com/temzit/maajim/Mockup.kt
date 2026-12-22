@@ -963,8 +963,7 @@ fun ContinuousBook(vm: MainViewModel, modifier: Modifier) {
     }
     androidx.compose.foundation.lazy.grid.LazyVerticalGrid(androidx.compose.foundation.lazy.grid.GridCells.Fixed(cols),
         Modifier.testTag("browse_book").nestedScroll(bookChrome),
-        state = state, contentPadding = PaddingValues(start = 18.dp, top = 12.dp, end = 18.dp,
-            bottom = 12.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()),
+        state = state, contentPadding = PaddingValues(start = 18.dp, top = 12.dp, end = 18.dp, bottom = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         var prevKey = ""
         var prevSection = ""

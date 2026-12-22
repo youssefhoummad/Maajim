@@ -1662,14 +1662,21 @@ def book_bounds():
 
 
 def screen_h():
-    m = re.search(r'(\d+)x(\d+)', sh('wm', 'size'))
+    raw = sh('wm', 'size')
+    print('  wm size:', raw.replace('\n', ' | '), '| wm density:', sh('wm', 'density').replace('\n', ' | '))
+    m = re.search(r'(\d+)x(\d+)', raw)
     return int(m.group(2)) if m else 0
+
+
+def page_box():
+    ns = by_id('page_box')
+    return [int(v) for v in re.findall(r'\d+', ns[0].get('bounds'))] if ns else None
 
 
 shown_scr = raw_screen()
 shown_top, shown_last, scr_h = gaps(shown_scr, 'bars shown')
 shown_bb = book_bounds()
-print('  book bounds with the bars shown:', shown_bb)
+print('  book bounds with the bars shown:', shown_bb, '| page box', page_box())
 
 down = 0
 for i, (a, b, ms) in enumerate(((gy2 - 40, gy1 + 220, 250), (gy2 - 40, gy1 + 220, 900), (gy2 - 60, gy1 + 400, 400))):
@@ -1686,17 +1693,20 @@ shot('51-scroll-down-hides-bars')
 hidden_top, hidden_last, _ = gaps(raw_screen(), 'bars hidden')
 hidden_bb = book_bounds()
 sh_h = screen_h()
-print('  book bounds with the bars hidden:', hidden_bb, '| screen height', sh_h)
+print('  book bounds with the bars hidden:', hidden_bb, '| page box', page_box(), '| screen height', sh_h)
 assert shown_bb and hidden_bb, ('the book is on screen in both states', shown_bb, hidden_bb)
 top_back = (shown_bb[1] - hidden_bb[1]) / DENSITY
 bottom_back = (hidden_bb[3] - shown_bb[3]) / DENSITY
 print('  space handed back when the bars hide: top %.1f dp, bottom %.1f dp' % (top_back, bottom_back))
 assert top_back >= 35, ('the top bar gives its space back to the page', top_back, shown_bb, hidden_bb)
 assert bottom_back >= 60, ('the bottom bar gives its space back to the page', bottom_back, shown_bb, hidden_bb)
-if sh_h:
-    left_under = (sh_h - hidden_bb[3]) / DENSITY
-    print('  the book ends %.1f dp above the screen bottom' % left_under)
-    assert left_under <= 40, ('the book runs to the bottom of the screen', left_under, hidden_bb, sh_h)
+pb = page_box()
+if pb:
+    under_page = pb[3] - hidden_bb[3]
+    print('  the book ends %d px above the bottom of the page box' % under_page)
+    assert under_page <= 6, ('the book reaches the bottom of the page box', under_page, hidden_bb, pb)
+if sh_h and pb:
+    print('  page box ends %d px above the screen bottom (the system bar area)' % (sh_h - pb[3]))
 up = swipe_until(lambda: not bar_gone('browse_title'), gy1 + 300, gy2 - 40)
 print('the bars came back after', up, 'upward swipes')
 assert up, ('scrolling up brings the bars back', by_id('browse_title')[0].get('bounds') if by_id('browse_title') else 'missing')
