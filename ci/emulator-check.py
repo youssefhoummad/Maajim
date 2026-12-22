@@ -1912,3 +1912,41 @@ print('opened .txt says:', msg2)
 shot('58-maj-not-a-pack-refused')
 assert 'ملف غير صالح' in msg2, ('a file that is not a pack is refused', msg2)
 print('a .maj opens into the installer; a file that is not a pack is refused')
+
+# --- the end of a book, reached by the app's own deep link --------------------------------
+# He could not scroll past the last line of a book, so the line was cut by the bottom edge. The
+# reading page is opened here at the last entries of lisan and scrolled to where it stops moving:
+# the last line must clear the footer row with the bars shown and the system bar with them hidden.
+print('end of book: opening lisan at its last entries')
+sh('am', 'force-stop', PKG); time.sleep(1)
+sh('am', 'start', '-W', '-n', PKG + '/.MainActivity', '--es', 'browse', 'lisan', '--el', 'from', '9300')
+time.sleep(6)
+gb2 = by_id('browse_book')
+if not gb2:
+    print('  the book did not open; skipping the end-of-book check')
+else:
+    bx1, by1, bx2, by2 = [int(v) for v in re.findall(r'\d+', gb2[0].get('bounds'))]
+    prev = raw_screen(); moves = 0
+    for k in range(25):
+        sh('input', 'swipe', '540', str(by2 - 60), '540', str(by1 + 200), '220'); time.sleep(0.6); moves += 1
+        cur = raw_screen()
+        if band_changed(prev, cur, 200, 1600) * 100 < 0.5: break
+        prev = cur
+    time.sleep(1)
+    print('  reached the end after', moves, 'swipes')
+    scr = raw_screen(); h = scr[1]; navtop = h - 220
+    foot = by_id('book_footer') or by_id('letters')
+    ftop = int(re.findall(r'\d+', foot[0].get('bounds'))[1]) if foot else navtop
+    f4, l4 = text_edges(scr, skip_bottom=h - ftop + 6)
+    print('  bars shown: last text row %s, footer top %d -> %d px (%.1f dp) clear'
+          % (l4, ftop, ftop - (l4 or 0), (ftop - (l4 or 0)) / DENSITY))
+    shot('60-end-of-book-bars-shown')
+    assert l4 and ftop - l4 >= 20, ('the last line clears the footer row', l4, ftop)
+    sh('input', 'swipe', '540', str(by2 - 60), '540', str(by1 + 200), '400'); time.sleep(2)
+    scr2 = raw_screen()
+    f5, l5 = text_edges(scr2, skip_bottom=h - navtop + 10)
+    print('  bars hidden: last text row %s, system bar at %d -> %d px (%.1f dp) clear'
+          % (l5, navtop, navtop - (l5 or 0), (navtop - (l5 or 0)) / DENSITY))
+    shot('61-end-of-book-bars-hidden')
+    assert l5 and navtop - l5 >= 20, ('the last line clears the system bar', l5, navtop)
+    print('the end of a book: the last line clears the footer row and the system bar')
