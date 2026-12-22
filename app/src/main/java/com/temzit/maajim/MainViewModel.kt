@@ -248,7 +248,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** كم انزاحت أشرطة التصفح: صفر ظاهرة، واحد خرجت. تتحرك مع الإصبع كما في متصفحات الهاتف،
      *  والصفحة تحتها لا تُعاد تنسيقها. */
     var chromeShift by mutableStateOf(0f)
-    fun slideChrome(by: Float) { chromeShift = (chromeShift + by).coerceIn(0f, 1f) }
+    // لا حالة نصفية: الشريط إمّا في مكانه أو خارج الشاشة. الحالة النصفية كانت تحجز جزءًا من
+    // ارتفاعه وتُبقي شريطًا باهتًا تحت آخر سطر - وهو المستطيل الذي رآه القارئ مرّتين.
+    fun slideChrome(by: Float) { chromeShift = if ((chromeShift + by) >= 0.5f) 1f else 0f }
     /** Reading footer: first/last visible entry and the 1-based position of the first one in book order. */
     var browseFirst by mutableStateOf<BrowseRow?>(null); private set
     var browseLast by mutableStateOf<BrowseRow?>(null); private set

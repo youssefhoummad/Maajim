@@ -1714,8 +1714,14 @@ for k in range(6):
 time.sleep(1)
 shot('51b-scrolled-to-the-end')
 try:
+    boxlog = sh('logcat', '-d', '-s', 'MaajimBox:D', '*:S')
     print('--- box log at the end of the page ---')
-    print(sh('logcat', '-d', '-s', 'MaajimBox:D', '*:S')[-2000:])
+    print(boxlog[-2000:])
+    # لا حالة نصفية: كل قيمة انزياح إمّا 0.0 أو 1.0، فلا تبقى مساحة محجوزة نصفها فارغ
+    half = [l for l in boxlog.splitlines() if 'shift=' in l and 'shift=0.0 ' not in l and 'shift=1.0 ' not in l]
+    print('  intermediate chrome shifts:', len(half))
+    for l in half[:4]: print('   ', l.strip())
+    assert not half, ('the bars are never half way out', half[:3])
 except Exception as e:
     print('logcat read failed:', e)
 end_scr = raw_screen()
