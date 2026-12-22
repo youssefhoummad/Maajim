@@ -1750,14 +1750,27 @@ try:
     if ln:
         sh('input', 'tap', str((ln[0] + ln[2]) // 2), str((ln[1] + ln[3]) // 2))
         time.sleep(2)
-        for k in range(10):
-            sh('input', 'swipe', '540', str(gy2 - 40), '540', str(gy1 + 200), '180'); time.sleep(0.6)
-        time.sleep(1.5)
+        # scroll until the list stops moving: that is the real end, where he could not scroll further
+        prev = raw_screen()
+        moves = 0
+        for k in range(40):
+            sh('input', 'swipe', '540', str(gy2 - 40), '540', str(gy1 + 200), '150'); time.sleep(0.5)
+            moves += 1
+            cur = raw_screen()
+            if band_changed(prev, cur, 200, 1600) * 100 < 0.5:
+                break
+            prev = cur
+        time.sleep(1)
+        print('  short letter: reached the end after', moves, 'swipes')
         shot('51c-end-of-a-short-letter')
         end2_scr = raw_screen()
-        t2, l2, h2 = gaps(end2_scr, 'end of a short letter')
-        print('  short letter: last text row %s of %s -> %d px (%.1f dp) of blank under it'
-              % (l2, h2, h2 - (l2 or 0), (h2 - (l2 or 0)) / DENSITY))
+        h2 = end2_scr[1]
+        navtop = h2 - 220          # the three-button bar on this emulator
+        f3, l3 = text_edges(end2_scr, skip_bottom=h2 - navtop + 10)
+        clear = navtop - (l3 or 0)
+        print('  short letter: last line ends at y %s, the system bar starts at %d -> %d px (%.1f dp) clear'
+              % (l3, navtop, clear, clear / DENSITY))
+        assert l3 and clear >= 24, ('the last line of the list clears the system bar', l3, navtop, clear)
         print('  short letter book bounds:', book_bounds())
 except Exception as e:
     print('short-letter check failed:', e)
