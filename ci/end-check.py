@@ -71,13 +71,17 @@ def shot(name):
 
 
 sh('shell', 'wm', 'size', '1080x1920'); sh('shell', 'wm', 'density', '420'); time.sleep(2)
-sh('install', '-r', 'app.apk')
+print('install:', sh('install', '-r', 'app.apk')[-400:])
+print('packages:', [l for l in sh('shell', 'pm', 'list', 'packages').splitlines() if 'maajim' in l])
 sh('shell', 'am', 'force-stop', PKG); time.sleep(1)
 sh('shell', 'am', 'start', '-W', '-n', PKG + '/.MainActivity', '--es', 'browse', 'fiqhlugha')
 t0 = time.time()
 while time.time() - t0 < 90:
     if by_id('browse_book'): break
     time.sleep(2)
+if not by_id('browse_book'):
+    print('screen text after launch:', ' | '.join([t for t in texts() if t][:12])[:400])
+    print('app log:', sh('shell', 'logcat', '-d', '-v', 'brief', '-s', 'AndroidRuntime:E', 'Maajim:W')[-1200:])
 assert by_id('browse_book'), 'the book opens'
 time.sleep(2)
 gb = by_id('browse_book')[0]
