@@ -277,4 +277,35 @@ class CitationsTest {
         assertTrue(marks.isNotEmpty())
         assertTrue(marks.all { it.first >= first.srcStart && it.last < first.srcEnd })
     }
+
+    /** كل كلمة على الصفحة: وسم البطاقة ونصّها بالترتيب، حروفاً فقط - الصورة نفسها التي يقارن بها
+     *  البناء. حاشية سقطت بين بطاقتين، أو نثر ابتلعته بطاقة، تظهر هنا كلمةً في المتن وليست في الصفحة. */
+    private fun page(blocks: List<Citations.Block>): String = norm(blocks.joinToString(" ") { b ->
+        when (b.kind) {
+            Citations.Kind.POETRY -> b.verses.joinToString(" ") { it.sadr + " " + it.ajuz }
+            else -> b.label + " " + b.text
+        }
+    })
+
+    /** A bayt the diwans do not hold draws by its printed shape, and the editor's note glued to its
+     *  end is the book's own text: it goes back on the page after the card, not into the bin. */
+    @Test fun aNoteAfterAShapeOnlyBaytStaysOnThePage() {
+        val body = "قَالَ البَعِيثُ:\n" +
+            "لَقىً حَمَلَتْه أُمُّه، وَهِيَ ضَيْفةٌ، ... فَجَاءَتْ بِهِ يَتْنَ الضِّيافةِ أَرْشَما" +
+            "[[. قوله: كذا في الأَصل هنا]].\nابْنُ خالَوَيْهِ، يَتْنٌ وأَتْنٌ."
+        val blocks = Citations.parseBody(body, mapOf("POETRY" to setOf(norm("لا يطابق هذا شيئا"))))
+        assertTrue(page(blocks).contains(norm("كذا في الأَصل هنا")))
+        assertTrue(page(blocks).contains(norm("ابْنُ خالَوَيْهِ")))
+    }
+
+    /** «وفي الحديث في مدينة الرسول» is one opener. Matched from the «حديث» inside «الحديث» it left
+     *  «وفي ال» stranded in the prose and swallowed «حديث في مدينة الرسول» between the two. */
+    @Test fun aHadithOpenerTakesItsArticleWithIt() {
+        val body = "العَضُدُ: العَضُد. وَفِي الحَدِيثِ فِي مَدِينَةِ الرَّسُولِ: \"لَا يُعْضَدُ شَجَرُهَا\". " +
+            "وَقَالَ فِي المِعْضَدِ:"
+        val blocks = Citations.parseBody(body, mapOf("HADITH" to setOf(norm("لا يعضد شجرها"))))
+        assertTrue(page(blocks).contains(norm("في مدينة الرسول")))
+        assertTrue(blocks.none { it.text.trim() == "وفي ال" })
+        assertTrue(page(blocks).contains(norm("وقال في المعضد")))
+    }
 }

@@ -79,7 +79,7 @@ object Citations {
     /** Weak openers: وفيه then a quote. Only used when the pack carries an index, which decides. */
     private val WEAK_QURAN = Regex("(?:و?فيه|و?وفيها|و?فيهما|و?فيه ايضا)\\s*:")
     private val HADITH = Regex(
-        "(?:و?في حديث [^:؛]{1,40}|و?في الحديث|و?حديث [^:؛]{1,40}|و?قال رسول الله|عن النبي)\\s*:"
+        "(?:و?في ال?حديث [^:؛]{1,40}|و?في ال?حديث|و?ال?حديث [^:؛]{1,40}|و?قال رسول الله|عن النبي)\\s*:"
     )
     private val PROVERB = Regex("(?:و?في المثل|و?في الامثال|و?تقول العرب|و?قولهم)\\s*:")
     /** "قَالَ الأَفوه:" / "وأَنشد لرِبْعِيّ الدُّبَيري:" closing a line, the verse following it. */
@@ -144,6 +144,10 @@ object Citations {
     }
 
     private fun inNote(notes: List<IntRange>, pos: Int) = notes.any { pos >= it.first && pos <= it.last }
+
+    /** An opener opens only where a word starts. «في الحديث» is not opened by the «حديث» inside
+     *  «الحديث»: that match left «وفي ال» stranded in the prose and swallowed the words between. */
+    private fun wordStart(norm: String, pos: Int): Boolean = pos <= 0 || norm[pos - 1] !in '\u0621'..'\u064a'
 
     private fun slice(text: String, map: IntArray, s: Int, e: Int): String {
         if (s < 0 || e <= s || s >= map.size) return ""
@@ -638,16 +642,16 @@ object Citations {
         val (norm, map) = Normalizer.normWithMap(text)
         val notes = noteRanges(text)
         val hits = ArrayList<Triple<Int, Int, Kind>>()
-        for (m in QURAN.findAll(norm)) if (!inNote(notes, map[m.range.first])) hits.add(Triple(m.range.first, m.range.last + 1, Kind.QURAN))
+        for (m in QURAN.findAll(norm)) if (!inNote(notes, map[m.range.first]) && wordStart(norm, m.range.first)) hits.add(Triple(m.range.first, m.range.last + 1, Kind.QURAN))
         // وفيه opens a quote as often as وفي التنزيل does. It is only a candidate: the entry's verified
         // index still decides whether anything is drawn.
         if (verified != null) {
-            for (m in WEAK_QURAN.findAll(norm)) if (!inNote(notes, map[m.range.first])) hits.add(Triple(m.range.first, m.range.last + 1, Kind.QURAN))
+            for (m in WEAK_QURAN.findAll(norm)) if (!inNote(notes, map[m.range.first]) && wordStart(norm, m.range.first)) hits.add(Triple(m.range.first, m.range.last + 1, Kind.QURAN))
         }
-        for (m in HADITH.findAll(norm)) if (!inNote(notes, map[m.range.first])) hits.add(Triple(m.range.first, m.range.last + 1, Kind.HADITH))
+        for (m in HADITH.findAll(norm)) if (!inNote(notes, map[m.range.first]) && wordStart(norm, m.range.first)) hits.add(Triple(m.range.first, m.range.last + 1, Kind.HADITH))
         // a proverb has no corpus behind it, so it is prose for good once the build gates the page
         if (verified == null) {
-            for (m in PROVERB.findAll(norm)) if (!inNote(notes, map[m.range.first])) hits.add(Triple(m.range.first, m.range.last + 1, Kind.PROVERB))
+            for (m in PROVERB.findAll(norm)) if (!inNote(notes, map[m.range.first]) && wordStart(norm, m.range.first)) hits.add(Triple(m.range.first, m.range.last + 1, Kind.PROVERB))
         }
         if (hits.isEmpty()) return listOf(Block(Kind.PROSE, text = text))
         hits.sortBy { it.first }
@@ -751,7 +755,9 @@ object Citations {
         var i = 0
         while (i < lines.size) {
             val line = lines[i]
-            if (line.isEmpty()) { i++; continue }
+            // سطرٌ لا يحمل إلا حاشية المحقّق: نصّه يُقطع للتحليل فيبقى فارغاً. والحاشية من الكتاب،
+            // فتُعاد إلى الصفحة نثراً في موضعها، وإلا سقط ما بين البطاقة والتي بعدها
+            if (line.isEmpty()) { if (notes[i].isNotEmpty()) { run.add(notes[i]); flush() }; i++; continue }
             if ((verified == null || verified.containsKey("POETRY")) && verseLine(line)) {
                 flush()
                 val verses = ArrayList<Verse>()
@@ -792,7 +798,11 @@ object Citations {
                     }
                     if (verified != null && hit == null) {
                         if (!printedBayt(lines[i])) {
-                            run.add(rawLines[i])      // بلا بطاقة: السطر كما طبعه الكتاب، بحاشيته
+                            // بلا بطاقة: السطر كما طبعه الكتاب، بحاشيته. ويُثبَّت في موضعه: البطاقة
+                            // التي قبله تُغلق وتُكتب أولاً، ثم يُكتب هو، فلا يتقدّم عليه ما بعده
+                            if (verses.isNotEmpty()) closeCard()
+                            run.add(rawLines[i])
+                            flush()
                             i++
                             continue
                         }
@@ -806,6 +816,8 @@ object Citations {
                         val after = if (pm == null) "" else lines[i].substring(pm.range.last + 1)
                         val formula = after.substring(cutFormula(after).length).trim()
                         if (formula.isNotEmpty()) { if (rest.isNotEmpty()) rest.append(' '); rest.append(formula) }
+                        // حاشية المحقّق التي لُصقت بالبيت تُعاد إلى الصفحة بعده، فلا يضيع من الكتاب شيء
+                        if (note.isNotEmpty()) { if (rest.isNotEmpty()) rest.append(' '); rest.append(note) }
                         i++
                         continue
                     }
