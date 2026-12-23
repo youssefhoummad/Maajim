@@ -582,18 +582,25 @@ object Citations {
             val last = group.lastOrNull { it.srcStart >= 0 && it.text.isNotEmpty() }
             if (body != null && first != null && last != null && last.srcEnd > first.srcStart &&
                 group.all { it.srcStart < 0 || (it.srcStart >= first.srcStart && it.srcEnd <= last.srcEnd) }) {
-                val sliceText = body.substring(first.srcStart, last.srcEnd)
+                // شريحة المتن تبدأ من أول قطعة لها موضع، ووسمُ البطاقة («وفي التنزيل العزيز») يقع
+                // قبلها فيسقط من الشريحة. فإن كان للقطعة الأولى وسمٌ يبدأ الشريحة من موضعه
+                var sliceFrom = first.srcStart
+                if (first.label.isNotEmpty()) {
+                    val lp = body.lastIndexOf(first.label, first.srcStart)
+                    if (lp >= 0 && first.srcStart - lp <= 60) sliceFrom = lp
+                }
+                val sliceText = body.substring(sliceFrom, last.srcEnd)
                 val ranges = ArrayList<IntRange>()
                 // موضع الآية يُقرأ من الشريحة نفسها، فلو خالف موضعُ القطعة نصَّها عُوّض بالبحث فيه
                 for (g in group) if (g.kind == Kind.QURAN) {
-                    var p = if (g.srcStart >= 0) g.srcStart - first.srcStart else -1
+                    var p = if (g.srcStart >= 0) g.srcStart - sliceFrom else -1
                     if (p < 0 || p + g.text.length > sliceText.length ||
                         sliceText.substring(p, p + g.text.length) != g.text) p = sliceText.indexOf(g.text)
                     if (p >= 0 && p + g.text.length <= sliceText.length)
                         ranges.add(p until overMarks(sliceText, p + g.text.length))
                 }
                 out.add(Block(Kind.PROSE, text = sliceText, ayahs = ranges,
-                    srcStart = first.srcStart, srcEnd = last.srcEnd))
+                    srcStart = sliceFrom, srcEnd = last.srcEnd))
             } else {
                 val s = StringBuilder()
                 val ranges = ArrayList<IntRange>()
@@ -687,6 +694,9 @@ object Citations {
                 }
             }
             val opener = clean(slice(text, map, hs, he))
+            // في التتابع لا يحمل الوسم إلا البطاقة الأولى، ولكن كلمات الفاتحة كلام الكتاب: تبقى على
+            // الصفحة نثراً قبل بطاقتها، فلا تسقط «وفي التنزيل العزيز» بين آيتين
+            if (inRun && opener.isNotEmpty()) out.add(Block(Kind.PROSE, text = opener))
             val label = if (inRun) "" else opener
             out.add(Block(kind, text = quote, label = label))
             cursor = stop
