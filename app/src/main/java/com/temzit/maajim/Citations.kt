@@ -79,7 +79,7 @@ object Citations {
     /** Weak openers: وفيه then a quote. Only used when the pack carries an index, which decides. */
     private val WEAK_QURAN = Regex("(?:و?فيه|و?وفيها|و?فيهما|و?فيه ايضا)\\s*:")
     private val HADITH = Regex(
-        "(?:و?في ال?حديث [^:؛]{1,40}|و?في ال?حديث|و?ال?حديث [^:؛]{1,40}|و?قال رسول الله|عن النبي)\\s*:"
+        "(?:و?في (?:ال)?حديث [^:؛]{1,40}|و?في (?:ال)?حديث|و?(?:ال)?حديث [^:؛]{1,40}|و?قال رسول الله|عن النبي)\\s*:"
     )
     private val PROVERB = Regex("(?:و?في المثل|و?في الامثال|و?تقول العرب|و?قولهم)\\s*:")
     /** "قَالَ الأَفوه:" / "وأَنشد لرِبْعِيّ الدُّبَيري:" closing a line, the verse following it. */
