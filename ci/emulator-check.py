@@ -1922,7 +1922,12 @@ print('a .maj opens into the installer; a file that is not a pack is refused')
 print('end of book: opening lisan and jumping to its last loaded row')
 sh('am', 'force-stop', PKG); time.sleep(1)
 go(browse='lisan', end=True)
-wait(lambda: by_id('browse_book'), 60, 'the book opens at its end')
+try:
+    wait(lambda: by_id('browse_book'), 45, 'the book opens at its end')
+except Exception as e:
+    print('  the book did not open at its end:', e)
+    print(sh('logcat', '-d', '-v', 'brief', '-s', 'AndroidRuntime:E', 'Maajim:W')[-1500:])
+    raise
 time.sleep(3)
 gb2 = by_id('browse_book')
 if not gb2:

@@ -290,10 +290,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             browseRows.addAll(rows); if (rows.size < 40) browseEnd = true
         }
     }
-    /** إشارة اختبار: تقفز الشبكة إلى آخر صفٍّ محمّل وتوقف جلب المزيد، فيمكن تصوير آخر الكتاب. */
+    /** إشارة اختبار: تقفز الشبكة إلى آخر صفٍّ محمّل وتوقف جلب المزيد، فيمكن تصوير آخر الكتاب.
+     *  الإيقاف يُرفع بعد وصول الصفوف لا قبله، وإلا لم تُحمّل الصفحة الأولى أصلًا. */
     var endSignal by mutableStateOf(0); private set
     var holdLoad by mutableStateOf(false); private set
-    fun jumpToEnd() { holdLoad = true; endSignal++ }
+    fun jumpToEnd() { endSignal++ }
+    fun holdMore() { holdLoad = true }
 
     fun browseMore() {
         val p = browsePack ?: return; val last = browseRows.lastOrNull() ?: return
