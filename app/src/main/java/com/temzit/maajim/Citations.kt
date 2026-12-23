@@ -351,6 +351,39 @@ object Citations {
         return null
     }
 
+    /** Two pieces of the page meeting at a seam: the words the card did not hold, and the words the
+     *  printed line put after the verse. Where they say the same thing, it is written once. */
+    private fun seamJoin(a: String, b: String): String {
+        if (a.isBlank()) return b
+        if (b.isBlank()) return a
+        val aw = a.trim().split(' ').filter { it.isNotEmpty() }
+        val bw = b.trim().split(' ').filter { it.isNotEmpty() }
+        var keep = 0
+        for (n in minOf(aw.size, bw.size) downTo 1) {
+            if (aw.subList(aw.size - n, aw.size) == bw.subList(0, n)) { keep = n; break }
+        }
+        return (aw + bw.drop(keep)).joinToString(" ")
+    }
+
+    /** The words of [tail] that the card does not already hold. A card whose عجز ran past the printed
+     *  break to the end of the verse carries the words that the print put after the break; writing them
+     *  again beside the card would print the hemistich twice on the page. */
+    private fun withoutCovered(card: String, tail: String): String {
+        if (tail.isBlank()) return tail
+        val cw = card.trim().split(' ').filter { it.isNotEmpty() }
+        var tw = tail.trim().split(' ').filter { it.isNotEmpty() }
+        while (tw.isNotEmpty()) {
+            var drop = 0
+            for (n in tw.size downTo 1) {
+                val run = tw.take(n)
+                if (cw.size >= n && (0..cw.size - n).any { cw.subList(it, it + n) == run }) { drop = n; break }
+            }
+            if (drop == 0) break
+            tw = tw.drop(drop)
+        }
+        return tw.joinToString(" ")
+    }
+
     /** A verse found in the entry body: where it sits, and its two halves. */
     data class Located(val start: Int, val end: Int, val sadr: String, val ajuz: String)
 
@@ -843,7 +876,8 @@ object Citations {
                     if (cardOrigin.isEmpty() && !hit?.origin.isNullOrEmpty()) cardOrigin = hit!!.origin
                     verses.add(shown)
                     if (note.isNotEmpty()) { if (rest.isNotEmpty()) rest.append(' '); rest.append(note) }
-                    val tailAll = listOf(hit?.after ?: "", tail).filter { it.isNotBlank() }.joinToString(" ")
+                    val cardText = (shown.sadr + " " + shown.ajuz).trim()
+                    val tailAll = seamJoin(hit?.after ?: "", withoutCovered(cardText, tail))
                     if (tailAll.isNotBlank()) { if (rest.isNotEmpty()) rest.append(' '); rest.append(tailAll) }
                     i++
                 }

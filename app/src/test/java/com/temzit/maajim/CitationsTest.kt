@@ -308,4 +308,41 @@ class CitationsTest {
         assertTrue(blocks.none { it.text.trim() == "وفي ال" })
         assertTrue(page(blocks).contains(norm("وقال في المعضد")))
     }
+
+    /** حروف وكلمات فقط: الصورة التي يقارن بها البناء كلمةً بكلمة. */
+    private fun words(s: String): List<String> {
+        val sb = StringBuilder()
+        for (c in s) {
+            val o = c.code
+            if (o in 0x0610..0x061A || o in 0x064B..0x065F || o == 0x0670 || o in 0x06D6..0x06ED || o == 0x0640) continue
+            val m = when (c) {
+                'أ', 'إ', 'آ', 'ٱ' -> 'ا'
+                'ى' -> 'ي'
+                'ة' -> 'ه'
+                'ؤ' -> 'و'
+                'ئ' -> 'ي'
+                else -> c
+            }
+            if (m.code in 0x0621..0x064A || m == ' ') sb.append(m) else sb.append(' ')
+        }
+        return sb.toString().split(' ').filter { it.isNotEmpty() }
+    }
+
+    /** The page he reported at 140: the print breaks a verse in the middle of its عجز, so the card holds
+     *  «أقول إذا ما قيل أين تريد» while the print put «قيل أين تريد» after the break. The card carries
+     *  those words once; writing them again beside it printed the hemistich twice on the page. */
+    @Test fun aHemistichTheCardHoldsIsNotPrintedTwice() {
+        fun res(name: String) = javaClass.getResourceAsStream("/" + name)!!.bufferedReader().readText()
+        val body = res("lisan-140-body.txt")
+        val verified = res("lisan-140-citations.tsv").lines().filter { it.isNotBlank() }
+            .groupBy({ it.substringBefore('\t') }, { it.substringAfter('\t') })
+            .mapValues { it.value.toSet() }
+        val page = Citations.parseBody(body, verified).flatMap { b ->
+            val t = if (b.kind == Citations.Kind.POETRY) b.verses.joinToString(" ") { it.sadr + " " + it.ajuz }
+                    else b.label + " " + b.text
+            words(t)
+        }
+        val bodyWords = words(body)
+        assertEquals("every word of the body is on the page, once", bodyWords, page)
+    }
 }
