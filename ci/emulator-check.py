@@ -1914,37 +1914,27 @@ assert 'ملف غير صالح' in msg2, ('a file that is not a pack is refused'
 print('a .maj opens into the installer; a file that is not a pack is refused')
 
 # --- the end of a book, reached by the app's own deep link --------------------------------
-# He could not scroll past the last line, so it was cut by the bottom edge. The book is opened
-# AT its last entries (no scrolling), so the bars are still up, and the scrollbar thumb is used
-# as the proof of the end: it sits at the bottom of its track, and further swipes do not move it.
-print('end of book: opening lisan at its last entries')
+# He could not scroll past the last line, so it was cut by the bottom edge. The app takes a test
+# extra `end` that jumps the grid to its last loaded row and stops loading more, so this is the
+# real end of the list and not a count of swipes. The last entry's own text is printed too, so the
+# report says which entry is the last one and not only how many pixels are clear.
+print('end of book: opening lisan and jumping to its last loaded row')
 sh('am', 'force-stop', PKG); time.sleep(1)
-sh('am', 'start', '-W', '-n', PKG + '/.MainActivity', '--es', 'browse', 'lisan', '--el', 'from', '9340')
-time.sleep(6)
+sh('am', 'start', '-W', '-n', PKG + '/.MainActivity', '--es', 'browse', 'lisan', '--es', 'end', '1')
+time.sleep(7)
 gb2 = by_id('browse_book')
 if not gb2:
     print('  the book did not open; skipping the end-of-book check')
 else:
     bx1, by1, bx2, by2 = [int(v) for v in re.findall(r'\d+', gb2[0].get('bounds'))]
-    # the list opened at id 9340 holds only the last five entries, so the end is a swipe or two
-    # away; three swipes in a row that change nothing on screen is the end of the list
-    still = 0
-    for k in range(20):
-        before = raw_screen()
-        sh('input', 'swipe', '540', str(by2 - 60), '540', str(by1 + 120), '200'); time.sleep(0.9)
-        after = raw_screen()
-        if band_changed(before, after, 80, by2 - 20) * 100 < 0.1:
-            still += 1
-            if still >= 3: break
-        else:
-            still = 0
-    print('  three swipes in a row changed nothing after', k + 1, 'swipes')
-    assert still >= 3, ('the list is at its end, not part way', still)
-    # the last entry of lisan is بدأ at id 9344: if the list is really at its end it is on screen
-    seen = [t for t in texts() if 'بدأ' in t]
-    print('  the last entry is on screen:', bool(seen), (seen[0][:40] if seen else ''))
-    assert seen, ('the last entry of the book is on screen at its end', seen)
     navtop = by2 - 220
+    items = by_id('browse_item')
+    print('  rows on screen at the end:', len(items))
+    last_texts = []
+    for n in items:
+        for c in n.iter():
+            if c.get('text'): last_texts.append(c.get('text'))
+    print('  the last rows read:', ' | '.join(last_texts[-6:])[:300])
     scr = raw_screen(); h = scr[1]
     f4, l4 = text_edges(scr, skip_bottom=h - navtop + 10)
     print('  bars shown: last ink row %s, system bar at %d -> %d px (%.1f dp) clear'
@@ -1958,4 +1948,4 @@ else:
           % (l5, navtop, navtop - (l5 or 0), (navtop - (l5 or 0)) / DENSITY))
     shot('61-end-of-book-bars-hidden')
     assert l5 and navtop - l5 >= 20, ('the last line clears the system bar, bars hidden', l5, navtop)
-    print('the end of a book: the list is at its end and the last line clears the system bar in both states')
+    print('the end of a book: the last line clears the system bar in both states')

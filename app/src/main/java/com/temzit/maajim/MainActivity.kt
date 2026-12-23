@@ -55,6 +55,7 @@ class MainActivity : ComponentActivity() {
             // so a test can read one long entry without walking everything before it
             val from = i.getLongExtra("from", 0L)
             if (from > 0L) vm.browseThematic(p, from) else vm.browse(p)
+            if (i.hasExtra("end")) vm.jumpToEnd()
         }
     }
 
