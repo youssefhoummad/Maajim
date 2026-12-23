@@ -94,6 +94,26 @@ def diagnose(halves, per_source, flat, a, b):
     return 'CORPUS: neither side is in any corpus', ''
 
 
+def pack_rows(db, eid):
+    """The verse rows the built pack carries for this entry, as word lists."""
+    out = []
+    for (t,) in db.execute("SELECT text_norm FROM citation WHERE entry_id=? AND kind='POETRY'", (eid,)):
+        out.append(ci.match_norm(t.replace('|', ' ')).split())
+    return out
+
+
+def in_pack(rows, verse):
+    """Is this verse one of the entry's rows? The whole run of its words, in the pack's own form."""
+    w = ci.match_norm(verse).split()
+    if len(w) < 2:
+        return False
+    for cw in rows:
+        for k in range(len(cw) - len(w) + 1):
+            if cw[k:k + len(w)] == w:
+                return True
+    return False
+
+
 def audit_pack(pack_path, halves, per_source, examples=2, dump=None):
     """One pack, its printed breaks. The pack is a zip holding pack.db, as the app reads it."""
     counts = collections.Counter()
@@ -106,6 +126,7 @@ def audit_pack(pack_path, halves, per_source, examples=2, dump=None):
         for eid, headword, body in db.execute("SELECT id, headword, body FROM entry"):
             if not body:
                 continue
+            rows = pack_rows(db, eid)
             # the printed breaks, then the wide gaps the build reads as breaks too; a gap has to
             # show both halves before it is a verse, so a lone half there is not a card
             for marker, text, finder, needs_pair in (('mark', ci.app_norm(body), ci.HEMI, False),
@@ -120,8 +141,15 @@ def audit_pack(pack_path, halves, per_source, examples=2, dump=None):
                     # MATCHER group is the gap the build really has, not the gap a plain pairing has
                     paired = ci.poetry_pair(text, a, b, halves, per_source) is not None
                     if paired:
-                        counts['carded: whole verse'] += 1
-                        why, detail = 'carded: whole verse', ''
+                        # what the pack actually carries is the thing that ships: a verse the build
+                        # paired but did not write into the pack is a fault of its own, and is named
+                        verse = (cand_s[-1] + ' ' + cand_a[-1]) if (cand_s and cand_a) else ''
+                        if verse and in_pack(rows, verse):
+                            counts['carded: whole verse, in the pack'] += 1
+                            why, detail = 'carded: whole verse, in the pack', ''
+                        else:
+                            counts['carded by the matcher, missing from the pack'] += 1
+                            why, detail = 'carded by the matcher, missing from the pack', verse
                     elif cand_s or cand_a:
                         if needs_pair:
                             counts['ruled out: a gap shows one half only'] += 1
@@ -131,6 +159,12 @@ def audit_pack(pack_path, halves, per_source, examples=2, dump=None):
                             why, detail = 'carded: one verified half', 'half=[%s]' % (cand_s[-1] if cand_s else cand_a[-1])
                     else:
                         why, detail = diagnose(halves, per_source, text, a, b)
+                        if why.startswith('MATCHER'):
+                            mv = re.search(r'verse=\[(.*)\]$', detail)
+                            if mv and in_pack(rows, mv.group(1)):
+                                why = 'MATCHER, but the pack holds it (found at another break)'
+                            else:
+                                why = 'MATCHER, and the pack does not hold it'
                         # a gap is a layout space, not the book's mark: one word beside it is not a
                         # verse cut short, it is a space that never carried a verse. Counted apart,
                         # so a modern book's double spaces (الوسيط has thousands) do not read as a
