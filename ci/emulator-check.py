@@ -1914,19 +1914,26 @@ assert 'ملف غير صالح' in msg2, ('a file that is not a pack is refused'
 print('a .maj opens into the installer; a file that is not a pack is refused')
 
 # --- the end of a book, reached by the app's own deep link --------------------------------
-# He could not scroll past the last line, so it was cut by the bottom edge. The book is opened
-# AT its last entries (no scrolling), so the bars are still up, and the scrollbar thumb is used
-# as the proof of the end: it sits at the bottom of its track, and further swipes do not move it.
-print('end of book: opening lisan at its last entries')
+# He could not scroll past the last line, so it was cut by the bottom edge. The book is opened AT its
+# last chapters by the deep link, so the end is a swipe or two away rather than a scroll through a
+# dictionary. لسان cannot serve here: the continuous list keeps asking for more rows as it is
+# scrolled, so twenty swipes still move it and no end is ever reached. فقه اللغة ends - 667 chapters -
+# and its last chapter is «الفصل التاسع والتسعون: في الحشو».
+print('end of book: opening فقه اللغة at its last chapters')
 sh('am', 'force-stop', PKG); time.sleep(1)
-sh('am', 'start', '-W', '-n', PKG + '/.MainActivity', '--es', 'browse', 'lisan', '--el', 'from', '9340')
+sh('am', 'start', '-W', '-n', PKG + '/.MainActivity', '--es', 'browse', 'fiqhlugha', '--el', 'from', '662')
 time.sleep(6)
 gb2 = by_id('browse_book')
 if not gb2:
     print('  the book did not open; skipping the end-of-book check')
 else:
+    # the deep link has to land where it says, or nothing below proves anything
+    opened_at_end = [t for t in texts() if 'التاسع والتسعون' in t or 'الثامن والتسعون' in t]
+    print('  the book opened at its last chapters:', bool(opened_at_end),
+          (opened_at_end[0][:40] if opened_at_end else ''))
+    assert opened_at_end, ('the deep link opened the book at its last chapters', opened_at_end)
     bx1, by1, bx2, by2 = [int(v) for v in re.findall(r'\d+', gb2[0].get('bounds'))]
-    # The list opened at id 9340 holds only the last five entries, so the end is a swipe or two away.
+    # The list opened at the last chapters holds only the last few entries, so the end is a swipe away.
     # The bars slide while the page scrolls, and they cross the whole book area when they do, so a
     # band inside that area changes on every swipe for a reason that is not the list. The bars are
     # therefore sent away first: with them gone only the page can change, and a swipe that changes
@@ -1955,10 +1962,11 @@ else:
     print('  the page stopped changing: %d swipes in a row that changed nothing, after %d swipes'
           ' (last swipe changed %.2f%% of the band)' % (still, swipes, last_frac * 100))
     assert still >= 3, ('the list is at its end, not part way', still, round(last_frac * 100, 2))
-    # the last entry of lisan is بدأ at id 9344: if the list is really at its end it is on screen
-    seen = [t for t in texts() if 'بدأ' in t]
-    print('  the last entry is on screen:', bool(seen), (seen[0][:40] if seen else ''))
-    assert seen, ('the last entry of the book is on screen at its end', seen)
+    # the last chapter of فقه اللغة is «الفصل التاسع والتسعون: في الحشو» at id 667: if the list is
+    # really at its end it is on screen
+    seen = [t for t in texts() if 'الحشو' in t]
+    print('  the last chapter is on screen:', bool(seen), (seen[0][:40] if seen else ''))
+    assert seen, ('the last chapter of the book is on screen at its end', seen)
     navtop = by2 - 220
     # which state the bars are in is read off the page, not assumed: the footer («المادة N من M»)
     # is on screen only while the bars are up
@@ -1979,7 +1987,7 @@ else:
     scr2 = raw_screen()
     f5, l5 = text_edges(scr2, skip_bottom=h - navtop + 10)
     up2 = bars_up()
-    last_seen = [t for t in texts() if 'بدأ' in t]
+    last_seen = [t for t in texts() if 'الحشو' in t]
     print('  after scrolling up, bars %s: last ink row %s -> %d px (%.1f dp) clear, last entry %s'
           % ('shown' if up2 else 'hidden', l5, navtop - (l5 or 0), (navtop - (l5 or 0)) / DENSITY,
              'on screen' if last_seen else 'no longer on screen'))
