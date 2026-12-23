@@ -1,0 +1,37 @@
+name: End of a book, on the published build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['ci/end-check']
+
+permissions:
+  contents: read
+
+jobs:
+  end-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # the build under test is the one people install: the APK attached to the release, not a
+      # fresh build of this branch
+      - name: Fetch the published APK
+        run: |
+          curl -sSL --fail --retry 5 -o app.apk \
+            https://github.com/youssefhoummad/Maajim-assets/releases/download/v0.1.53/Maajim-0.1.53.apk
+          ls -l app.apk && sha256sum app.apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: python3 ci/end-check.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: end-check-shots, path: screenshots/ }
