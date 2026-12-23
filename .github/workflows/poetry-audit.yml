@@ -1,0 +1,50 @@
+name: Poetry audit
+
+# The measurement on its own: build the packs, then write every verse break the books print to one
+# table - entry id, book, the mark that carried the break, what the matcher made of it and why not.
+# Nothing here releases, and nothing here publishes: the packs this builds are a measurement, not a
+# build to ship.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['poetry/**']
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch sources
+        run: |
+          mkdir -p src oi
+          for f in roots.parquet words.parquet dictionaries.parquet; do
+            curl -sSL --fail --retry 5 --retry-delay 3 --retry-all-errors -o "src/$f" "https://huggingface.co/datasets/mysamai/m3ajim/resolve/main/$f"
+          done
+          R=https://raw.githubusercontent.com/OpenITI
+          curl -sSL --fail --retry 5 --retry-delay 3 --retry-all-errors -o oi/mukh.txt "$R/0475AH/master/data/0458IbnSidaMursi/0458IbnSidaMursi.Mukhassas/0458IbnSidaMursi.Mukhassas.Shamela0003590-ara1"
+          curl -sSL --fail --retry 5 --retry-delay 3 --retry-all-errors -o oi/fiqh.txt "$R/0450AH/master/data/0429AbuMansurThacalibi/0429AbuMansurThacalibi.FiqhLugha/0429AbuMansurThacalibi.FiqhLugha.Shamela0011235-ara1.mARkdown"
+      - name: Fetch the citation corpora
+        run: |
+          mkdir -p tools/corpus/hadith
+          for e in bukhari muslim malik abudawud tirmidhi nasai ibnmajah; do
+            curl -sSL --fail --retry 5 --retry-delay 3 --retry-all-errors -o "tools/corpus/hadith/$e.json" "https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/ara-$e.json"
+          done
+          curl -sSL --fail --retry 5 --retry-delay 3 --retry-all-errors -o tools/corpus/apcd.parquet "https://huggingface.co/api/datasets/MagedSaeed/APCD_Plus/parquet/default/train/0.parquet"
+          curl -sSL --fail --retry 5 --retry-delay 3 --retry-all-errors -o tools/corpus/aldiwan-1.parquet "https://huggingface.co/datasets/fuaf24/arabic-poetry-dataset/resolve/main/data/train-00000-of-00002.parquet"
+          curl -sSL --fail --retry 5 --retry-delay 3 --retry-all-errors -o tools/corpus/aldiwan-2.parquet "https://huggingface.co/datasets/fuaf24/arabic-poetry-dataset/resolve/main/data/train-00001-of-00002.parquet"
+          curl -sSL --fail --retry 5 --retry-delay 3 --retry-all-errors -o tools/corpus/ashaar-1.parquet "https://huggingface.co/datasets/arbml/Ashaar_dataset/resolve/main/data/train-00000-of-00002.parquet"
+          curl -sSL --fail --retry 5 --retry-delay 3 --retry-all-errors -o tools/corpus/ashaar-2.parquet "https://huggingface.co/datasets/arbml/Ashaar_dataset/resolve/main/data/train-00001-of-00002.parquet"
+          OI=https://raw.githubusercontent.com/OpenITI
+          curl -sSL --fail --retry 5 --retry-delay 3 --retry-all-errors -o tools/corpus/hamasa.txt "$OI/0425AH/master/data/0421IbnMuhammadMarzuqi/0421IbnMuhammadMarzuqi.SharhDiwanHamasa/0421IbnMuhammadMarzuqi.SharhDiwanHamasa.Shamela0026536-ara1.completed"
+          curl -sSL --fail --retry 5 --retry-delay 3 --retry-all-errors -o tools/corpus/diwan-maani.txt "$OI/0400AH/master/data/0395AbuHilalCaskari/0395AbuHilalCaskari.DiwanMacani/0395AbuHilalCaskari.DiwanMacani.Shamela0006909-ara1.completed"
+          curl -sSL --fail --retry 5 --retry-delay 3 --retry-all-errors -o tools/corpus/mufaddaliyyat.txt "$OI/0175AH/master/data/0168MufaddalDabbi/0168MufaddalDabbi.Mufaddaliyyat/0168MufaddalDabbi.Mufaddaliyyat.Shamela0006904-ara1.completed"
+          curl -sSL --fail --retry 5 --retry-delay 3 --retry-all-errors -o tools/corpus/asmaciyyat.txt "$OI/0225AH/master/data/0216IbnQuraybAsmaci/0216IbnQuraybAsmaci.Asmaciyyat/0216IbnQuraybAsmaci.Asmaciyyat.Shamela0006905-ara1.mARkdown"
+      - run: pip install pyarrow
+      - name: Build packs
+        run: M3_SRC=src M3_OI=oi M3_OUT=packs/packs python3 tools/build_pack.py lisan sihah maqayis qamus mukhassas fiqhlugha wasit
+      - name: Poetry audit
+        run: python3 tools/poetry_audit.py packs/packs packs/poetry-audit.tsv
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: poetry-audit, path: 'packs/poetry-audit.tsv' }
