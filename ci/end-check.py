@@ -75,9 +75,12 @@ print('install:', sh('install', '-r', 'app.apk')[-400:])
 print('packages:', [l for l in sh('shell', 'pm', 'list', 'packages').splitlines() if 'maajim' in l])
 sh('shell', 'am', 'force-stop', PKG); time.sleep(1)
 sh('shell', 'am', 'start', '-W', '-n', PKG + '/.MainActivity', '--es', 'browse', 'fiqhlugha')
+# the first launch unpacks the packs, which takes a while on this emulator: wait for the rows
 t0 = time.time()
-while time.time() - t0 < 90:
+while time.time() - t0 < 300:
     if by_id('browse_book'): break
+    if int(time.time() - t0) % 30 < 2:
+        print('  waiting for the rows:', int(time.time() - t0), 's |', ' | '.join([t for t in texts() if t][:4])[:120])
     time.sleep(2)
 if not by_id('browse_book'):
     print('screen text after launch:', ' | '.join([t for t in texts() if t][:12])[:400])
