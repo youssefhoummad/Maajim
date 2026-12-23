@@ -9,6 +9,9 @@ For every place a book prints a verse break it asks the build's question - does 
 hemistich, and do the two halves pair in a corpus - and when the answer is no it asks why, in this
 order, stopping at the first that holds:
 
+    (the pairing itself is the build's own `citation_index.poetry_pair`, so a break the build
+    cards is never reported as a gap here)
+
     MATCHER: both halves are verses, the pair is not in the corpus together
     MATCHER: the other half verifies only in an ending variant
     MATCHER: a hemistich sits further than 16 words from the break
@@ -112,14 +115,10 @@ def audit_pack(pack_path, halves, per_source, examples=2, dump=None):
                     left, right, sadrs, ajuzs = windows(text, a, b)
                     cand_s = [x for x in sadrs if known(halves, x)]
                     cand_a = [x for x in ajuzs if known(halves, x)]
-                    paired = False
-                    for sd in cand_s:
-                        for az in cand_a:
-                            if pair_src(per_source, sd, az):
-                                paired = True
-                                break
-                        if paired:
-                            break
+                    # the build's own matcher, not a copy of it: it tries the word shifts and the
+                    # ending variants, so a break it cards is counted as carded here too and the
+                    # MATCHER group is the gap the build really has, not the gap a plain pairing has
+                    paired = ci.poetry_pair(text, a, b, halves, per_source) is not None
                     if paired:
                         counts['carded: whole verse'] += 1
                         why, detail = 'carded: whole verse', ''
