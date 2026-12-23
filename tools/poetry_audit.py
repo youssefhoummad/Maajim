@@ -132,6 +132,12 @@ def audit_pack(pack_path, halves, per_source, examples=2, dump=None):
                             why, detail = 'carded: one verified half', 'half=[%s]' % (cand_s[-1] if cand_s else cand_a[-1])
                     else:
                         why, detail = diagnose(halves, per_source, text, a, b)
+                        # a gap is a layout space, not the book's mark: one word beside it is not a
+                        # verse cut short, it is a space that never carried a verse. Counted apart,
+                        # so a modern book's double spaces (الوسيط has thousands) do not read as a
+                        # book whose text is broken
+                        if needs_pair and why == 'not a verse: a side has one word':
+                            why = 'ruled out: a gap with one word on a side'
                         counts[why] += 1
                         if len(shown[why]) < examples:
                             shown[why].append((eid, ' '.join(left[-7:]), ' '.join(right[:7])))
