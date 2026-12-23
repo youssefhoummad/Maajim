@@ -1926,36 +1926,65 @@ if not gb2:
     print('  the book did not open; skipping the end-of-book check')
 else:
     bx1, by1, bx2, by2 = [int(v) for v in re.findall(r'\d+', gb2[0].get('bounds'))]
-    # the list opened at id 9340 holds only the last five entries, so the end is a swipe or two
-    # away; three swipes in a row that change nothing on screen is the end of the list
+    # The list opened at id 9340 holds only the last five entries, so the end is a swipe or two away.
+    # The bars slide while the page scrolls, and they cross the whole book area when they do, so a
+    # band inside that area changes on every swipe for a reason that is not the list. The bars are
+    # therefore sent away first: with them gone only the page can change, and a swipe that changes
+    # nothing is the end of the list. The band watched is the one the status bar and the navigation
+    # bar leave alone - the chrome that slides never comes back while scrolling down.
+    def swipe_up(ms=200):
+        sh('input', 'swipe', '540', str(by2 - 60), '540', str(by1 + 120), str(ms))
+
+    swipe_up(300); time.sleep(2.0)
+    scr0 = raw_screen(); hh = scr0[1]
+    top_band, bot_band = 40, hh - 70
     still = 0
+    swipes = 0
+    last_frac = 1.0
     for k in range(20):
-        before = raw_screen()
-        sh('input', 'swipe', '540', str(by2 - 60), '540', str(by1 + 120), '200'); time.sleep(0.9)
+        swipes = k + 1
+        before = raw_screen(); time.sleep(0.4); before = raw_screen()
+        swipe_up(); time.sleep(1.6)
         after = raw_screen()
-        if band_changed(before, after, 80, by2 - 20) * 100 < 0.1:
+        last_frac = band_changed(before, after, top_band, bot_band)
+        if last_frac * 100 < 0.1:
             still += 1
             if still >= 3: break
         else:
             still = 0
-    print('  three swipes in a row changed nothing after', k + 1, 'swipes')
-    assert still >= 3, ('the list is at its end, not part way', still)
+    print('  the page stopped changing: %d swipes in a row that changed nothing, after %d swipes'
+          ' (last swipe changed %.2f%% of the band)' % (still, swipes, last_frac * 100))
+    assert still >= 3, ('the list is at its end, not part way', still, round(last_frac * 100, 2))
     # the last entry of lisan is بدأ at id 9344: if the list is really at its end it is on screen
     seen = [t for t in texts() if 'بدأ' in t]
     print('  the last entry is on screen:', bool(seen), (seen[0][:40] if seen else ''))
     assert seen, ('the last entry of the book is on screen at its end', seen)
     navtop = by2 - 220
+    # which state the bars are in is read off the page, not assumed: the footer («المادة N من M»)
+    # is on screen only while the bars are up
+    def bars_up():
+        return any('المادة' in t for t in texts())
+
     scr = raw_screen(); h = scr[1]
     f4, l4 = text_edges(scr, skip_bottom=h - navtop + 10)
-    print('  bars shown: last ink row %s, system bar at %d -> %d px (%.1f dp) clear'
-          % (l4, navtop, navtop - (l4 or 0), (navtop - (l4 or 0)) / DENSITY))
-    shot('60-end-of-book-bars-shown')
-    assert l4 and navtop - l4 >= 20, ('the last line clears the system bar, bars shown', l4, navtop)
-    sh('input', 'swipe', '540', str(by2 - 60), '540', str(by1 + 120), '300'); time.sleep(1.5)
+    up1 = bars_up()
+    print('  at the end, bars %s: last ink row %s, system bar at %d -> %d px (%.1f dp) clear'
+          % ('shown' if up1 else 'hidden', l4, navtop, navtop - (l4 or 0), (navtop - (l4 or 0)) / DENSITY))
+    shot('60-end-of-book-at-the-end')
+    assert l4 and navtop - l4 >= 20, ('the last line clears the system bar at the end', up1, l4, navtop)
+    # the other state: scrolling up brings the bars back, which moves the page off the end by a line
+    # or two, so the clearance is measured and printed there, and asserted only while the last entry
+    # is still the line at the foot of the page
+    sh('input', 'swipe', '540', str(by1 + 120), '540', str(by2 - 60), '300'); time.sleep(1.5)
     scr2 = raw_screen()
     f5, l5 = text_edges(scr2, skip_bottom=h - navtop + 10)
-    print('  bars hidden: last ink row %s, system bar at %d -> %d px (%.1f dp) clear'
-          % (l5, navtop, navtop - (l5 or 0), (navtop - (l5 or 0)) / DENSITY))
-    shot('61-end-of-book-bars-hidden')
-    assert l5 and navtop - l5 >= 20, ('the last line clears the system bar, bars hidden', l5, navtop)
-    print('the end of a book: the list is at its end and the last line clears the system bar in both states')
+    up2 = bars_up()
+    last_seen = [t for t in texts() if 'بدأ' in t]
+    print('  after scrolling up, bars %s: last ink row %s -> %d px (%.1f dp) clear, last entry %s'
+          % ('shown' if up2 else 'hidden', l5, navtop - (l5 or 0), (navtop - (l5 or 0)) / DENSITY,
+             'on screen' if last_seen else 'no longer on screen'))
+    shot('61-end-of-book-bars-back')
+    if last_seen:
+        assert l5 and navtop - l5 >= 20, ('the last line clears the system bar, bars back', up2, l5, navtop)
+    print('the end of a book: the page stops moving, the last entry is on screen, and the last line'
+          ' clears the system bar (%s px with the bars %s)' % (navtop - (l4 or 0), 'up' if up1 else 'away'))
