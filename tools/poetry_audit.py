@@ -138,12 +138,15 @@ def audit_pack(pack_path, halves, per_source, examples=2, dump=None):
                     cand_a = [x for x in ajuzs if known(halves, x)]
                     # the build's own matcher, not a copy of it: it tries the word shifts and the
                     # ending variants, so a break it cards is counted as carded here too and the
-                    # MATCHER group is the gap the build really has, not the gap a plain pairing has
-                    paired = ci.poetry_pair(text, a, b, halves, per_source) is not None
+                    # MATCHER group is the gap the build really has, not the gap a plain pairing has.
+                    # It returns the verse it paired, which is the form to look for in the pack -
+                    # the plain window's candidates are empty wherever a shift was what matched
+                    pr = ci.poetry_pair(text, a, b, halves, per_source)
+                    paired = pr is not None
                     if paired:
                         # what the pack actually carries is the thing that ships: a verse the build
                         # paired but did not write into the pack is a fault of its own, and is named
-                        verse = (cand_s[-1] + ' ' + cand_a[-1]) if (cand_s and cand_a) else ''
+                        verse = pr[0].replace(' | ', ' ') if pr else ''
                         if verse and in_pack(rows, verse):
                             counts['carded: whole verse, in the pack'] += 1
                             why, detail = 'carded: whole verse, in the pack', ''
