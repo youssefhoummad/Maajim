@@ -84,9 +84,14 @@ if not by_id('browse_book'):
     print('app log:', sh('shell', 'logcat', '-d', '-v', 'brief', '-s', 'AndroidRuntime:E', 'Maajim:W')[-1200:])
 assert by_id('browse_book'), 'the book opens'
 time.sleep(2)
+time.sleep(2)
 gb = by_id('browse_book')[0]
 x1, y1, x2, y2 = [int(v) for v in re.findall(r'\d+', gb['bounds'])]
 print('book box', gb['bounds'])
+# the reading area, whatever the dump says: the swipe has to travel the page, not a corner of it
+w, h = int(sh('shell', 'wm', 'size').split()[-1].split('x')[0]), int(sh('shell', 'wm', 'size').split()[-1].split('x')[1])
+y1 = max(y1, 250); y2 = min(y2 if y2 - y1 > 400 else h - 260, h - 260)
+print('swiping the reading area from y', y1, 'to y', y2)
 
 # fling to the end of the list: five swipes in a row that change nothing on screen is the end
 still = 0; n = 0
@@ -95,7 +100,7 @@ for n in range(150):
     sh('shell', 'input', 'swipe', '540', str(y2 - 80), '540', str(y1 + 120), '90')
     time.sleep(0.25)
     after = raw_screen()
-    if band_changed(before, after, y1, y2) * 100 < 0.1:
+    if band_changed(before, after, y1, y2) * 100 < 0.05:
         still += 1
         if still >= 5: break
     else:
