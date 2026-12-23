@@ -157,8 +157,9 @@ def hide_ime():
         if 'mInputShown=true' not in out and 'mIsInputViewShown=true' not in out:
             return
         sh('input', 'keyevent', '4'); time.sleep(1.2)
-def go(tab=None, q=None, level=None, text=None, mq=None, browse=None):
+def go(tab=None, q=None, level=None, text=None, mq=None, browse=None, end=False):
     a = ['am', 'start', '-W', '-n', PKG + '/.MainActivity']
+    if end: a += ['--es', 'end', '1']
     if tab: a += ['--es', 'tab', tab]
     if level: a += ['--es', 'level', level]
     if text is not None: a += ['--es', 'text', text]
@@ -1920,8 +1921,9 @@ print('a .maj opens into the installer; a file that is not a pack is refused')
 # report says which entry is the last one and not only how many pixels are clear.
 print('end of book: opening lisan and jumping to its last loaded row')
 sh('am', 'force-stop', PKG); time.sleep(1)
-sh('am', 'start', '-W', '-n', PKG + '/.MainActivity', '--es', 'browse', 'lisan', '--es', 'end', '1')
-time.sleep(7)
+go(browse='lisan', end=True)
+wait(lambda: by_id('browse_book'), 60, 'the book opens at its end')
+time.sleep(3)
 gb2 = by_id('browse_book')
 if not gb2:
     print('  the book did not open; skipping the end-of-book check')

@@ -935,7 +935,7 @@ fun ContinuousBook(vm: MainViewModel, modifier: Modifier) {
     LaunchedEffect(vm.browseLetter, vm.browsePack, rows.firstOrNull()?.id) { state.scrollToItem(0) }
     val lastVisible by remember { derivedStateOf { state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 } }
     LaunchedEffect(lastVisible, rows.size) { if (!vm.holdLoad && rows.isNotEmpty() && lastVisible >= state.layoutInfo.totalItemsCount - 12) vm.browseMore() }
-    LaunchedEffect(vm.endSignal) { if (vm.endSignal > 0 && rows.isNotEmpty()) state.scrollToItem(rows.lastIndex) }
+    LaunchedEffect(vm.endSignal, rows.size) { if (vm.endSignal > 0 && rows.isNotEmpty()) state.scrollToItem(rows.lastIndex) }
     val firstId by remember { derivedStateOf { state.layoutInfo.visibleItemsInfo.firstOrNull { (it.key as? String)?.startsWith("e:") == true }?.key?.toString()?.removePrefix("e:")?.toLongOrNull() } }
     val lastId by remember { derivedStateOf { state.layoutInfo.visibleItemsInfo.lastOrNull { (it.key as? String)?.startsWith("e:") == true }?.key?.toString()?.removePrefix("e:")?.toLongOrNull() } }
     val firstRow = rows.firstOrNull { it.id == firstId }
