@@ -139,6 +139,20 @@ class CitationsTest {
         assertTrue(blocks.any { it.kind == Citations.Kind.PROSE && Citations.key(it.text).contains("وشر ما") })
     }
 
+    @Test fun aWordTheCardHoldsInItsMiddleIsNotTakenForARepeat() {
+        // لسان 3491: the card's own عجز holds «وفي», and the book's next words after the verse open
+        // with «وفي الحديث». Only the card's ending can be a repeat of what the print ran on with.
+        val row = Citations.key("وشاركنا قريشا في تقاها") + " | " + Citations.key("وفي أحسابها شرك العنان")
+        val body = "قَالَ الْجَعْدِيُّ:\n" +
+            "وشارَكْنا قُرَيْشاً فِي تُقاها، ... وَفِي أَحْسابها شِرْكَ العِنان وَفِي الْحَدِيثِ: " +
+            "مَنْ أَعتق شِرْكاً لَهُ فِي عَبْدٍ"
+        val blocks = Citations.parseBody(body, mapOf("POETRY" to setOf(row)))
+        assertEquals(1, blocks.count { it.kind == Citations.Kind.POETRY })
+        val prose = blocks.filter { it.kind == Citations.Kind.PROSE }.joinToString(" ") { it.text }
+        assertTrue("the book's own «وفي الحديث» stays on the page",
+            Citations.key(prose).contains("وفي الحديث"))
+    }
+
     @Test fun consecutiveVersesShareOneBlockAndOnePoet() {
         val body = "قَالَ الرَّاجِزُ:\nأَوَّلُ ... الثَّانِي\nثَالِثٌ ... رَابِعٌ"
         val p = Citations.parseBody(body).filter { it.kind == Citations.Kind.POETRY }
