@@ -196,11 +196,16 @@ def audit_pack(pack_path, halves, per_source, examples=2, dump=None):
                                     if pair_src(per_source, joined, ' '.join(tail[:n])):
                                         gain = ' '.join(tail[:n])
                                         break
+                                # whether the pack already holds the verse decides which side of the
+                                # app the fix belongs on: a verse the pack carries only needs the page
+                                # to draw it across the break, one it does not carry needs the pack
+                                # to card it first
+                                held = why.startswith('MATCHER, but the pack holds it')
                                 if i + j >= 4:
                                     if gain:
-                                        counts['join: a longer hemistich pairs after the join'] += 1
+                                        counts['join: pairs after the join, %s' % ('pack holds it' if held else 'pack does not hold it')] += 1
                                     else:
-                                        counts['join: a longer hemistich, no pair after the join'] += 1
+                                        counts['join: no pair after the join, %s' % ('pack holds it' if held else 'pack does not hold it')] += 1
                                 else:
                                     counts['join: a two-word join, too short to be a verse'] += 1
                         counts[why] += 1
