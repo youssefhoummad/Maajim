@@ -1921,7 +1921,9 @@ print('a .maj opens into the installer; a file that is not a pack is refused')
 # and its last chapter is «الفصل التاسع والتسعون: في الحشو».
 print('end of book: opening فقه اللغة at its last chapters')
 sh('am', 'force-stop', PKG); time.sleep(1)
-sh('am', 'start', '-W', '-n', PKG + '/.MainActivity', '--es', 'browse', 'fiqhlugha', '--el', 'from', '662')
+# 650, not 662: the last eighteen chapters are a list several screens long, so the page has room to
+# scroll before its end - a list that fits on one screen cannot show that a swipe does anything.
+sh('am', 'start', '-W', '-n', PKG + '/.MainActivity', '--es', 'browse', 'fiqhlugha', '--el', 'from', '650')
 # the book has to be there: a skip here would hide the check, not pass it
 gb2 = wait(lambda: by_id('browse_book'), 90, 'the book opens in browse mode')
 if not gb2:
@@ -1936,14 +1938,18 @@ else:
                          'the book opens in browse mode')
     print('  the book opened in browse mode:', opened_at_end[:60])
     bx1, by1, bx2, by2 = [int(v) for v in re.findall(r'\d+', gb2[0].get('bounds'))]
+    shot('59b-end-of-book-opened')
+    rows_on_screen = len(by_id('browse_item'))
+    print('  the book box %s holds %d rows; on screen: %s'
+          % (gb2[0].get('bounds'), rows_on_screen, [t[:30] for t in texts() if t.strip()][:5]))
     # The list opened at the last chapters holds only the last few entries, so the end is a swipe away.
     # The bars slide while the page scrolls, and they cross the whole book area when they do, so a
     # band inside that area changes on every swipe for a reason that is not the list. The bars are
     # therefore sent away first: with them gone only the page can change, and a swipe that changes
     # nothing is the end of the list. The band watched is the one the status bar and the navigation
     # bar leave alone - the chrome that slides never comes back while scrolling down.
-    def swipe_up(ms=200):
-        sh('input', 'swipe', '540', str(by2 - 60), '540', str(by1 + 120), str(ms))
+    def swipe_up(ms=600):
+        sh('input', 'swipe', '540', str(by2 - 140), '540', str(by1 + 200), str(ms))
 
     swipe_up(300); time.sleep(2.0)
     scr0 = raw_screen(); hh = scr0[1]
@@ -1959,6 +1965,10 @@ else:
         after = raw_screen()
         last_frac = band_changed(before, after, top_band, bot_band)
         if last_frac * 100 < 0.1:
+            if moved == 0 and k < 2:
+                # a swipe that moves nothing on a page that has rows: say what is there
+                print('    swipe %d moved nothing; rows on screen: %d; text: %s'
+                      % (k + 1, len(by_id('browse_item')), [t[:30] for t in texts() if t.strip()][:4]))
             still += 1
             if still >= 3: break
         else:
