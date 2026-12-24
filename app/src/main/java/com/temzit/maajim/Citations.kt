@@ -880,7 +880,18 @@ object Citations {
                     verses.add(shown)
                     if (note.isNotEmpty()) { if (rest.isNotEmpty()) rest.append(' '); rest.append(note) }
                     val cardText = (shown.sadr + " " + shown.ajuz).trim()
-                    val tailAll = seamJoin(hit?.after ?: "", withoutCovered(cardText, tail))
+                    val afterCard = hit?.after ?: ""
+                    val printedTail = withoutCovered(cardText, tail)
+                    // what the pack's row carries past the verse and what the page prints past it are
+                    // often the same words: the print ran on with the row's own text, so writing both
+                    // prints it twice. When one starts with the other, the longer one is the page's.
+                    val tailAll = when {
+                        afterCard.isBlank() -> printedTail
+                        printedTail.isBlank() -> afterCard
+                        printedTail.startsWith(afterCard) -> printedTail
+                        afterCard.startsWith(printedTail) -> afterCard
+                        else -> seamJoin(afterCard, printedTail)
+                    }
                     if (tailAll.isNotBlank()) { if (rest.isNotEmpty()) rest.append(' '); rest.append(tailAll) }
                     i++
                 }
