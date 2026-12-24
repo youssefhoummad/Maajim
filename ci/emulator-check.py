@@ -2038,9 +2038,23 @@ else:
     on_screen = [t for t in texts() if t.strip()][:4]
     print('  on screen at the end:', [t[:40] for t in on_screen])
     scr = raw_screen(); h = scr[1]
-    # the three-button bar sits at the bottom of the screen, not of the book box: the box grows when
-    # the chrome slides away, so its bottom is not the place to measure the bar from
-    navtop = h - 220
+    # where the navigation bar starts is read from the window manager, not assumed: 220 px was the
+    # guess of a three-button bar and it is 84 dp on this screen, twice the real bar, which turned a
+    # line that clears the bar into a failure. The book box is no place to measure it either - the box
+    # grows when the chrome slides away - so the screen is the frame of reference.
+    navtop = None
+    try:
+        wm_displays = sh('dumpsys', 'window', 'displays')
+    except Exception as e:
+        wm_displays = ''
+        print('  the window manager could not be read:', e)
+    mnav = re.search(r'ITYPE_NAVIGATION_BAR.*?frame=\[(\d+),(\d+)\]\[(\d+),(\d+)\]', wm_displays, re.S)
+    if mnav and 0 < int(mnav.group(2)) < h:
+        navtop = int(mnav.group(2))
+        print('  the navigation bar starts at %d px, read from the window manager' % navtop)
+    else:
+        navtop = h - int(round(48 * DENSITY))
+        print('  the navigation bar was not in the window dump; assuming the 48 dp three-button bar at %d px' % navtop)
     # which state the bars are in is read off the page, not assumed: the footer («المادة N من M»)
     # is on screen only while the bars are up
     def bars_up():
