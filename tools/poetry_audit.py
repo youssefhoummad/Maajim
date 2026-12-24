@@ -162,6 +162,7 @@ def audit_pack(pack_path, halves, per_source, examples=2, dump=None):
                             why, detail = 'carded: one verified half', 'half=[%s]' % (cand_s[-1] if cand_s else cand_a[-1])
                     else:
                         why, detail = diagnose(halves, per_source, text, a, b)
+                        diag = why
                         if why.startswith('MATCHER'):
                             mv = re.search(r'verse=\[(.*)\]$', detail)
                             if mv and in_pack(rows, mv.group(1)):
@@ -174,6 +175,34 @@ def audit_pack(pack_path, halves, per_source, examples=2, dump=None):
                         # book whose text is broken
                         if needs_pair and why == 'not a verse: a side has one word':
                             why = 'ruled out: a gap with one word on a side'
+                        # A break inside a hemistich is the one MATCHER row a rule could recover by
+                        # joining the two printed lines. Whether joining gains anything is a separate
+                        # question from whether the joined words are a hemistich: the verse still has
+                        # to pair with its other half in a corpus, or the join changes the page and
+                        # cards nothing. Counted apart, and only for joins of four words or more: a
+                        # two-word join is a coincidence («و ما», «كل شيء») and joining on it would
+                        # card junk.
+                        if diag == 'MATCHER: the book broke the verse inside a hemistich':
+                            m2 = re.findall(r'left=(\d+) right=(\d+)', detail)
+                            if not m2:
+                                counts['join: a hemistich break with no measured span'] += 1
+                                m2 = None
+                            if m2:
+                                i, j = int(m2[0][0]), int(m2[0][1])
+                                joined = ' '.join(left[-i:] + right[:j])
+                                tail = right[j:]
+                                gain = None
+                                for n in range(2, min(16, len(tail)) + 1):
+                                    if pair_src(per_source, joined, ' '.join(tail[:n])):
+                                        gain = ' '.join(tail[:n])
+                                        break
+                                if i + j >= 4:
+                                    if gain:
+                                        counts['join: a longer hemistich pairs after the join'] += 1
+                                    else:
+                                        counts['join: a longer hemistich, no pair after the join'] += 1
+                                else:
+                                    counts['join: a two-word join, too short to be a verse'] += 1
                         counts[why] += 1
                         if len(shown[why]) < examples:
                             shown[why].append((eid, ' '.join(left[-7:]), ' '.join(right[:7])))
