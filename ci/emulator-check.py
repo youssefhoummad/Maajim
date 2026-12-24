@@ -1931,7 +1931,7 @@ print('a .maj opens into the installer; a file that is not a pack is refused')
 # test depends on which book it is - the list end, the padding under it and the system bar are the
 # same - and this way the end is a handful of swipes away instead of forty screens.
 print('end of book: building a three-entry book whose last entry is four screens long')
-import json as _json, sqlite3 as _sqlite3, shutil as _shutil
+import json as _json, sqlite3 as _sqlite3, shutil as _shutil, zipfile
 WORK = '/tmp/endcheck'
 _shutil.rmtree(WORK, ignore_errors=True); os.makedirs(WORK)
 with zipfile.ZipFile('/tmp/qamus-rev6.maj') as z:
