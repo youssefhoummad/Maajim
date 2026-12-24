@@ -1949,6 +1949,7 @@ else:
     scr0 = raw_screen(); hh = scr0[1]
     top_band, bot_band = 40, hh - 70
     still = 0
+    moved = 0
     swipes = 0
     last_frac = 1.0
     for k in range(20):
@@ -1962,8 +1963,13 @@ else:
             if still >= 3: break
         else:
             still = 0
-    print('  the page stopped changing: %d swipes in a row that changed nothing, after %d swipes'
-          ' (last swipe changed %.2f%% of the band)' % (still, swipes, last_frac * 100))
+            moved += 1
+    print('  the page stopped changing: %d swipes in a row that changed nothing, after %d swipes,'
+          ' %d of them moved the page (last swipe changed %.2f%% of the band)'
+          % (still, swipes, moved, last_frac * 100))
+    # a page that never moved proves nothing: a short entry that fits the screen satisfies "three
+    # swipes changed nothing" without ever being at the end of anything
+    assert moved >= 2, ('the page has to scroll before its end means anything', moved, swipes)
     assert still >= 3, ('the list is at its end, not part way', still, round(last_frac * 100, 2))
     # the last chapter of فقه اللغة is id 667, «الفصل التاسع والتسعون: في الحشو», and it opens
     # «العرب تقيم حشو الكلام مقام الصلة»: if the list is really at its end that text is on screen
