@@ -1964,8 +1964,17 @@ adb('push', '/tmp/endcheck.maj', PRIV + '/endcheck.maj')
 sh('am', 'force-stop', PKG); time.sleep(1)
 sh('am', 'start', '-W', '-a', 'android.intent.action.VIEW',
    '-d', 'file://' + PRIV + '/endcheck.maj', '-t', 'application/octet-stream', '-n', PKG + '/.MainActivity')
-inst = wait(lambda: next((t for t in texts() if 'تم تثبيت' in t or 'ملف غير صالح' in t), None), 120,
-            'the built book installs')
+def install_msg():
+    return next((t for t in texts() if 'تم تثبيت' in t or 'ملف غير صالح' in t), None)
+inst = wait(install_msg, 90, 'the built book installs')
+if inst is None:
+    # the installer's message was missed once in four runs: the app was still busy from the previous
+    # step and the intent landed on a page that had not drawn. A second launch, once, is the retry.
+    print('  the installer said nothing; opening the built book once more')
+    sh('am', 'force-stop', PKG); time.sleep(2)
+    sh('am', 'start', '-W', '-a', 'android.intent.action.VIEW',
+       '-d', 'file://' + PRIV + '/endcheck.maj', '-t', 'application/octet-stream', '-n', PKG + '/.MainActivity')
+    inst = wait(install_msg, 120, 'the built book installs on the second try')
 print('  the built book says:', inst)
 assert 'تم تثبيت 1 من الحزم' in inst, ('the built book installs', inst)
 sh('am', 'force-stop', PKG); time.sleep(1)
