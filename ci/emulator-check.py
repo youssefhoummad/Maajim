@@ -1953,7 +1953,10 @@ else:
     # therefore sent away first: with them gone only the page can change, and a swipe that changes
     # nothing is the end of the list. The band watched is the one the status bar and the navigation
     # bar leave alone - the chrome that slides never comes back while scrolling down.
-    def swipe_up(ms=600):
+    # A fling, not a drag: the last entry of المخصص is 55,750 characters - forty screens - and a
+    # measured drag of a thousand pixels per swipe would need a hundred of them. The end is still
+    # proved the same way: the page stops moving with the bars away.
+    def swipe_up(ms=250):
         sh('input', 'swipe', '540', str(by2 - 140), '540', str(by1 + 200), str(ms))
 
     swipe_up(300); time.sleep(2.0)
@@ -1963,12 +1966,15 @@ else:
     moved = 0
     swipes = 0
     last_frac = 1.0
-    for k in range(45):
+    for k in range(120):
         swipes = k + 1
         before = raw_screen(); time.sleep(0.4); before = raw_screen()
         swipe_up(); time.sleep(1.6)
         after = raw_screen()
         last_frac = band_changed(before, after, top_band, bot_band)
+        if swipes % 15 == 0:
+            print('    swipe %d: moved %.1f%% of the band, %d rows on screen'
+                  % (swipes, last_frac * 100, len(by_id('browse_item'))))
         if last_frac * 100 < 0.1:
             if moved == 0 and k < 2:
                 # a swipe that moves nothing on a page that has rows: say what is there
