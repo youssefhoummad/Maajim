@@ -2037,7 +2037,9 @@ else:
     # the end is the page that stopped moving; what is on it is printed for the record
     on_screen = [t for t in texts() if t.strip()][:4]
     print('  on screen at the end:', [t[:40] for t in on_screen])
-    navtop = by2 - 220
+    # the three-button bar sits at the bottom of the screen, not of the book box: the box grows when
+    # the chrome slides away, so its bottom is not the place to measure the bar from
+    navtop = h - 220
     # which state the bars are in is read off the page, not assumed: the footer («المادة N من M»)
     # is on screen only while the bars are up
     def bars_up():
