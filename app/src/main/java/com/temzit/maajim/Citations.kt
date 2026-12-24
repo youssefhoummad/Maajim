@@ -614,7 +614,9 @@ object Citations {
             val first = group.firstOrNull { it.srcStart >= 0 && it.text.isNotEmpty() }
             val last = group.lastOrNull { it.srcStart >= 0 && it.text.isNotEmpty() }
             if (body != null && first != null && last != null && last.srcEnd > first.srcStart &&
-                group.all { it.srcStart < 0 || (it.srcStart >= first.srcStart && it.srcEnd <= last.srcEnd) }) {
+                // كل قطعة لها موضع في المتن: قطعة بلا موضع (نصّها غير موجود حرفياً) لا تدخل الشريحة،
+                // فكانت تختفي من الصفحة هي وما بينها. فإن غاب موضع واحدة بُني النصّ بالضمّ لا بالشريحة
+                group.all { it.srcStart >= 0 && it.srcStart >= first.srcStart && it.srcEnd <= last.srcEnd }) {
                 // شريحة المتن تبدأ من أول قطعة لها موضع، ووسمُ البطاقة («وفي التنزيل العزيز») يقع
                 // قبلها فيسقط من الشريحة. فإن كان للقطعة الأولى وسمٌ يبدأ الشريحة من موضعه
                 var sliceFrom = first.srcStart
