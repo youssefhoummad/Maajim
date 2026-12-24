@@ -1919,6 +1919,9 @@ print('a .maj opens into the installer; a file that is not a pack is refused')
 # «الصِّفْرِدُ», «جعد» opens «شَعْرٌ جَعْدٌ». Three entries, one for each shape, photographed so he
 # can judge the marking himself.
 for word, tag in (('أبب', '62-headword-abab'), ('صفرد', '63-headword-sifrid'), ('جعد', '64-headword-jad')):
+    # each word is a fresh start: the second search was launched while the app still had the first
+    # entry open, and the query never reached the box
+    sh('am', 'force-stop', PKG); time.sleep(1.5)
     open_lisan(word, pack='الصحاح')
     time.sleep(1.5)
     print('  الصحاح %s: %s' % (word, [t[:40] for t in texts() if t.strip()][:4]))
