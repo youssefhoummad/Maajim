@@ -358,9 +358,14 @@ object Citations {
         if (b.isBlank()) return a
         val aw = a.trim().split(' ').filter { it.isNotEmpty() }
         val bw = b.trim().split(' ').filter { it.isNotEmpty() }
+        // the row and the printed page write the same words with different vowels («مُنَقَّشا» against
+        // «مُنَقَّشاً»), so a join of two words or more compares letters; a single word has to agree
+        // exactly, or a word the book really repeats at the seam would be dropped
         var keep = 0
         for (n in minOf(aw.size, bw.size) downTo 1) {
-            if (aw.subList(aw.size - n, aw.size) == bw.subList(0, n)) { keep = n; break }
+            val same = if (n >= 2) aw.subList(aw.size - n, aw.size).map { key(it) } == bw.subList(0, n).map { key(it) }
+                       else aw.last() == bw.first()
+            if (same) { keep = n; break }
         }
         return (aw + bw.drop(keep)).joinToString(" ")
     }
