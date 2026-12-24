@@ -2037,6 +2037,7 @@ else:
     # the end is the page that stopped moving; what is on it is printed for the record
     on_screen = [t for t in texts() if t.strip()][:4]
     print('  on screen at the end:', [t[:40] for t in on_screen])
+    scr = raw_screen(); h = scr[1]
     # the three-button bar sits at the bottom of the screen, not of the book box: the box grows when
     # the chrome slides away, so its bottom is not the place to measure the bar from
     navtop = h - 220
@@ -2045,7 +2046,6 @@ else:
     def bars_up():
         return any('المادة' in t for t in texts())
 
-    scr = raw_screen(); h = scr[1]
     f4, l4 = text_edges(scr, skip_bottom=h - navtop + 10)
     up1 = bars_up()
     print('  at the end, bars %s: last ink row %s, system bar at %d -> %d px (%.1f dp) clear'
