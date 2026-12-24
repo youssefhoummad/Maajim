@@ -1922,20 +1922,19 @@ print('a .maj opens into the installer; a file that is not a pack is refused')
 print('end of book: opening فقه اللغة at its last chapters')
 sh('am', 'force-stop', PKG); time.sleep(1)
 sh('am', 'start', '-W', '-n', PKG + '/.MainActivity', '--es', 'browse', 'fiqhlugha', '--el', 'from', '662')
-time.sleep(6)
-gb2 = by_id('browse_book')
+# the book has to be there: a skip here would hide the check, not pass it
+gb2 = wait(lambda: by_id('browse_book'), 90, 'the book opens in browse mode')
 if not gb2:
     print('  the book did not open; skipping the end-of-book check')
 else:
     # The deep link has to land where it says, or nothing below proves anything. Browse mode draws the
     # entry text and no headword, so the proof is a phrase from the body of the chapter it should open
     # at: «من استعارات القرآن» is the first line of chapter 94, id 662, and of no other chapter.
-    opened_at_end = [t for t in texts() if 'استعارات' in t]
-    print('  the book opened at its last chapters:', bool(opened_at_end),
-          (opened_at_end[0][:60] if opened_at_end else ''))
-    if not opened_at_end:
-        print('  on screen:', [t[:50] for t in texts()[:8]])
-    assert opened_at_end, ('the deep link opened the book at its last chapters', opened_at_end)
+    # The page is polled, not sampled: a first launch unpacks the packs, and a single look six seconds
+    # in found an empty page and called it a missing deep link.
+    opened_at_end = wait(lambda: next((t for t in texts() if 'استعارات' in t), None), 120,
+                         'the book opens at its last chapters')
+    print('  the book opened at its last chapters:', opened_at_end[:60])
     bx1, by1, bx2, by2 = [int(v) for v in re.findall(r'\d+', gb2[0].get('bounds'))]
     # The list opened at the last chapters holds only the last few entries, so the end is a swipe away.
     # The bars slide while the page scrolls, and they cross the whole book area when they do, so a
@@ -1968,11 +1967,9 @@ else:
     assert still >= 3, ('the list is at its end, not part way', still, round(last_frac * 100, 2))
     # the last chapter of فقه اللغة is id 667, «الفصل التاسع والتسعون: في الحشو», and it opens
     # «العرب تقيم حشو الكلام مقام الصلة»: if the list is really at its end that text is on screen
-    seen = [t for t in texts() if 'حشو الكلام' in t]
-    print('  the last chapter is on screen:', bool(seen), (seen[0][:60] if seen else ''))
-    if not seen:
-        print('  on screen at the end:', [t[:50] for t in texts()[:8]])
-    assert seen, ('the last chapter of the book is on screen at its end', seen)
+    seen = wait(lambda: next((t for t in texts() if 'حشو الكلام' in t), None), 60,
+                'the last chapter is on screen at the end')
+    print('  the last chapter is on screen:', seen[:60])
     navtop = by2 - 220
     # which state the bars are in is read off the page, not assumed: the footer («المادة N من M»)
     # is on screen only while the bars are up
