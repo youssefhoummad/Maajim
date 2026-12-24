@@ -548,13 +548,14 @@ fun NeighborButton(n: Pair<Long, String>?, prev: Boolean, modifier: Modifier, on
 }
 
 /** Bold accent on the headword where it opens the entry body. */
+/** Bold accent on the headword where the entry writes it: at the start when the book prints it there,
+ *  otherwise at the first place in the opening that spells the same word (see Normalizer.headwordSpan). */
 fun leadHeadword(p: String, headword: String, base: AnnotatedString, color: Color): AnnotatedString {
-    val nh = Normalizer.norm(headword)
-    if (nh.isEmpty()) return base
-    val (n, map) = Normalizer.normWithMap(p)
-    if (!n.startsWith(nh)) return base
-    val end = map[nh.length - 1] + 1
-    return buildAnnotatedString { append(base); addStyle(SpanStyle(fontWeight = FontWeight.Bold, color = color), 0, end) }
+    val r = Normalizer.headwordSpan(p, headword) ?: return base
+    return buildAnnotatedString {
+        append(base)
+        addStyle(SpanStyle(fontWeight = FontWeight.Bold, color = color), r.first, (r.last + 1).coerceAtMost(base.length))
+    }
 }
 
 fun highlight(text: String, terms: List<String>, color: Color): AnnotatedString {

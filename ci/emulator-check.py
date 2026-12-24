@@ -1913,6 +1913,17 @@ shot('58-maj-not-a-pack-refused')
 assert 'ملف غير صالح' in msg2, ('a file that is not a pack is refused', msg2)
 print('a .maj opens into the installer; a file that is not a pack is refused')
 
+# --- the entry word in الصحاح, where the book prints it in another shape than its index ----
+# He reported that الصحاح's المادة اللغوية is not marked. The app now finds the word by its letters in
+# the opening of the entry, not only when the book prints it first: «أبب» opens «الأبُّ», «صفرد» opens
+# «الصِّفْرِدُ», «جعد» opens «شَعْرٌ جَعْدٌ». Three entries, one for each shape, photographed so he
+# can judge the marking himself.
+for word, tag in (('أبب', '62-headword-abab'), ('صفرد', '63-headword-sifrid'), ('جعد', '64-headword-jad')):
+    open_lisan(word, pack='الصحاح')
+    time.sleep(1.5)
+    print('  الصحاح %s: %s' % (word, [t[:40] for t in texts() if t.strip()][:4]))
+    shot(tag)
+
 # --- the end of a book, reached by the app's own deep link --------------------------------
 # He could not scroll past the last line, so it was cut by the bottom edge. The book is opened AT its
 # last entries by the deep link, so the end is a few swipes away rather than a scroll through a

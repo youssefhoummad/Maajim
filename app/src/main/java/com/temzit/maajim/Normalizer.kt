@@ -41,6 +41,46 @@ object Normalizer {
 
     fun stripAl(w: String) = if (w.startsWith("ال") && w.length >= 4) w.substring(2) else w
 
+    /** The letters a word is recognised by: normalized, the article off, a doubled letter once.
+     *  «الأبُّ» and «أبب» are the same word by these letters, and so are «الصِّفْرِدُ» and «صفرد». */
+    fun skeleton(w: String): String {
+        var t = norm(w).filter { it in '\u0621'..'\u064A' }
+        if (t.startsWith("ال") && t.length >= 4) t = t.substring(2)
+        val sb = StringBuilder(t.length)
+        for (c in t) if (sb.isEmpty() || sb.last() != c) sb.append(c)
+        return sb.toString()
+    }
+
+    /** Where the headword is written in the opening of an entry, as a character range in [p], or null.
+     *  A book may index an entry under the bare root while printing the word in another shape («أبب»
+     *  opens «الأبُّ: المَرْعى»، «صفرد» opens «الصِّفْرِدُ: طائِرٌ»، «جعد» opens «شَعْرٌ جَعْدٌ»). The
+     *  word is still the word, so it is found by its letters rather than by the order of the line.
+     *
+     *  Two limits keep it from bolding a word that merely happens to come early: only the first
+     *  [WORDS] words of the opening are looked at, and the letters have to agree exactly - no
+     *  similarity, no shared root, no threshold. A one-letter skeleton is refused, because that is
+     *  a letter, not a word. */
+    fun headwordSpan(p: String, headword: String): IntRange? {
+        val nh = norm(headword)
+        if (nh.isNotEmpty()) {
+            val (n, map) = normWithMap(p)
+            if (n.startsWith(nh)) return 0..(map[nh.length - 1])
+        }
+        val target = skeleton(headword)
+        if (target.length < 2) return null
+        var seen = 0
+        for (m in WORD.findAll(p)) {
+            if (seen++ >= WORDS) break
+            if (skeleton(m.value) == target) return m.range
+        }
+        return null
+    }
+
+    /** A word as the page writes it: its letters and the marks that belong to them. */
+    private val WORD = Regex("[\u0621-\u065F\u0670\u06D6-\u06ED]+")
+
+    private const val WORDS = 5
+
     private fun combos(n: Int, k: Int): List<IntArray> {
         val out = ArrayList<IntArray>()
         fun rec(start: Int, cur: IntArray, d: Int) {

@@ -16,4 +16,30 @@ class NormalizerTest {
             assertEquals("cands $w", want, Normalizer.rootCandidates(w))
         }
     }
+
+    /** The word an entry is about, found in the opening even when the book prints it in another shape.
+     *  الصحاح indexes «أبب» and opens «الأبُّ», «صفرد» and opens «الصِّفْرِدُ», «جعد» and opens
+     *  «شَعْرٌ جَعْدٌ». The letters decide, not the order of the line. */
+    @Test fun findsTheHeadwordWhenTheBookPrintsItInAnotherShape() {
+        assertEquals("الأبُّ", marked("الأبُّ: المَرْعى. قال الله تعالى", "أبب"))
+        assertEquals("الصِّفْرِدُ", marked("الصِّفْرِدُ: طائِرٌ تُسمِّيه العامّةُ", "صفرد"))
+        assertEquals("جَعْدٌ", marked("شَعْرٌ جَعْدٌ بيّن الجُعودَةِ", "جعد"))
+        assertEquals("الغَيْظُ", marked("الغَيْظُ: غضبٌ كامنٌ للعاجز", "غيظ"))
+        // a headword the entry opens with is bolded where it stands, as it always was
+        assertEquals("الوَهْوَهَة", marked("الوَهْوَهَةُ: صِيَاحُ النِّسَاءِ", "الوهوهة"))
+    }
+
+    @Test fun doesNotBoldAWordThatOnlyComesEarly() {
+        // «الأزهري» is not «إلا»: the article and the letters have to agree, not merely the opening
+        assertEquals("إِلَّا", marked(":\nالأَزهري: إِلَّا تَكُونُ اسْتِثْنَاءً", "إلا"))
+        // nothing in the opening spells the word
+        assertEquals(null, marked("بسم الله الرحمن الرحيم", "قال"))
+        // a word past the opening is not the entry word, even when it is the same word
+        assertEquals(null, marked("بسم الله الرحمن الرحيم ثم قال في آخر الباب جعد", "جعد"))
+    }
+
+    private fun marked(body: String, headword: String): String? {
+        val r = Normalizer.headwordSpan(body, headword) ?: return null
+        return body.substring(r.first, r.last + 1)
+    }
 }
