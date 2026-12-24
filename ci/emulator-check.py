@@ -1927,10 +1927,14 @@ gb2 = by_id('browse_book')
 if not gb2:
     print('  the book did not open; skipping the end-of-book check')
 else:
-    # the deep link has to land where it says, or nothing below proves anything
-    opened_at_end = [t for t in texts() if 'التاسع والتسعون' in t or 'الثامن والتسعون' in t]
+    # The deep link has to land where it says, or nothing below proves anything. Browse mode draws the
+    # entry text and no headword, so the proof is a phrase from the body of the chapter it should open
+    # at: «من استعارات القرآن» is the first line of chapter 94, id 662, and of no other chapter.
+    opened_at_end = [t for t in texts() if 'استعارات' in t]
     print('  the book opened at its last chapters:', bool(opened_at_end),
-          (opened_at_end[0][:40] if opened_at_end else ''))
+          (opened_at_end[0][:60] if opened_at_end else ''))
+    if not opened_at_end:
+        print('  on screen:', [t[:50] for t in texts()[:8]])
     assert opened_at_end, ('the deep link opened the book at its last chapters', opened_at_end)
     bx1, by1, bx2, by2 = [int(v) for v in re.findall(r'\d+', gb2[0].get('bounds'))]
     # The list opened at the last chapters holds only the last few entries, so the end is a swipe away.
@@ -1962,10 +1966,12 @@ else:
     print('  the page stopped changing: %d swipes in a row that changed nothing, after %d swipes'
           ' (last swipe changed %.2f%% of the band)' % (still, swipes, last_frac * 100))
     assert still >= 3, ('the list is at its end, not part way', still, round(last_frac * 100, 2))
-    # the last chapter of فقه اللغة is «الفصل التاسع والتسعون: في الحشو» at id 667: if the list is
-    # really at its end it is on screen
-    seen = [t for t in texts() if 'الحشو' in t]
-    print('  the last chapter is on screen:', bool(seen), (seen[0][:40] if seen else ''))
+    # the last chapter of فقه اللغة is id 667, «الفصل التاسع والتسعون: في الحشو», and it opens
+    # «العرب تقيم حشو الكلام مقام الصلة»: if the list is really at its end that text is on screen
+    seen = [t for t in texts() if 'حشو الكلام' in t]
+    print('  the last chapter is on screen:', bool(seen), (seen[0][:60] if seen else ''))
+    if not seen:
+        print('  on screen at the end:', [t[:50] for t in texts()[:8]])
     assert seen, ('the last chapter of the book is on screen at its end', seen)
     navtop = by2 - 220
     # which state the bars are in is read off the page, not assumed: the footer («المادة N من M»)
@@ -1987,7 +1993,7 @@ else:
     scr2 = raw_screen()
     f5, l5 = text_edges(scr2, skip_bottom=h - navtop + 10)
     up2 = bars_up()
-    last_seen = [t for t in texts() if 'الحشو' in t]
+    last_seen = [t for t in texts() if 'حشو الكلام' in t]
     print('  after scrolling up, bars %s: last ink row %s -> %d px (%.1f dp) clear, last entry %s'
           % ('shown' if up2 else 'hidden', l5, navtop - (l5 or 0), (navtop - (l5 or 0)) / DENSITY,
              'on screen' if last_seen else 'no longer on screen'))
