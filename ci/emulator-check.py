@@ -1919,16 +1919,57 @@ print('a .maj opens into the installer; a file that is not a pack is refused')
 # dictionary. لسان cannot serve here: the continuous list keeps asking for more rows as it is
 # scrolled, so twenty swipes still move it and no end is ever reached.
 #
-# فقه اللغة was tried first and could not serve either: opened at its last chapters the list came back
-# one row long - «الباب الثالث والعشرون», a stub whose body is 109 characters - and a page that holds
-# one short row cannot scroll, so "three swipes changed nothing" was never evidence of anything. The
-# check now opens المخصص at 1910 instead: its last six entries, and the last of them is the book's
-# longest, so the page is many screens long and its end is the book's own end.
-print('end of book: opening المخصص at its last entries')
+# فقه اللغة was tried and could not serve: opened at its last chapters the list came back one row long
+# - «الباب الثالث والعشرون», a stub whose body is 109 characters - and a page that holds one short row
+# cannot scroll, so "three swipes changed nothing" was never evidence of anything. المخصص was tried
+# next and could not serve either: the deep link did not land where it was asked, and the book's own
+# last entry is 55,750 characters, which is forty screens and was still moving after a hundred and
+# twenty swipes.
+#
+# So the book is built here, out of the القاموس pack the check already installed: three entries, the
+# last of them long enough to need scrolling and short enough to reach. Nothing about the page under
+# test depends on which book it is - the list end, the padding under it and the system bar are the
+# same - and this way the end is a handful of swipes away instead of forty screens.
+print('end of book: building a three-entry book whose last entry is four screens long')
+import json as _json, sqlite3 as _sqlite3, shutil as _shutil
+WORK = '/tmp/endcheck'
+_shutil.rmtree(WORK, ignore_errors=True); os.makedirs(WORK)
+with zipfile.ZipFile('/tmp/qamus-rev6.maj') as z:
+    z.extract('pack.db', WORK)
+    man = _json.loads(z.read('manifest.json'))
+db = _sqlite3.connect(os.path.join(WORK, 'pack.db'))
+# the schema stays the pack's own: rows are deleted, not written, so no column can be missed
+db.execute('DELETE FROM entry WHERE id > 3')
+db.execute('DELETE FROM citation')
+para = ('قال أبو زيد: هذا آخر ما في الكتاب من الأبواب، وقد أتينا على ما فيه من الأسماء والأفعال '
+        'والحروف، وذكرنا لكل باب شواهده وما قيل فيه من كلام العرب، وليس بعد هذا الباب باب. ')
+db.execute('UPDATE entry SET headword=?, body=? WHERE id=3', ('خاتمة الكتاب', para * 22))
+db.commit()
+# the search index still points at the entries that were deleted; rebuilt so nothing can reach them
+try:
+    db.execute("INSERT INTO body_fts(body_fts) VALUES('rebuild')")
+    db.commit()
+except Exception as e:
+    print('  the search index was left as it was:', e)
+print('  the book holds %d entries, the last %d characters'
+      % (db.execute('SELECT count(*) FROM entry').fetchone()[0],
+         db.execute('SELECT length(body) FROM entry WHERE id=3').fetchone()[0]))
+db.close()
+man.update({'id': 'endcheck', 'title': 'نهاية الكتاب', 'author': '', 'kind': 'thematic',
+            'entries': 3, 'rev': 1, 'order': 99})
+with zipfile.ZipFile('/tmp/endcheck.maj', 'w', zipfile.ZIP_DEFLATED) as z:
+    z.write(os.path.join(WORK, 'pack.db'), 'pack.db')
+    z.writestr('manifest.json', _json.dumps(man, ensure_ascii=False))
+adb('push', '/tmp/endcheck.maj', PRIV + '/endcheck.maj')
 sh('am', 'force-stop', PKG); time.sleep(1)
-# 650, not 662: the last eighteen chapters are a list several screens long, so the page has room to
-# scroll before its end - a list that fits on one screen cannot show that a swipe does anything.
-sh('am', 'start', '-W', '-n', PKG + '/.MainActivity', '--es', 'browse', 'mukhassas', '--el', 'from', '1910')
+sh('am', 'start', '-W', '-a', 'android.intent.action.VIEW',
+   '-d', 'file://' + PRIV + '/endcheck.maj', '-t', 'application/octet-stream', '-n', PKG + '/.MainActivity')
+inst = wait(lambda: next((t for t in texts() if 'تم تثبيت' in t or 'ملف غير صالح' in t), None), 120,
+            'the built book installs')
+print('  the built book says:', inst)
+assert 'تم تثبيت 1 من الحزم' in inst, ('the built book installs', inst)
+sh('am', 'force-stop', PKG); time.sleep(1)
+sh('am', 'start', '-W', '-n', PKG + '/.MainActivity', '--es', 'browse', 'endcheck', '--el', 'from', '3')
 # the book has to be there: a skip here would hide the check, not pass it
 gb2 = wait(lambda: by_id('browse_book'), 90, 'the book opens in browse mode')
 if not gb2:
@@ -1939,7 +1980,7 @@ else:
     # mode, not a chapter's wording: the pack a device holds is whatever rev it has, and its entry 662
     # need not carry the text this repository's copy carries. The end itself is proved below by the
     # page stopping with the bars away, and the last line is measured there.
-    opened_at_end = wait(lambda: next((t for t in texts() if 'المخصص' in t), None), 120,
+    opened_at_end = wait(lambda: next((t for t in texts() if 'نهاية الكتاب' in t), None), 120,
                          'the book opens in browse mode')
     print('  the book opened in browse mode:', opened_at_end[:60])
     bx1, by1, bx2, by2 = [int(v) for v in re.findall(r'\d+', gb2[0].get('bounds'))]
@@ -1953,9 +1994,8 @@ else:
     # therefore sent away first: with them gone only the page can change, and a swipe that changes
     # nothing is the end of the list. The band watched is the one the status bar and the navigation
     # bar leave alone - the chrome that slides never comes back while scrolling down.
-    # A fling, not a drag: the last entry of المخصص is 55,750 characters - forty screens - and a
-    # measured drag of a thousand pixels per swipe would need a hundred of them. The end is still
-    # proved the same way: the page stops moving with the bars away.
+    # A fling: the last entry is four screens of prose, so a dozen of these reach the end; the proof
+    # is still that the page stops moving with the bars away.
     def swipe_up(ms=250):
         sh('input', 'swipe', '540', str(by2 - 140), '540', str(by1 + 200), str(ms))
 
@@ -1966,7 +2006,7 @@ else:
     moved = 0
     swipes = 0
     last_frac = 1.0
-    for k in range(120):
+    for k in range(40):
         swipes = k + 1
         before = raw_screen(); time.sleep(0.4); before = raw_screen()
         swipe_up(); time.sleep(1.6)
