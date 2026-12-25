@@ -888,7 +888,6 @@ object Citations {
                     if (verses.isEmpty() && i > 0) poetOf(lines[i - 1])?.let { cardPoet = it; poet = it }
                     if (cardOrigin.isEmpty() && !hit?.origin.isNullOrEmpty()) cardOrigin = hit!!.origin
                     verses.add(shown)
-                    if (note.isNotEmpty()) { if (rest.isNotEmpty()) rest.append(' '); rest.append(note) }
                     val cardText = (shown.sadr + " " + shown.ajuz).trim()
                     val afterCard = hit?.after ?: ""
                     val printedTail = withoutCovered(cardText, tail)
@@ -903,6 +902,9 @@ object Citations {
                         else -> seamJoin(afterCard, printedTail)
                     }
                     if (tailAll.isNotBlank()) { if (rest.isNotEmpty()) rest.append(' '); rest.append(tailAll) }
+                    // the editor's note is printed at the end of the line, so it goes after the words
+                    // the page puts before it: written first it moved «إلى أبي طلحة» behind «قوله …»
+                    if (note.isNotEmpty()) { if (rest.isNotEmpty()) rest.append(' '); rest.append(note) }
                     i++
                 }
                 closeCard()

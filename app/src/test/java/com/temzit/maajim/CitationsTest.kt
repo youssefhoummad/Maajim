@@ -168,6 +168,21 @@ class CitationsTest {
         assertTrue("the book's own words after the verse stay", Citations.key(page(blocks)).contains("فان كان رجلا"))
     }
 
+    /** لسان 623: the editor's note sits at the end of the printed line, and the page's own words run
+     *  between the verse and the note. Written before them, the note pushed «إلى أبي طلحة» behind it
+     *  and the entry read out of order. */
+    @Test fun theEditorNoteStaysWhereTheLinePrintsIt() {
+        val body = "فَإِذَا كَانَ ذَلِكَ فَهُوَ على وجه.\n" +
+            "مَنْ يَكُ لَا ساءَ، فَقَدْ ساءَني ... تَرْكُ أُبَيْنِيك إِلَى غَيْرِ رَاعٍ إِلَى أَبي طَلحةَ، " +
+            "أَو واقدٍ ... عُمْرِي فَاعْلَمِي لِلضَّيَاعِ[[. قوله [عمري فاعلمي إلخ] كذا بالأصل]].\n" +
+            "قَالَ: أُبَيْنِي تَصْغِيرُ بَنِينَ، ثُمَّ جَمَعَهُ."
+        val row = Citations.key("من يك لا ساء فقد ساءني") + " | " + Citations.key("ترك ابينيك الي غير راع")
+        val blocks = Citations.parseBody(body, mapOf("POETRY" to setOf(row)))
+        assertEquals(1, blocks.count { it.kind == Citations.Kind.POETRY })
+        val p = Citations.key(page(blocks))
+        assertTrue("the page's words before the note", p.indexOf("ابي طلحه") in 0 until p.indexOf("قوله"))
+    }
+
     @Test fun consecutiveVersesShareOneBlockAndOnePoet() {
         val body = "قَالَ الرَّاجِزُ:\nأَوَّلُ ... الثَّانِي\nثَالِثٌ ... رَابِعٌ"
         val p = Citations.parseBody(body).filter { it.kind == Citations.Kind.POETRY }
