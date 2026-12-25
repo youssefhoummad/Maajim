@@ -153,6 +153,21 @@ class CitationsTest {
             Citations.key(prose).contains("وفي الحديث"))
     }
 
+    /** لسان 4044: the verse's ending is written again after the card, its last word carrying another
+     *  vowel there («قُمَّسُ» against the row's «قُمَّس»). Those words are the card's ending, so the
+     *  page writes them once: a run of two words or more is the same words whatever their vowels. */
+    @Test fun theVersesEndingWrittenAgainWithAnotherVowelIsNotPrintedTwice() {
+        val body = "قَالَ ابْنُ الأَعرابي:\n" +
+            "وعَلِمتُ أَني قَدْ مُنِيتُ بِنئْطِلٍ، ... إِذ قِيلَ كَانَ منَ الِ دَوْفَنَ قُمَّسُ.\n" +
+            "قَالَ: فإِن كَانَ رَجُلًا فَعَسَى أَن يَكُونَ أَعجَمِيّاً"
+        val row = Citations.key("وعلمت اني قد منيت بنيطل") + " | " + Citations.key("اذ قيل كان من ال دوفن قمس")
+        val blocks = Citations.parseBody(body, mapOf("POETRY" to setOf(row)))
+        assertEquals(1, blocks.count { it.kind == Citations.Kind.POETRY })
+        val words = Citations.key(page(blocks)).split(" ").filter { it.isNotEmpty() }
+        assertEquals("the verse's ending is on the page once", 1, words.count { it == "قمس" })
+        assertTrue("the book's own words after the verse stay", Citations.key(page(blocks)).contains("فان كان رجلا"))
+    }
+
     @Test fun consecutiveVersesShareOneBlockAndOnePoet() {
         val body = "قَالَ الرَّاجِزُ:\nأَوَّلُ ... الثَّانِي\nثَالِثٌ ... رَابِعٌ"
         val p = Citations.parseBody(body).filter { it.kind == Citations.Kind.POETRY }

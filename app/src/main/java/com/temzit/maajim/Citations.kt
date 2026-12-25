@@ -382,7 +382,12 @@ object Citations {
         while (tw.isNotEmpty()) {
             var drop = 0
             for (n in minOf(tw.size, cw.size) downTo 1) {
-                if (cw.subList(cw.size - n, cw.size) == tw.take(n)) { drop = n; break }
+                // the row and the printed page write the same words with different vowels («قُمَّس»
+                // against «قُمَّسُ»), so a run of two words or more compares letters; a single word
+                // has to agree exactly, or a word the book really repeats would be dropped
+                val same = if (n >= 2) cw.subList(cw.size - n, cw.size).map { key(it) } == tw.take(n).map { key(it) }
+                           else cw.last() == tw.first()
+                if (same) { drop = n; break }
             }
             if (drop == 0) break
             tw = tw.drop(drop)
