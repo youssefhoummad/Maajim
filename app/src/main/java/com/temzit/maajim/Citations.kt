@@ -68,18 +68,22 @@ object Citations {
     private val DOTS_ONLY = Regex("""[.\u2026\s]+""")
 
     // Openers, written against the normalized text (no tashkeel, أ/إ/آ→ا, ى→ي, ة→ه).
+    /** ما بعد الصيغة: تُقبل بثلاث حالات كما تطبعها الكتب - بنقطتين، أو بقوسٍ حول الآية
+     *  («وفي التنزيل العزيز {…}») بلا نقطتين، أو بكلماتٍ بين الصيغة والنقطتين («وفي التنزيل في
+     *  قضية قوم عاد: فلما رأوه»). والكلمات الزائدة لا تعبر فاصلاً ولا قوساً، فلا تبتلع جملة. */
+    private const val TAIL = "(?:\\s[^:؛.\\[\\]{}\\n]{1,40})?\\s*(?::\\s*\\{?|\\{)"
     private val QURAN = Regex(
         "(?:و?منه قوله(?: تعالي| عز وجل)?|و?قوله تعالي|و?قوله عز وجل|و?قوله عز اسمه" +
             "|و?في التن[زس]يل(?: العزيز| الكريم| الحكيم)?|و?قال الله(?: تعالي| عز وجل)?|و?قال تعالي" +
             "|و?قوله|و?قولها|و?قولهم" +
             // أفعال القراءة والاقتباس التي تطبعها الكتب: «وقرئ»، «قرأ بعض القراء»، «من قرأها»،
             // «يقال»، «فيقال»، «ذكر الله» - نفس قائمة البناء في tools/quran_context.py
-            "|و?قرئ|و?قرأ|و?من قرأها|و?يقال|و?فيقال|و?ذكر الله|و?القرآن|و?في القرآن)\\s*:"
+            "|و?قرئ|و?قرأ|و?من قرأها|و?يقال|و?فيقال|و?ذكر الله|و?القرآن|و?في القرآن)" + TAIL
     )
     /** Weak openers: وفيه then a quote. Only used when the pack carries an index, which decides. */
-    private val WEAK_QURAN = Regex("(?:و?فيه|و?وفيها|و?فيهما|و?فيه ايضا)\\s*:")
+    private val WEAK_QURAN = Regex("(?:و?فيه|و?وفيها|و?فيهما|و?فيه ايضا)" + TAIL)
     private val HADITH = Regex(
-        "(?:و?في (?:ال)?حديث [^:؛]{1,40}|و?في (?:ال)?حديث|و?(?:ال)?حديث [^:؛]{1,40}|و?قال رسول الله|عن النبي)\\s*:"
+        "(?:و?في (?:ال)?حديث|و?(?:ال)?حديث|و?قال رسول الله|عن النبي)" + TAIL
     )
     private val PROVERB = Regex("(?:و?في المثل|و?في الامثال|و?تقول العرب|و?قولهم)\\s*:")
     /** "قَالَ الأَفوه:" / "وأَنشد لرِبْعِيّ الدُّبَيري:" closing a line, the verse following it. */
@@ -91,6 +95,8 @@ object Citations {
      *  printed book writes "الم*" with no space before it. */
     private val STOPS = listOf(
         "؛", ".", "*",
+        // قوسٌ يُغلق الآية، وقوسٌ يفتح مرجعها [البقرة: 17]: كلاهما حدٌّ لنص الاقتباس
+        "}", "[",
         " اي ", " يعني ",                    // the gloss
         " قال ", " وقال ", " قال:", " وقال:",  // an attribution, named or not
         " قيل", " وقيل",                     // "it was said" - commentary, not the book's text
@@ -156,7 +162,7 @@ object Citations {
         return if (os < oe) text.substring(os, oe) else ""
     }
 
-    private fun clean(s: String) = s.trim().trim(',', '،', '.', '؛', ':', ' ')
+    private fun clean(s: String) = s.trim().trim(',', '،', '.', '؛', ':', ' ', '{', '}', '[', ']')
 
     private fun firstStop(
         norm: String,

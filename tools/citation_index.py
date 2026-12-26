@@ -86,16 +86,22 @@ def match_norm(s):
 
 
 # --- the same openers and end marks the app uses, so the index covers exactly what it can tag -------
+# الصيغة تُقبل بثلاث حالات كما تطبعها الكتب: بنقطتين، أو بقوسٍ حول الآية («وفي التنزيل العزيز {…}»)
+# بلا نقطتين، أو بكلماتٍ بين الصيغة والنقطتين («وفي التنزيل في قضية قوم عاد: فلما رأوه»). والكلمات
+# الزائدة لا تعبر فاصلاً ولا قوساً، فلا تبتلع جملةً كاملة.
+_TAIL = r"(?:\s[^:؛.\[\]{}\n]{1,40})?\s*(?::\s*\{?|\{)"
 QURAN = re.compile(r"(?:و?منه قوله(?: تعالي| عز وجل)?|و?قوله تعالي|و?قوله عز وجل|و?قوله عز اسمه"
                    r"|و?في التنزيل(?: العزيز| الكريم| الحكيم)?|و?قال الله(?: تعالي| عز وجل)?|و?قال تعالي"
-                   r"|و?قوله|و?قولها|و?قولهم)\s*:")
+                   r"|و?قوله|و?قولها|و?قولهم)" + _TAIL)
 # Weak openers: the book says وفيه and then quotes. They are candidates only, and a weak candidate
 # must match the corpus exactly (four words, no partial cut), because there the corpus is the whole
 # evidence and the opener is not.
-WEAK_QURAN = re.compile(r"(?:و?فيه|و?وفيها|و?فيه ايضا|و?فيهما)\s*:")
-HADITH = re.compile(r"(?:و?في حديث [^:؛]{1,40}|و?في الحديث|و?حديث [^:؛]{1,40}|و?قال رسول الله|عن النبي)\s*:")
+WEAK_QURAN = re.compile(r"(?:و?فيه|و?وفيها|و?فيه ايضا|و?فيهما)" + _TAIL)
+HADITH = re.compile(r"(?:و?في (?:ال)?حديث|و?(?:ال)?حديث|و?قال رسول الله|عن النبي)" + _TAIL)
 STOPS = ["؛", ".", "*", " اي ", " يعني ", " قال ", " وقال ", " قال:", " وقال:", " قيل", " وقيل",
-         " قوله:", " وقوله:", " قرا ", " الي "]
+         " قوله:", " وقوله:", " قرا ", " الي ",
+         # قوسٌ يُغلق الآية، وقوسٌ يفتح مرجعها [البقرة: 17]: كلاهما حدٌّ لنص الاقتباس
+         "}", "["]
 MAX_QUOTE = 260
 # A hadith is longer than a verse: the card holds the whole narration, so the cap is set where a long
 # narration still fits rather than where a quote usually stops.
