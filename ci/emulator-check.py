@@ -1927,6 +1927,19 @@ for word, tag in (('أبب', '62-headword-abab'), ('صفرد', '63-headword-sifr
     print('  الصحاح %s: %s' % (word, [t[:40] for t in texts() if t.strip()][:4]))
     shot(tag)
 
+# --- a verse the book prints in braces, with no colon before it ----------------------------
+# الوسيط writes «وفي التنزيل العزيز {…}» and المخصص writes «وفي التنزيل) … (», both without the colon
+# the old gate required, so their whole Quran layer stayed prose. The gate now takes the braced verse
+# with or without a colon, and these two entries are photographed so he can see the card the page
+# draws now: الطغوى opens on «كذبت ثمود بطغواها», الترك on «ما ودعك ربك وما قلى».
+for word, pack, tag in (('الطغوى', 'المعجم الوسيط', '65-gate-wasit-tughwa'),
+                        ('الترك', 'المخصص', '66-gate-mukhassas-tark')):
+    sh('am', 'force-stop', PKG); time.sleep(1.5)
+    open_lisan(word, pack=pack)
+    time.sleep(1.5)
+    print('  %s %s: %s' % (pack, word, [t[:40] for t in texts() if t.strip()][:4]))
+    shot(tag)
+
 # --- the end of a book, reached by the app's own deep link --------------------------------
 # He could not scroll past the last line, so it was cut by the bottom edge. The book is opened AT its
 # last entries by the deep link, so the end is a few swipes away rather than a scroll through a
