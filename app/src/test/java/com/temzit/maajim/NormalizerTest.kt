@@ -38,6 +38,15 @@ class NormalizerTest {
         assertEquals(null, marked("بسم الله الرحمن الرحيم ثم قال في آخر الباب جعد", "جعد"))
     }
 
+    /** الكلمة قد تُطبع مشتقّةً من المادة: «الرَوْضَةُ» عن «روض»، «المِشْوَذُ» عن «شوذ». الجذع وحده هو
+     *  المادة، وما حوله زيادةٌ من طرفيه، فتُوسم الكلمة كما طبعها الكتاب. */
+    @Test fun aDerivedShapeOfTheWordIsMarked() {
+        assertEquals("الرَوْضَةُ", marked("الرَوْضَةُ من البقل والعُشب، والجمع رَوْضٌ", "روض"))
+        assertEquals("المِشْوَذُ", marked("المِشْوَذُ: العِمامةُ", "شوذ"))
+        // وحرفٌ مقحم في الوسط ليس زيادةً على الطرفين: «الأجيج» ليست «أجج»
+        assertEquals(null, marked("الأجيج: تَلَهُّب النار", "أجج"))
+    }
+
     private fun marked(body: String, headword: String): String? {
         val r = Normalizer.headwordSpan(body, headword) ?: return null
         return body.substring(r.first, r.last + 1)

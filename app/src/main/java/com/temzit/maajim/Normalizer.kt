@@ -72,8 +72,29 @@ object Normalizer {
         for (m in WORD.findAll(p)) {
             if (seen++ >= WORDS) break
             if (skeleton(m.value) == target) return m.range
+            // الكلمة قد تُطبع مشتقّةً من المادة: «الرَوْضَةُ» عن «روض»، «المِشْوَذُ» عن «شوذ». تُقبل
+            // إذا كان جذعُها - بعد «ال» ونزع حروف الزيادة من طرفيه - هو المادة نفسها بلا حرف مقحم.
+            if (norm(m.value).startsWith("ال") && stemIsHeadword(m.value, target)) return m.range
         }
         return null
+    }
+
+    /** حروف تُزاد في أول الكلمة وآخرها: ا و ي ت س ن م في الأول، ومثلها مع الهاء والتاء المربوطة في الآخر. */
+    private val PREFIX = setOf('ا', 'و', 'ي', 'ت', 'س', 'ن', 'م')
+    private val SUFFIX = setOf('ا', 'و', 'ي', 'ت', 'ه', 'ن', 'م', 'ة')
+
+    /** جذع الكلمة يساوي المادة بحروفها المتصلة، وما حوله زيادةٌ من الطرفين فقط. */
+    private fun stemIsHeadword(word: String, target: String): Boolean {
+        if (target.length < 2) return false
+        val w = skeleton(word)
+        if (w.length < target.length) return false
+        for (i in 0..(w.length - target.length)) {
+            for (j in (i + target.length)..w.length) {
+                if (w.substring(i, j) != target) continue
+                if (w.substring(0, i).all { it in PREFIX } && w.substring(j).all { it in SUFFIX }) return true
+            }
+        }
+        return false
     }
 
     /** A word as the page writes it: its letters and the marks that belong to them. */
