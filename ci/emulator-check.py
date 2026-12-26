@@ -1931,9 +1931,9 @@ for word, tag in (('أبب', '62-headword-abab'), ('صفرد', '63-headword-sifr
 # الوسيط writes «وفي التنزيل العزيز {…}» and المخصص writes «وفي التنزيل) … (», both without the colon
 # the old gate required, so their whole Quran layer stayed prose. The gate now takes the braced verse
 # with or without a colon, and these two entries are photographed so he can see the card the page
-# draws now: الطغوى opens on «كذبت ثمود بطغواها», الترك on «ما ودعك ربك وما قلى».
+# draws now: الطغوى opens on «كذبت ثمود بطغواها», الرزق on «والحب ذو العصف والريحان», printed in the reversed parens «) … (».
 for word, pack, tag in (('الطغوى', 'المعجم الوسيط', '65-gate-wasit-tughwa'),
-                        ('الترك', 'المخصص', '66-gate-mukhassas-tark')):
+                        ('الرزق', 'المخصص', '66-gate-mukhassas-rizq')):
     sh('am', 'force-stop', PKG); time.sleep(1.5)
     open_lisan(word, pack=pack)
     time.sleep(1.5)
