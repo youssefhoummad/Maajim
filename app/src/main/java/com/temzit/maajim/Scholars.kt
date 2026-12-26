@@ -220,12 +220,33 @@ fun ScholarText(
     }
     // القوسان يُدخلان حرفين في السطر، فما بعدهما يزحف موضعين؛ هذا يحوّل موضعًا في المتن إلى موضعه
     // في السطر المرسوم، لتعمل الخطوط الذهبية تحت أسماء الأعلام في مكانها
-    fun laid(i: Int): Int {
-        var s = 0
+    // علامات الاقتباس التي طبعها الكتاب ملاصقةً للآية - «{ }» و«( )» ومعكوسهما - لا تُرسم: الآية
+    // تُرسم بقوسيها المزخرفين وحدهما. تُحذف من النص المرسوم، وتُحسب في المواضع حتى لا تنزاح الخطوط.
+    val drop = remember(text, ayat) {
+        val d = HashSet<Int>()
         for (a in ayat) {
-            if (a.last < i) s += 2 else if (a.first < i) s += 1
+            var i = a.first - 1
+            while (i >= 0 && Citations.isQuoteMark(text[i])) { d.add(i); i-- }
+            var j = a.last + 1
+            while (j < text.length && Citations.isQuoteMark(text[j])) { d.add(j); j++ }
         }
-        return i + s
+        d
+    }
+    // كم علامةً محذوفةً قبل كل موضع: يلزم لتحويل موضعٍ في المتن إلى موضعه في السطر المرسوم
+    val droppedBefore = remember(text, drop) {
+        val arr = IntArray(text.length + 1)
+        var c = 0
+        for (k in text.indices) { arr[k] = c; if (k in drop) c++ }
+        arr[text.length] = c
+        arr
+    }
+    fun laid(i: Int): Int {
+        val k = i.coerceIn(0, text.length)
+        var s = -droppedBefore[k]
+        for (a in ayat) {
+            if (a.last < k) s += 2 else if (a.first < k) s += 1
+        }
+        return k + s
     }
     val ann = remember(text, terms, headword, ayat, ayahBg) {
         val base = highlight(text, terms, hl)
@@ -234,10 +255,23 @@ fun ScholarText(
             // الآية تبقى في السطر بين قوسين مزخرفين وبخط المصحف، لا ببطاقة تُخرجها من الفقرة.
             // الترتيب المنطقي هو ترتيب المصحف: القوس الفاتح أولًا ثم الآية ثم القوس الخاتم،
             // والاتجاه RTL يضعهما في طرفي الآية، وإن امتدت الآية سطرين فتحا وأغلقا في طرفيها.
+            // يُلحق المدى محذوفًا لعلاماته، فلا يظهر في السطر إلا ما طبعه الكتاب من كلام
+            fun emitRange(from: Int, to: Int) {
+                var seg = from
+                var k = from
+                while (k < to) {
+                    if (k in drop) {
+                        if (k > seg) append(withHead.subSequence(seg, k))
+                        seg = k + 1
+                    }
+                    k++
+                }
+                if (to > seg) append(withHead.subSequence(seg, to))
+            }
             var at = 0
             for (a in ayat) {
                 if (a.first < at) continue
-                append(withHead.subSequence(at, a.first))
+                emitRange(at, a.first)
                 withStyle(SpanStyle(fontFamily = QuranFamily)) {
                     append(OPEN_AYAH)
                     append(withHead.subSequence(a.first, a.last + 1))
@@ -245,7 +279,7 @@ fun ScholarText(
                 }
                 at = a.last + 1
             }
-            append(withHead.subSequence(at, text.length))
+            emitRange(at, text.length)
             for (r in marks) {
                 addStyle(
                     SpanStyle(color = Gold, fontWeight = FontWeight.Medium),
