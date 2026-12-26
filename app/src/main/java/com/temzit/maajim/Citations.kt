@@ -540,7 +540,7 @@ object Citations {
                     val before = b.text.substring(cut, f.start)
                     if (before.isNotBlank()) out.add(Block(Kind.PROSE, text = before))
                 }
-                out.add(Block(Kind.QURAN, text = b.text.substring(f.start, f.end)))
+                out.add(Block(Kind.QURAN, text = withoutQuoteMarks(b.text.substring(f.start, f.end))))
                 cut = f.end
             }
             if (cut < b.text.length) {
@@ -625,6 +625,26 @@ object Citations {
         c == '\u0670' || c in '\u06D6'..'\u06ED'
 
     /** نهاية الآية بعد ما يلي آخر حرفها من حركات، فتُغلق بعدها. */
+    /** علامة اقتباس طبعها الكتاب: قوس أو هلال أو معكوسهما، أو قوس مرجع. */
+    private fun isQuoteMark(c: Char) = c == '{' || c == '}' || c == '(' || c == ')' || c == '[' || c == ']'
+
+    /** ما يُرسم من الآية لا يحمل علامات الكتاب: تُرسم بأقواسها المزخرفة وحدها. تُنزع العلامات من
+     *  طرفي المدى فقط، فما في داخل الآية يبقى - لسان يطبع «قال (الملا) الذين استكبروا (من قومه)»
+     *  والقوسان هناك من نصّه لا من الاقتباس. */
+    private fun trimQuoteMarks(text: CharSequence, from: Int, to: Int): IntRange {
+        var a = from
+        var b = to
+        while (a < b && (isQuoteMark(text[a]) || text[a].isWhitespace())) a++
+        while (b > a && (isQuoteMark(text[b - 1]) || text[b - 1].isWhitespace())) b--
+        return a until b
+    }
+
+    /** النصّ المعروض لآية: بلا علامات الاقتباس في طرفيه. */
+    private fun withoutQuoteMarks(s: String): String {
+        val r = trimQuoteMarks(s, 0, s.length)
+        return s.substring(r.first, r.last + 1)
+    }
+
     private fun overMarks(text: CharSequence, to: Int): Int {
         var e = to - 1
         while (e + 1 < text.length && isMark(text[e + 1])) e++
@@ -663,7 +683,7 @@ object Citations {
                     if (p < 0 || p + g.text.length > sliceText.length ||
                         sliceText.substring(p, p + g.text.length) != g.text) p = sliceText.indexOf(g.text)
                     if (p >= 0 && p + g.text.length <= sliceText.length)
-                        ranges.add(p until overMarks(sliceText, p + g.text.length))
+                        ranges.add(trimQuoteMarks(sliceText, p, overMarks(sliceText, p + g.text.length)))
                 }
                 out.add(Block(Kind.PROSE, text = sliceText, ayahs = ranges,
                     srcStart = sliceFrom, srcEnd = last.srcEnd))
@@ -764,7 +784,7 @@ object Citations {
             // الصفحة نثراً قبل بطاقتها، فلا تسقط «وفي التنزيل العزيز» بين آيتين
             if (inRun && opener.isNotEmpty()) out.add(Block(Kind.PROSE, text = opener))
             val label = if (inRun) "" else opener
-            out.add(Block(kind, text = quote, label = label))
+            out.add(Block(kind, text = if (kind == Kind.QURAN) withoutQuoteMarks(quote) else quote, label = label))
             cursor = stop
             inRun = true
         }

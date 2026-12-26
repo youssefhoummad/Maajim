@@ -204,6 +204,36 @@ class CitationsTest {
         assertTrue("the verse is tagged whole, parens and all", norm(got).contains(norm("للذين استضعفوا لمن امن منهم")))
     }
 
+    /** ما يُرسم من الآية لا يحمل علامات الكتاب: قوسٌ أو هلال أو معكوسهما. */
+    private fun drawn(blocks: List<Citations.Block>): String =
+        (blocks.filter { it.kind == Citations.Kind.QURAN }.map { it.text } + ayahs(blocks)).joinToString(" | ")
+
+    @Test fun aDrawnVerseCarriesTheOrnateBracketsOnly() {
+        val body = "الطغيان وفي التنزيل العزيز {كذبت ثمود بطغواها}"
+        val blocks = Citations.parseBody(body, mapOf("QURAN" to setOf(norm("كذبت ثمود بطغواها"))))
+        val d = drawn(blocks)
+        assertTrue("something is drawn: " + d, d.isNotEmpty() && d.contains("كذبت"))
+        assertTrue("the book's braces are gone: " + d, !d.contains("{") && !d.contains("}"))
+    }
+
+    @Test fun aDrawnVerseInReversedParensCarriesTheOrnateBracketsOnly() {
+        val body = "العذر: ما أدليت به من حجة. وفي التنزيل:) فاعترفوا بذنبهم (. ثعلب: عرفه فاعترف."
+        val blocks = Citations.parseBody(body, mapOf("QURAN" to setOf(norm("فاعترفوا بذنبهم"))))
+        val d = drawn(blocks)
+        assertTrue("something is drawn: " + d, d.isNotEmpty() && d.contains("فاعترفوا"))
+        assertTrue("no parens left at the edges: " + d, !d.contains("(") && !d.contains(")"))
+    }
+
+    /** والقوس داخل الآية من نصّ الكتاب، لا يُنزع: «قال (الملا) الذين استكبروا (من قومه)». */
+    @Test fun aParenInsideTheVerseIsNotStripped() {
+        val verse = "قال الملا الذين استكبروا من قومه للذين استضعفوا لمن امن منهم"
+        val body = "هم، ومنه قوله تعالي: قال (الملا) الذين استكبروا (من قومه) للذين استضعفوا لمن امن منهم."
+        val blocks = Citations.parseBody(body, mapOf("QURAN" to setOf(norm(verse))))
+        val d = drawn(blocks)
+        assertTrue("the verse is drawn: " + d, d.contains("استكبروا"))
+        assertTrue("the inner parens stay: " + d, d.contains("(الملا)") && d.contains("(من قومه)"))
+    }
+
     @Test fun consecutiveVersesShareOneBlockAndOnePoet() {
         val body = "قَالَ الرَّاجِزُ:\nأَوَّلُ ... الثَّانِي\nثَالِثٌ ... رَابِعٌ"
         val p = Citations.parseBody(body).filter { it.kind == Citations.Kind.POETRY }
