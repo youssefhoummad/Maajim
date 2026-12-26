@@ -22,7 +22,7 @@ class PackStore(private val ctx: Context) {
          * still compares against the old number leaves the old packs on the phone, which is exactly how
          * 0.1.31 kept its citation index off his device.
          */
-        const val BundledPackRev = 6
+        const val BundledPackRev = 7
         /** Bundled up to 0.1.14, no longer shipped: كتاب العين, معجم الغني, جمهرة اللغة. */
         val DroppedPacks = listOf("ayn", "ghani", "jamhara")
     }

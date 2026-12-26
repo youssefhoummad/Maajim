@@ -1940,6 +1940,14 @@ for word, pack, tag in (('الطغوى', 'المعجم الوسيط', '65-gate-w
     print('  %s %s: %s' % (pack, word, [t[:40] for t in texts() if t.strip()][:4]))
     shot(tag)
 
+# --- كلمةٌ تُطبع مشتقّةً من المادة: «روض» تفتح «الرَوْضَةُ» ---
+for word, pack, tag in (('روض', 'الصحاح', '67-headword-rawd'),):
+    sh('am', 'force-stop', PKG); time.sleep(1.5)
+    open_lisan(word, pack=pack)
+    time.sleep(1.5)
+    print('  %s %s: %s' % (pack, word, [t[:40] for t in texts() if t.strip()][:4]))
+    shot(tag)
+
 # --- the end of a book, reached by the app's own deep link --------------------------------
 # He could not scroll past the last line, so it was cut by the bottom edge. The book is opened AT its
 # last entries by the deep link, so the end is a few swipes away rather than a scroll through a
