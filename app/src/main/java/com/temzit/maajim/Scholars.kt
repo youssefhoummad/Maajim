@@ -225,10 +225,17 @@ fun ScholarText(
     val drop = remember(text, ayat) {
         val d = HashSet<Int>()
         for (a in ayat) {
+            // العلامة قد تفصلها عن الآية مسافةٌ: «وفي التنزيل) والحبُّ…» - تُنزع العلامة وتبقى المسافة
             var i = a.first - 1
-            while (i >= 0 && Citations.isQuoteMark(text[i])) { d.add(i); i-- }
+            while (i >= 0 && (Citations.isQuoteMark(text[i]) || text[i] == ' ')) {
+                if (Citations.isQuoteMark(text[i])) d.add(i)
+                i--
+            }
             var j = a.last + 1
-            while (j < text.length && Citations.isQuoteMark(text[j])) { d.add(j); j++ }
+            while (j < text.length && (Citations.isQuoteMark(text[j]) || text[j] == ' ')) {
+                if (Citations.isQuoteMark(text[j])) d.add(j)
+                j++
+            }
         }
         d
     }
