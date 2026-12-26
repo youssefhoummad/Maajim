@@ -183,6 +183,27 @@ class CitationsTest {
         assertTrue("the page's words before the note", p.indexOf("ابي طلحه") in 0 until p.indexOf("قوله"))
     }
 
+    /** المخصص يطبع الآية بين هلالين، وأحياناً يعكس الزوج: «وفي التنزيل) فاعترفوا بذنبهم (». القوس
+     *  الذي فتح الاقتباس يحدّه نظيره، فلا تُترك الآية نثراً. */
+    @Test fun aVerseInReversedParensIsStillACard() {
+        val body = "العذر: ما أدليت به من حجة. وفي التنزيل:) فاعترفوا بذنبهم (. ثعلب: عرفه فاعترف."
+        val blocks = Citations.parseBody(body, mapOf("QURAN" to setOf(norm("فاعترفوا بذنبهم"))))
+        val marked = blocks.any { it.kind == Citations.Kind.QURAN } || ayahs(blocks).isNotEmpty()
+        assertTrue("the verse in the reversed parens is tagged", marked)
+        assertTrue(ayahs(blocks).joinToString(" ").let { it.isEmpty() || norm(it).contains("فاعترفوا") })
+    }
+
+    /** ولسان يضع الهلالين داخل الآية للتنبيه على رواية: «قال (الملا) الذين استكبروا (من قومه)».
+     *  الهلال فاصلٌ حيث فتح الاقتباس فقط، لا في كل موضع، وإلا انقطعت الآية في نصفها. */
+    @Test fun aParenInsideTheVerseDoesNotCutIt() {
+        val verse = "قال الملا الذين استكبروا من قومه للذين استضعفوا لمن امن منهم"
+        val body = "هم، ومنه قوله تعالي: قال (الملا) الذين استكبروا (من قومه) للذين استضعفوا لمن امن منهم. " +
+            "وفي الحديث: بادروا بالأعمال."
+        val blocks = Citations.parseBody(body, mapOf("QURAN" to setOf(norm(verse))))
+        val got = ayahs(blocks).joinToString(" ").ifEmpty { blocks.filter { it.kind == Citations.Kind.QURAN }.joinToString(" ") { it.text } }
+        assertTrue("the verse is tagged whole, parens and all", norm(got).contains(norm("للذين استضعفوا لمن امن منهم")))
+    }
+
     @Test fun consecutiveVersesShareOneBlockAndOnePoet() {
         val body = "قَالَ الرَّاجِزُ:\nأَوَّلُ ... الثَّانِي\nثَالِثٌ ... رَابِعٌ"
         val p = Citations.parseBody(body).filter { it.kind == Citations.Kind.POETRY }

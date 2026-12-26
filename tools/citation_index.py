@@ -103,9 +103,24 @@ HADITH = re.compile(r"(?:و?في (?:ال)?حديث|و?(?:ال)?حديث|و?قا�
 STOPS = ["؛", ".", "*", " اي ", " يعني ", " قال ", " وقال ", " قال:", " وقال:", " قيل", " وقيل",
          " قوله:", " وقوله:", " قرا ", " الي ",
          # قوسٌ يُغلق الآية، وقوسٌ يفتح مرجعها [البقرة: 17]: كلاهما حدٌّ لنص الاقتباس
-         "}", "[",
-         # والهلالان كذلك، في الزوج المعكوس كما في المستقيم
-         ")", "("]
+         "}"]
+def stops_after(flat, he):
+    """الفواصل بعد صيغةٍ بعينها: القوس الذي فتح الاقتباس يحدّه نظيره، وأي ترتيب.
+
+    «وفي التنزيل (إنا برآء منكم)» يُغلق على «)»، و«وفي التنزيل) فاعترفوا بذنبهم (» يُغلق على «(».
+    ولا يُجعل الهلال فاصلاً عاماً: لسان يضع أقواساً داخل الآية نفسها للتنبيه على رواية -
+    «قال (الملا) الذين استكبروا (من قومه)» - فلو كان الهلال فاصلاً في كل موضع انقطعت الآية.
+    """
+    mark = flat[he - 1] if he > 0 else ''
+    if mark == '{':
+        return STOPS + ['}']
+    if mark == '(':
+        return STOPS + [')']
+    if mark == ')':
+        return STOPS + ['(']
+    return STOPS
+
+
 MAX_QUOTE = 260
 # A hadith is longer than a verse: the card holds the whole narration, so the cap is set where a long
 # narration still fits rather than where a quote usually stops.
@@ -159,9 +174,9 @@ def narration_end(flat, start, limit):
     return limit
 
 
-def first_stop(flat, frm):
+def first_stop(flat, frm, stops=None):
     best = len(flat)
-    for st in STOPS:
+    for st in (stops or STOPS):
         i = flat.find(st, frm)
         if frm <= i < best:
             best = i
@@ -175,7 +190,7 @@ def first_stop(flat, frm):
 def spans(body, opener):
     flat = app_norm(body)
     for m in opener.finditer(flat):
-        stop = first_stop(flat, m.end())
+        stop = first_stop(flat, m.end(), stops=stops_after(flat, m.end()))
         if stop > m.end():
             yield flat[m.end():stop]
 
@@ -399,8 +414,9 @@ def quran_runs(flat, qtext, qverses):
     and is yielded separately, not folded into the first as one run."""
     for m in QURAN.finditer(flat):
         cur = m.end()
+        quote_stops = stops_after(flat, cur)
         while True:
-            stop = first_stop(flat, cur)
+            stop = first_stop(flat, cur, stops=quote_stops if cur == m.end() else STOPS)
             if stop <= cur:
                 break
             span = flat[cur:stop]

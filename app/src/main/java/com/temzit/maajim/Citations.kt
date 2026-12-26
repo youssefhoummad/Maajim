@@ -97,8 +97,6 @@ object Citations {
         "؛", ".", "*",
         // قوسٌ يُغلق الآية، وقوسٌ يفتح مرجعها [البقرة: 17]: كلاهما حدٌّ لنص الاقتباس
         "}", "[",
-        // والهلالان كذلك، في الزوج المعكوس «وفي التنزيل) … (» كما في المستقيم
-        ")", "(", 
         " اي ", " يعني ",                    // the gloss
         " قال ", " وقال ", " قال:", " وقال:",  // an attribution, named or not
         " قيل", " وقيل",                     // "it was said" - commentary, not the book's text
@@ -165,6 +163,20 @@ object Citations {
     }
 
     private fun clean(s: String) = s.trim().trim(',', '،', '.', '؛', ':', ' ', '{', '}', '[', ']', '(', ')')
+
+    /** الفواصل بعد صيغةٍ بعينها: القوس الذي فتح الاقتباس يحدّه نظيره، وأي ترتيب.
+     *  «وفي التنزيل (إنا برآء منكم)» يُغلق على «)»، و«وفي التنزيل) فاعترفوا بذنبهم (» على «(».
+     *  ولا يُجعل الهلال فاصلاً في كل موضع: لسان يضع أقواساً داخل الآية للتنبيه على رواية -
+     *  «قال (الملا) الذين استكبروا (من قومه)» - فلو كان فاصلاً عاماً انقطعت الآية. */
+    private fun stopsAfter(norm: String, he: Int): List<String> {
+        val mark = if (he > 0) norm[he - 1] else ' '
+        return when (mark) {
+            '{' -> STOPS + "}"
+            '(' -> STOPS + ")"
+            ')' -> STOPS + "("
+            else -> STOPS
+        }
+    }
 
     private fun firstStop(
         norm: String,
@@ -727,7 +739,7 @@ object Citations {
             // the next opener is a hard wall: a quote never runs past the next citation
             val nextStart = if (i + 1 < hits.size) hits[i + 1].first else norm.length
             var stop = if (kind == Kind.HADITH) narrationEnd(norm, he, nextStart)
-                       else firstStop(norm, he, nextStart)
+                       else firstStop(norm, he, nextStart, stopsAfter(norm, he))
             if (stop <= he) continue
             var quote = clean(slice(text, map, he, stop))
             if (verified != null) {
