@@ -1892,13 +1892,15 @@ PRIV = '/sdcard/Android/data/%s/files' % PKG
 sh('mkdir', '-p', PRIV)
 adb('push', '/tmp/qamus-rev6.maj', PRIV + '/qamus-rev6.maj')
 # ملف نصّي حقيقي: نسخة من الحزمة باسم .txt تُثبّت لأن التطبيق يحكم بالمحتوى لا بالامتداد
+# الحزم صارت أكبر مع فهرس الاقتباسات، وأول تشغيل بعد ترقية سبع حزم على المحاكي البطيء
+# يتجاوز المئة والعشرين ثانية: يُنتظر أطول قبل الحكم بالفشل
 open('/tmp/notes.txt', 'w', encoding='utf-8').write('هذا ملف نصّي لا حزمة\n')
 adb('push', '/tmp/notes.txt', PRIV + '/notes.txt')
 sh('logcat', '-c')
 sh('am', 'force-stop', PKG); time.sleep(1)
 sh('am', 'start', '-W', '-a', 'android.intent.action.VIEW',
    '-d', 'file://' + PRIV + '/qamus-rev6.maj', '-t', 'application/octet-stream', '-n', PKG + '/.MainActivity')
-msg = wait(lambda: next((t for t in texts() if 'تم تثبيت' in t or 'ملف غير صالح' in t), None), 120, 'the opened pack reports its result')
+msg = wait(lambda: next((t for t in texts() if 'تم تثبيت' in t or 'ملف غير صالح' in t), None), 240, 'the opened pack reports its result')
 print('opened .maj says:', msg)
 for line in adb('logcat', '-d', '-v', 'brief', '-s', 'Maajim:W').splitlines()[:12]:
     print('  app log:', line[:300])
@@ -1907,7 +1909,7 @@ assert 'تم تثبيت 1 من الحزم' in msg, ('the opened .maj installs', 
 sh('am', 'force-stop', PKG); time.sleep(1)
 sh('am', 'start', '-W', '-a', 'android.intent.action.VIEW',
    '-d', 'file://' + PRIV + '/notes.txt', '-t', 'application/octet-stream', '-n', PKG + '/.MainActivity')
-msg2 = wait(lambda: next((t for t in texts() if 'ملف غير صالح' in t or 'من الحزم' in t), None), 120, 'a file that is not a pack is refused')
+msg2 = wait(lambda: next((t for t in texts() if 'ملف غير صالح' in t or 'من الحزم' in t), None), 240, 'a file that is not a pack is refused')
 print('opened .txt says:', msg2)
 shot('58-maj-not-a-pack-refused')
 assert 'ملف غير صالح' in msg2, ('a file that is not a pack is refused', msg2)
