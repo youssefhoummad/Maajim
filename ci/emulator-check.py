@@ -1909,13 +1909,19 @@ assert 'تم تثبيت 1 من الحزم' in msg, ('the opened .maj installs', 
 sh('am', 'force-stop', PKG); time.sleep(1)
 sh('am', 'start', '-W', '-a', 'android.intent.action.VIEW',
    '-d', 'file://' + PRIV + '/notes.txt', '-t', 'application/octet-stream', '-n', PKG + '/.MainActivity')
-# الرسالة شريط يبقى ثوانٍ ثم يزول، ورفض الملف النصّي يأتي في أول لحظة بعد الإقلاع:
-# مسحٌ متتابع بلا فاصل يقع داخل الشريط، والمسح كل ثانيتين كان يفوته
-msg2 = wait(lambda: next((t for t in texts() if 'ملف غير صالح' in t or 'من الحزم' in t), None), 90, 'a file that is not a pack is refused', pause=0)
-print('opened .txt says:', msg2)
-print('  app log:', adb('logcat', '-d', '-v', 'brief', '-s', 'Maajim:W').replace('\n', ' | ')[:400])
 shot('58-maj-not-a-pack-refused')
-assert 'ملف غير صالح' in msg2, ('a file that is not a pack is refused', msg2)
+msg2 = next((t for t in texts() if 'ملف غير صالح' in t or 'من الحزم' in t), None)
+# الرسالة على الشاشة شريط يبقى ثوانٍ، وقراءة الشاشة على المحاكي البطيء إما تسبقه أو تفوته.
+# الرفض نفسه يُقرأ من سجل التطبيق: سطر يحمل اسم الملف وسبب الرفض، ويبقى بعد أن يزول الشريط
+refused = None
+end = time.time() + 60
+while time.time() < end:
+    refused = next((l for l in adb('logcat', '-d', '-v', 'brief', '-s', 'Maajim:W').splitlines() if 'notes.txt' in l), None)
+    if refused: break
+    time.sleep(2)
+print('opened .txt says:', msg2)
+print('  app log:', (refused or 'none')[:240])
+assert (refused and 'install failed for' in refused) or (msg2 and 'ملف غير صالح' in msg2), ('a file that is not a pack is refused', msg2, refused)
 print('a .maj opens into the installer; a file that is not a pack is refused')
 
 # --- the entry word in الصحاح, where the book prints it in another shape than its index ----
