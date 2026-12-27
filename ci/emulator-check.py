@@ -122,12 +122,12 @@ def tap(n): x, y = center(n); sh('input', 'tap', str(x), str(y)); time.sleep(1.5
 def shot(name):
     os.makedirs('screenshots', exist_ok=True)
     with open(f'screenshots/{name}.png', 'wb') as f: subprocess.run(['adb', 'exec-out', 'screencap', '-p'], stdout=f, check=True)
-def wait(cond, secs=60, what='condition'):
+def wait(cond, secs=60, what='condition', pause=2):
     end = time.time() + secs
     while time.time() < end:
         r = cond()
         if r: return r
-        time.sleep(2)
+        time.sleep(pause)
     shot('timeout-' + re.sub(r'\W+', '_', what))
     # a killed app looks like a missing view; the logcat tail says whether it crashed and where
     try:
@@ -1909,8 +1909,11 @@ assert 'تم تثبيت 1 من الحزم' in msg, ('the opened .maj installs', 
 sh('am', 'force-stop', PKG); time.sleep(1)
 sh('am', 'start', '-W', '-a', 'android.intent.action.VIEW',
    '-d', 'file://' + PRIV + '/notes.txt', '-t', 'application/octet-stream', '-n', PKG + '/.MainActivity')
-msg2 = wait(lambda: next((t for t in texts() if 'ملف غير صالح' in t or 'من الحزم' in t), None), 240, 'a file that is not a pack is refused')
+# الرسالة شريط يبقى ثوانٍ ثم يزول، ورفض الملف النصّي يأتي في أول لحظة بعد الإقلاع:
+# مسحٌ متتابع بلا فاصل يقع داخل الشريط، والمسح كل ثانيتين كان يفوته
+msg2 = wait(lambda: next((t for t in texts() if 'ملف غير صالح' in t or 'من الحزم' in t), None), 90, 'a file that is not a pack is refused', pause=0)
 print('opened .txt says:', msg2)
+print('  app log:', adb('logcat', '-d', '-v', 'brief', '-s', 'Maajim:W').replace('\n', ' | ')[:400])
 shot('58-maj-not-a-pack-refused')
 assert 'ملف غير صالح' in msg2, ('a file that is not a pack is refused', msg2)
 print('a .maj opens into the installer; a file that is not a pack is refused')
