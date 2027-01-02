@@ -60,6 +60,7 @@ import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.activity.compose.BackHandler
 
 // ---------------------------------------------------------------- Home
 
@@ -287,7 +288,8 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
     val hl = MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f)
     val full = cite(e) + "\n\n" + e.body
     var aaSheet by remember { mutableStateOf(false) }
-    if (aaSheet) AaSheet(vm) { aaSheet = false }
+    // زر الرجوع يغلق اللوحة أولاً، ولا يخرج من المادة
+    BackHandler(enabled = aaSheet) { aaSheet = false }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -312,6 +314,12 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
             }
         },
     ) { pad ->
+        Box(Modifier.fillMaxSize()) {
+        if (aaSheet) {
+            // غطاء خفيف يغلق اللوحة، ثم اللوحة فوقه: كلتاهما في نافذة الصفحة
+            Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.32f)).clickable { aaSheet = false })
+            Box(Modifier.align(Alignment.BottomCenter)) { AaPanel(vm) { aaSheet = false } }
+        }
         if (showCompare) {
             // صفحة المقارنة: لا عنوان معجم ولا سنة، والبطاقات في وسط الشاشة، والتلميح في أسفلها،
             // والصفحة كلها من تحت الشريط إلى شريط الأسفل سطح سحب واحد
@@ -380,6 +388,7 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
         }
         }
         }
+        }
     }
 }
 
@@ -408,12 +417,14 @@ private fun EntryLoading(vm: MainViewModel) {
     }
 }
 
-/** ورقة واحدة لحجم الخط وتباعده والتشكيل والخط، تُفتح من Aa؛ الشريط يبقى للرجوع والمقارنة و⋮ */
+/** لوحة واحدة لحجم الخط وتباعده والتشكيل والخط، تُفتح من Aa؛ الشريط يبقى للرجوع والمقارنة و⋮.
+ *  ترسم في نافذة الصفحة نفسها لا في نافذة منبثقة، فيراها كل قارئ شاشة. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AaSheet(vm: MainViewModel, onClose: () -> Unit) {
-    ModalBottomSheet(onDismissRequest = onClose) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+fun AaPanel(vm: MainViewModel, onClose: () -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp), shadowElevation = 12.dp,
+        modifier = Modifier.fillMaxWidth().testTag("aa_sheet")) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 16.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("حجم الخط", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                 TextButton(onClick = { vm.setPref(size = (vm.entrySize - 4).coerceAtLeast(14)) }, modifier = Modifier.testTag("size_down")) { Text("أ−") }
@@ -433,6 +444,7 @@ fun AaSheet(vm: MainViewModel, onClose: () -> Unit) {
                 FilterChip(selected = vm.entryFont == "system", onClick = { vm.setPref(font = "system") }, label = { Text("النظام") }, modifier = Modifier.testTag("sheet_font_system"))
                 if (vm.customFont != null) FilterChip(selected = vm.entryFont == "custom", onClick = { vm.setPref(font = "custom") }, label = { Text(vm.customFontName ?: "خط من الجهاز", maxLines = 1, overflow = TextOverflow.Ellipsis) }, modifier = Modifier.testTag("sheet_font_custom"))
             }
+            TextButton(onClick = onClose, modifier = Modifier.fillMaxWidth().testTag("aa_close")) { Text("تم") }
         }
     }
 }
