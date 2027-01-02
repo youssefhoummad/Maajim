@@ -47,6 +47,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var mJob: Job? = null
 
     var entry by mutableStateOf<EntryDetail?>(null); private set
+    /** A result was pressed and its entry is still being read: the page shows its frame instead of
+     *  leaving the screen unchanged, which reads as a dead press. */
+    var opening by mutableStateOf(false); private set
     var entryFav by mutableStateOf(false); private set
     var compareHits by mutableStateOf<List<Hit>>(emptyList()); private set
     var sameRoot by mutableStateOf<List<Pair<Long, String>>>(emptyList()); private set
@@ -154,6 +157,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val done = store.importAvailable(prefs)
             val p = store.list()
             withContext(Dispatchers.Main) { packs = p; installing = false; if (done.isNotEmpty()) message = "تم تثبيت ${done.size} من المعاجم" }
+            // الموضع الذي كان مفتوحاً يُعاد بعد قتل النظام للتطبيق، لا الرئيسية
+            val sp = prefs.getString("pos_pack", null); val se = prefs.getLong("pos_entry", 0L)
+            if (sp != null && se > 0L && p.any { it.id == sp }) withContext(Dispatchers.Main) { open(sp, se) }
             refreshUser()
         }
     }
@@ -334,9 +340,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun commitQuery() { if (query.isNotBlank()) viewModelScope.launch(Dispatchers.IO) { userDb.addQuery(query.trim()); refreshUser() } }
 
     fun open(packId: String, id: Long) {
+        opening = true
         viewModelScope.launch {
-            val d = withContext(Dispatchers.IO) { SearchEngine.entry(store, packs, packId, id) } ?: return@launch
+            val d = withContext(Dispatchers.IO) { SearchEngine.entry(store, packs, packId, id) }
+            if (d == null) { opening = false; return@launch }
             entry = d; compareHits = emptyList(); sameRoot = emptyList()
+            // آخر مادة مقروءة تُحفظ: إن قتل النظام التطبيق يعود إليها بدل أن يرجع إلى الرئيسية
+            prefs.edit().putString("pos_pack", packId).putLong("pos_entry", id).apply()
             withContext(Dispatchers.IO) {
                 userDb.addHistory(Saved(packId, id, d.headword, d.packTitle, System.currentTimeMillis()))
                 // الكلمة تُسجَّل حين تُفتح نتيجة منها لا حين يُضغط مفتاح البحث وحده: من كتب الكلمة
@@ -351,10 +361,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 withContext(Dispatchers.Main) { entryFav = fav; compareHits = cmp; sameRoot = sr; entryPrev = prv; entryNext = nxt }
                 refreshUser()
             }
+            opening = false
         }
     }
 
-    fun closeEntry() { entry = null }
+    fun closeEntry() { entry = null; prefs.edit().remove("pos_pack").remove("pos_entry").apply() }
 
     fun toggleFavorite() {
         val e = entry ?: return; val on = !entryFav; entryFav = on
@@ -362,6 +373,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun removeFavorite(s: Saved) { viewModelScope.launch(Dispatchers.IO) { userDb.setFavorite(s, false); refreshUser(); if (entry?.entryId == s.entryId) entryFav = false } }
+    fun removeHistory(s: Saved) { viewModelScope.launch(Dispatchers.IO) { userDb.removeHistory(s.packId, s.entryId); refreshUser() } }
     fun clearHistory() { viewModelScope.launch(Dispatchers.IO) { userDb.clearHistory(); refreshUser() } }
 
     fun install(uris: List<Uri>) {
@@ -375,7 +387,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val removed = (prefs.getStringSet("removed_packs", emptySet()) ?: emptySet()).toMutableSet()
             val p = store.list(); removed.removeAll(p.map { it.id }.toSet()); prefs.edit().putStringSet("removed_packs", removed).apply()
             withContext(Dispatchers.Main) {
-                packs = p; installing = false
+                packs = p; installing = false; removedCount = removed.size
                 message = if (bad == 0) "تم تثبيت $ok من الحزم" else "تم تثبيت $ok وتعذّر تثبيت $bad (ملف غير صالح)"
             }
             scheduleSearch(0)
@@ -388,7 +400,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val removed = (prefs.getStringSet("removed_packs", emptySet()) ?: emptySet()) + id
             prefs.edit().putStringSet("removed_packs", removed).apply()
             val p = store.list()
-            withContext(Dispatchers.Main) { packs = p; packFilter = packFilter - id; message = "تم حذف الحزمة" }
+            withContext(Dispatchers.Main) { packs = p; packFilter = packFilter - id; removedCount = removed.size; message = "تم حذف الحزمة" }
+            scheduleSearch(0)
+        }
+    }
+
+    /** المعاجم المضمّنة التي أُزيلت: زرٌّ واحد يعيدها، فالتطبيق بلا إنترنت ولا تحميل بديل. */
+    var removedCount by mutableStateOf(prefs.getStringSet("removed_packs", emptySet())?.size ?: 0); private set
+    fun restoreBundled() {
+        viewModelScope.launch {
+            val done = withContext(Dispatchers.IO) {
+                prefs.edit().putStringSet("removed_packs", emptySet()).apply()
+                store.importAvailable(prefs)
+            }
+            val p = withContext(Dispatchers.IO) { store.list() }
+            withContext(Dispatchers.Main) {
+                packs = p; removedCount = 0
+                message = if (done.isEmpty()) "لا معاجم مضمَّنة لاستعادتها" else "تم استعادة ${done.size} من المعاجم"
+            }
             scheduleSearch(0)
         }
     }

@@ -31,6 +31,7 @@ class UserDb(ctx: Context) : SQLiteOpenHelper(ctx, "user.db", null, 1) {
         if (on) put("fav", s) else writableDatabase.delete("fav", "pack_id=? AND entry_id=?", arrayOf(s.packId, s.entryId.toString()))
     }
     fun addHistory(s: Saved) = put("hist", s)
+    fun removeHistory(p: String, id: Long) { writableDatabase.delete("hist", "pack_id=? AND entry_id=?", arrayOf(p, id.toString())) }
     fun clearHistory() { writableDatabase.delete("hist", null, null); writableDatabase.delete("queries", null, null) }
     fun addQuery(q: String) {
         writableDatabase.insertWithOnConflict("queries", null, ContentValues().apply { put("q", q); put("ts", System.currentTimeMillis()) }, SQLiteDatabase.CONFLICT_REPLACE)

@@ -214,22 +214,25 @@ fun PacksTab(vm: MainViewModel, onInstall: () -> Unit, header: Boolean = true) {
                 Column(Modifier.padding(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(p.title, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
-                        IconButton(onClick = { confirm = p }) { Icon(Icons.Default.Delete, "حذف") }
+                        IconButton(onClick = { confirm = p }) { Icon(Icons.Default.Delete, "إزالة") }
                     }
                     Text(p.author, style = MaterialTheme.typography.bodyMedium)
                     Text("${p.entries} مادة، ${p.sizeBytes / 1_000_000} م.ب", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("الترخيص: ${p.licenseName}. ${p.note}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             if (vm.packs.isEmpty() && !vm.installing) Text("لا توجد حزم مثبّتة.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             Button(onClick = onInstall, modifier = Modifier.fillMaxWidth().testTag("install_pack")) { Icon(Icons.Default.Add, null); Spacer(Modifier.width(8.dp)); Text("تثبيت حزمة من ملف") }
             Text("الحزم ملفات بصيغة ‎.maj‎ تُنسخ إلى جهازك. لا يطلب التطبيق إذن الإنترنت ولا يرسل أي بيانات.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // سطر ترخيص واحد أسفل الشاشة بدل سطرين تحت كل معجم
+            val licences = vm.packs.map { it.licenseName }.distinct()
+            if (licences.isNotEmpty()) Text("الترخيص: " + licences.joinToString(" و "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("licence_line"))
+            if (vm.removedCount > 0) OutlinedButton(onClick = { vm.restoreBundled() }, modifier = Modifier.fillMaxWidth().testTag("restore_packs")) { Icon(Icons.Default.Refresh, null); Spacer(Modifier.width(8.dp)); Text("استعادة المعاجم المضمَّنة") }
             Spacer(Modifier.height(96.dp))
         }
     }
     confirm?.let { p ->
-        AlertDialog(onDismissRequest = { confirm = null }, title = { Text("حذف «${p.title}»؟") }, text = { Text("يمكنك تثبيته مجدداً من ملف الحزمة.") },
-            confirmButton = { TextButton(onClick = { vm.deletePack(p.id); confirm = null }) { Text("حذف") } },
+        AlertDialog(onDismissRequest = { confirm = null }, title = { Text("إزالة «${p.title}»؟") }, text = { Text("المعجم مضمَّن في التطبيق. يمكنك استعادته من «استعادة المعاجم المضمَّنة» أسفل هذه الشاشة.") },
+            confirmButton = { TextButton(onClick = { vm.deletePack(p.id); confirm = null }) { Text("إزالة") } },
             dismissButton = { TextButton(onClick = { confirm = null }) { Text("إلغاء") } })
     }
 }
@@ -247,7 +250,8 @@ private val CopyIcon: ImageVector = ImageVector.Builder(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
-    val e = vm.entry ?: return
+    val e = vm.entry
+    if (e == null) { EntryLoading(vm); return }
     val clip = LocalClipboardManager.current
     var showCompare by remember(e.packId, e.entryId) { mutableStateOf(false) }
     val body = remember(e, vm.showTashkeel) { if (vm.showTashkeel) e.body else Normalizer.plain(e.body) }
@@ -335,11 +339,43 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
                     items(vm.compareHits.take(3)) { h -> HitCard(h, vm, showBadge = false, respectTashkeel = true) }
                 }
                 item {
+                    // السابقة والتالية بكلمتيهما أسفل المادة، كما في تصفح الكتاب: قراءة المعجم متتابعة
+                    if (vm.entryPrev != null || vm.entryNext != null) Row(Modifier.fillMaxWidth().testTag("entry_step"), verticalAlignment = Alignment.CenterVertically) {
+                        NeighborButton(vm.entryPrev, prev = true, modifier = Modifier.weight(1f)) { vm.step(-1) }
+                        NeighborButton(vm.entryNext, prev = false, modifier = Modifier.weight(1f)) { vm.step(1) }
+                    }
+                }
+                item {
                     Text("المصدر: ${cite(e)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(e.citation, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(16.dp))
                 }
         }
+        }
+    }
+}
+
+/** صفحة المادة قبل أن يصل نصّها: إطارها كما ستكون، فلا تُقرأ الضغطة كعطل. */
+@Composable
+private fun EntryLoading(vm: MainViewModel) {
+    Scaffold(containerColor = MaterialTheme.colorScheme.background, topBar = {
+        Surface(color = headerBg()) {
+            Row(Modifier.padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = vm::closeEntry, modifier = Modifier.testTag("entry_back")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع", tint = Ivory) }
+                Spacer(Modifier.weight(1f))
+            }
+        }
+    }) { pad ->
+        Column(Modifier.padding(pad).fillMaxSize().padding(horizontal = 20.dp, vertical = 14.dp).testTag("entry_loading"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(Modifier.width(160.dp).height(26.dp).clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest))
+            Box(Modifier.width(110.dp).height(16.dp).clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceContainer))
+            Spacer(Modifier.height(6.dp))
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    repeat(7) { i -> Box(Modifier.fillMaxWidth(if (i == 6) 0.55f else 1f).height(16.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.surfaceContainer)) }
+                }
+            }
         }
     }
 }
@@ -595,6 +631,9 @@ fun MeaningsTab(vm: MainViewModel, onInstall: () -> Unit) {
             trailingIcon = { if (vm.mQuery.isNotEmpty()) IconButton(onClick = { vm.onMeaningQuery("") }) { Icon(Icons.Default.Clear, "مسح") } },
             textStyle = TextStyle(fontFamily = NaskhFamily, fontSize = 20.sp), shape = RoundedCornerShape(16.dp),
         )
+        if (vm.mQuery.isBlank()) Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (ex in listOf("الخيل", "الشيب", "المطر")) AssistChip(onClick = { vm.onMeaningQuery(ex) }, label = { Text(ex, fontFamily = NaskhFamily, fontSize = 17.sp) }, shape = RoundedCornerShape(20.dp), modifier = Modifier.testTag("meaning_example"))
+        }
         if (vm.mQuery.isNotBlank()) {
             if (vm.mSearched && vm.mResults.isEmpty()) Centered { Text("لا نتائج لـ «${vm.mQuery.trim()}»", style = MaterialTheme.typography.titleMedium) }
             else LazyColumn(Modifier.fillMaxSize().testTag("meaning_results"), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

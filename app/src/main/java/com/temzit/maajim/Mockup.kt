@@ -473,7 +473,10 @@ fun SearchTab(vm: MainViewModel, onInstall: () -> Unit) {
                         if (vm.searched && shown.isEmpty() && !vm.searching) item {
                             Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text("لا نتائج لـ «${vm.query.trim()}» هنا", style = MaterialTheme.typography.titleMedium)
-                                Text("جرّب مستوى «صرفي» أو «جذر»، أو ابحث في نص المادة من أيقونة الخيارات.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                                Text(
+                                    if (vm.scope == 2) "جرّب كلمة أخرى قريبة من المعنى، أو حوّل الشريط إلى «جميع المعاجم»." else "جرّب مستوى «صرفي» أو «جذر»، أو ابحث في نص المادة من أيقونة الخيارات.",
+                                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center
+                                )
                             }
                         }
                         items(shown, key = { it.packId + ":" + it.entryId }) { h -> HitCard(h, vm) }
@@ -498,7 +501,10 @@ fun SearchTab(vm: MainViewModel, onInstall: () -> Unit) {
                     modifier = Modifier.weight(1f).focusRequester(focusReq).testTag("search_field"),
                     decorationBox = { inner ->
                         Box(contentAlignment = Alignment.CenterStart) {
-                            if (vm.query.isEmpty()) Text(if (vm.textMode) "ابحث في نصوص المعاجم" else "ابحث عن كلمة أو جذر", fontFamily = NaskhFamily, fontSize = 20.sp, color = Ivory.copy(alpha = 0.7f), maxLines = 1)
+                            if (vm.query.isEmpty()) Text(
+                                if (vm.scope == 2) "ابحث بالمعنى: الخيل، الشيب، المطر…" else if (vm.textMode) "ابحث في نصوص المعاجم" else "ابحث عن كلمة أو جذر",
+                                fontFamily = NaskhFamily, fontSize = 20.sp, color = Ivory.copy(alpha = 0.7f), maxLines = 1
+                            )
                             inner()
                         }
                     },
@@ -686,6 +692,9 @@ fun LinkRow(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector
     }
 }
 
+/** التاريخ بأرقام غربية: 2026/12/27 */
+private fun historyDate(ts: Long): String = java.text.SimpleDateFormat("yyyy/MM/dd", java.util.Locale.US).format(java.util.Date(ts))
+
 @Composable
 fun HistoryScreen(vm: MainViewModel) {
     SubScreen("سجل البحث", Tab.SEARCH, vm) {
@@ -695,8 +704,12 @@ fun HistoryScreen(vm: MainViewModel) {
         }
         if (vm.history.isNotEmpty()) {
             HorizontalDivider(); Text("مواد فتحتها", style = MaterialTheme.typography.titleMedium)
-            for (s in vm.history.take(30)) Row(Modifier.fillMaxWidth().clickable { vm.open(s.packId, s.entryId) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(s.headword, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f)); Text(s.packTitle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
+            for (s in vm.history.take(200)) Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).clickable { vm.open(s.packId, s.entryId) }.padding(vertical = 6.dp)) {
+                    Text(s.headword, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = MaterialTheme.colorScheme.primary)
+                    Text(s.packTitle + " · " + historyDate(s.ts), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
+                }
+                IconButton(onClick = { vm.removeHistory(s) }, modifier = Modifier.testTag("hist_del")) { Icon(Icons.Default.Close, "إزالة من السجل", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp)) }
             }
         }
         if (vm.recentQueries.isNotEmpty() || vm.history.isNotEmpty()) Button(onClick = { vm.clearHistory() }, modifier = Modifier.fillMaxWidth().testTag("clear_history"), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer)) { Icon(Icons.Default.Delete, null); Spacer(Modifier.width(8.dp)); Text("مسح السجل") }

@@ -82,7 +82,7 @@ class MainActivity : ComponentActivity() {
                     Column(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }.background(MaterialTheme.colorScheme.background)) {
                         Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(headerBg()))
                         Box(Modifier.weight(1f)) {
-                            if (opening || (vm.installing && vm.packs.isEmpty())) SplashScreen(onDone = { opening = false }) else if (vm.entry != null) EntryScreen(vm, onShare) else HomeScreen(vm, onInstall)
+                            if (opening || (vm.installing && vm.packs.isEmpty())) SplashScreen(onDone = { opening = false }) else if (vm.entry != null || vm.opening) EntryScreen(vm, onShare) else HomeScreen(vm, onInstall)
                         }
                     }
                 }
