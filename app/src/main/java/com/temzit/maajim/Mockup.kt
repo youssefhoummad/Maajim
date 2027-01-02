@@ -50,6 +50,8 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -420,13 +422,13 @@ fun SearchTab(vm: MainViewModel, onInstall: () -> Unit) {
                                         // الترس بوظيفته التي كانت: بحث إملائي وصرفي وجذري، وفي نص المادة.
                                         // لا تصفية بالمعجم هنا، فصفّ الرقائق زال ولم يُستبدل
                                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                                            DropdownMenuItem(text = { Text(if (vm.textMode) "بحث في الكلمات" else "بحث في نص المادة") }, onClick = { vm.onMode(!vm.textMode); menu = false }, modifier = Modifier.testTag("mode_text"))
+                                            DropdownMenuItem(text = { Text(if (vm.textMode) "بحث في الكلمات" else "بحث في نص المادة") }, onClick = { vm.onMode(!vm.textMode); menu = false }, modifier = Modifier.testTag("mode_text").semantics { contentDescription = if (vm.textMode) "بحث في الكلمات" else "بحث في نص المادة" })
                                             HorizontalDivider()
                                             for (l in Level.values()) DropdownMenuItem(
                                                 text = { Text(l.label) },
                                                 onClick = { vm.onLevel(l); menu = false },
                                                 leadingIcon = { if (vm.level == l) Icon(Icons.Default.Check, null, tint = MaterialTheme.colorScheme.primary) },
-                                                modifier = Modifier.testTag("level_" + l.name.lowercase()),
+                                                modifier = Modifier.testTag("level_" + l.name.lowercase()).semantics { contentDescription = "المستوى: " + l.label },
                                             )
                                         }
                                     }

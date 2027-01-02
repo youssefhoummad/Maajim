@@ -40,6 +40,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -186,22 +188,40 @@ fun RecentQueries(vm: MainViewModel) {
 
 @Composable
 fun SavedList(title: String, empty: String, items: List<Saved>, vm: MainViewModel, onClear: (() -> Unit)?) {
+    // المفضلة تكبر مع الاستعمال: تجميع اختياري بحسب المعجم يجعلها قابلة للتصفح
+    var grouped by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
-        ScreenTitle(title) { if (onClear != null && items.isNotEmpty()) TextButton(onClick = onClear, colors = ButtonDefaults.textButtonColors(contentColor = Gold)) { Text("مسح الكل") } }
+        ScreenTitle(title) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (onClear == null && items.size > 3) TextButton(onClick = { grouped = !grouped }, modifier = Modifier.testTag("fav_group")) {
+                    Text(if (grouped) "بلا تجميع" else "تجميع بحسب المعجم", color = Gold)
+                }
+                if (onClear != null && items.isNotEmpty()) TextButton(onClick = onClear, colors = ButtonDefaults.textButtonColors(contentColor = Gold)) { Text("مسح الكل") }
+            }
+        }
         if (items.isEmpty()) Centered { Text(empty, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         else LazyColumn(contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(items, key = { it.packId + ":" + it.entryId }) { s ->
-                Card(onClick = { vm.open(s.packId, s.entryId) }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))) {
-                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(s.headword, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = MaterialTheme.colorScheme.primary)
-                            Text(s.packTitle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
-                        }
-                        BookBadge(s.packTitle, vm.packIndex(s.packId), 40.dp, 54.dp)
-                        if (onClear == null) IconButton(onClick = { vm.removeFavorite(s) }) { Icon(Icons.Default.Close, "إزالة") }
-                    }
+            if (grouped) for ((packId, group) in items.groupBy { it.packId }) {
+                item(key = "h:" + packId) {
+                    Text(group.first().packTitle, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.secondary, modifier = Modifier.padding(top = 6.dp).testTag("fav_group_head"))
                 }
+                items(group, key = { it.packId + ":" + it.entryId }) { s -> FavRow(s, vm, onClear) }
+            } else
+            items(items, key = { it.packId + ":" + it.entryId }) { s -> FavRow(s, vm, onClear) }
+        }
+    }
+}
+
+@Composable
+private fun FavRow(s: Saved, vm: MainViewModel, onClear: (() -> Unit)?) {
+    Card(onClick = { vm.open(s.packId, s.entryId) }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(s.headword, fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = MaterialTheme.colorScheme.primary)
+                Text(s.packTitle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
             }
+            BookBadge(s.packTitle, vm.packIndex(s.packId), 40.dp, 54.dp)
+            if (onClear == null) IconButton(onClick = { vm.removeFavorite(s) }) { Icon(Icons.Default.Close, "إزالة") }
         }
     }
 }
@@ -283,9 +303,9 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
                         var menu by remember { mutableStateOf(false) }
                         IconButton(onClick = { menu = true }, modifier = Modifier.testTag("entry_more")) { Icon(Icons.Default.MoreVert, "خيارات", tint = Ivory) }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(text = { Text("نسخ") }, leadingIcon = { Icon(CopyIcon, null) }, onClick = { menu = false; clip.setText(AnnotatedString(full)); vm.message = "تم النسخ" }, modifier = Modifier.testTag("act_copy"))
-                            DropdownMenuItem(text = { Text(if (vm.entryFav) "إزالة من المفضلة" else "مفضلة") }, leadingIcon = { Icon(if (vm.entryFav) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null) }, onClick = { menu = false; vm.toggleFavorite() }, modifier = Modifier.testTag("act_fav_menu"))
-                            DropdownMenuItem(text = { Text("مشاركة") }, leadingIcon = { Icon(Icons.Default.Share, null) }, onClick = { menu = false; onShare(full) }, modifier = Modifier.testTag("act_share"))
+                            DropdownMenuItem(text = { Text("نسخ") }, leadingIcon = { Icon(CopyIcon, null) }, onClick = { menu = false; clip.setText(AnnotatedString(full)); vm.message = "تم النسخ" }, modifier = Modifier.testTag("act_copy").semantics { contentDescription = "نسخ المادة" })
+                            DropdownMenuItem(text = { Text(if (vm.entryFav) "إزالة من المفضلة" else "مفضلة") }, leadingIcon = { Icon(if (vm.entryFav) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null) }, onClick = { menu = false; vm.toggleFavorite() }, modifier = Modifier.testTag("act_fav_menu").semantics { contentDescription = if (vm.entryFav) "إزالة من المفضلة" else "إضافة إلى المفضلة" })
+                            DropdownMenuItem(text = { Text("مشاركة") }, leadingIcon = { Icon(Icons.Default.Share, null) }, onClick = { menu = false; onShare(full) }, modifier = Modifier.testTag("act_share").semantics { contentDescription = "مشاركة المادة" })
                         }
                     }
                 }
@@ -297,7 +317,8 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
             // والصفحة كلها من تحت الشريط إلى شريط الأسفل سطح سحب واحد
             ComparePage(vm, Modifier.padding(pad))
         } else {
-        LazyColumn(Modifier.padding(pad).fillMaxSize().testTag("entry_body"), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        LazyColumn(Modifier.padding(pad).fillMaxHeight().widthIn(max = 760.dp).fillMaxWidth().testTag("entry_body"), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Column(Modifier.fillMaxWidth()) {
@@ -356,6 +377,7 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
                     Text(e.citation, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(16.dp))
                 }
+        }
         }
         }
     }
@@ -570,6 +592,7 @@ fun CompareStack(vm: MainViewModel, order: List<Int>, fingerDown: Boolean, dragA
                             rotationZ = rz
                         }
                         .zIndex(if (expanded) 200f else if (lifted) 100f else (n - depth).toFloat())
+                        .semantics { contentDescription = h.packTitle }
                         .testTag("cmp_card"),
                 ) {
                     Box {

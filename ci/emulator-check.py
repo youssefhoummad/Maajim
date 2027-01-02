@@ -453,6 +453,9 @@ assert not by_id('fav_toggle'), 'favorite icon removed from top bar'
 # the ⋮ menu, photographed on this entry (popups are invisible to uiautomator, so no item tap)
 assert by_id('entry_more'), ('the entry carries its ⋮ menu', texts()[:8])
 tap(by_id('entry_more')[0]); time.sleep(2); shot('05b-entry-menu')
+# هل تصل بنود القائمة إلى شجرة إمكانية الوصول؟ يُقاس ويُطبع قبل أن يُشترط
+print('entry menu texts:', [t for t in texts() if t][:12])
+print('entry menu ids:', [n.get('resource-id') for n in nodes() if n.get('resource-id')][:20])
 sh('input', 'keyevent', '4'); time.sleep(1.5)   # close the menu and stay on the entry: the compare tab lives here
 if by_id('compare_tab'):
     tap(by_id('compare_tab')[0])
