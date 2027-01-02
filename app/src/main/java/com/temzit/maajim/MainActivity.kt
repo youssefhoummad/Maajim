@@ -43,6 +43,8 @@ class MainActivity : ComponentActivity() {
                 return
             }
         }
+        // قصدٌ يحمل شاشةً بعينها لا يُلغي عليه الموضع المحفوظ
+        if (listOf("tab", "level", "text", "qb64", "mqb64", "browse").any { i.hasExtra(it) }) vm.skipRestore()
         i.getStringExtra("tab")?.let { t -> Tab.values().firstOrNull { it.name.equals(t, true) }?.let { vm.tab = it } }
         i.getStringExtra("level")?.let { l -> Level.values().firstOrNull { it.name.equals(l, true) }?.let { vm.level = it } }
         if (i.hasExtra("text")) vm.textMode = i.getStringExtra("text") == "1"

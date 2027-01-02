@@ -50,6 +50,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** A result was pressed and its entry is still being read: the page shows its frame instead of
      *  leaving the screen unchanged, which reads as a dead press. */
     var opening by mutableStateOf(false); private set
+    /** يُعاد الموضع المحفوظ عند إقلاع عادي فقط: إن جاء القصد بشاشة معيّنة فهو الذي يُفتح. */
+    private var restoreWanted = true
+    fun skipRestore() { restoreWanted = false }
     var entryFav by mutableStateOf(false); private set
     var compareHits by mutableStateOf<List<Hit>>(emptyList()); private set
     var sameRoot by mutableStateOf<List<Pair<Long, String>>>(emptyList()); private set
@@ -159,7 +162,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             withContext(Dispatchers.Main) { packs = p; installing = false; if (done.isNotEmpty()) message = "تم تثبيت ${done.size} من المعاجم" }
             // الموضع الذي كان مفتوحاً يُعاد بعد قتل النظام للتطبيق، لا الرئيسية
             val sp = prefs.getString("pos_pack", null); val se = prefs.getLong("pos_entry", 0L)
-            if (sp != null && se > 0L && p.any { it.id == sp }) withContext(Dispatchers.Main) { open(sp, se) }
+            if (restoreWanted && sp != null && se > 0L && p.any { it.id == sp }) withContext(Dispatchers.Main) { open(sp, se) }
             refreshUser()
         }
     }
