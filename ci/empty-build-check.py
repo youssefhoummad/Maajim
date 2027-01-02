@@ -34,6 +34,6 @@ adb('install', empty[0])
 perms = sh('dumpsys', 'package', PKG)
 assert 'android.permission.INTERNET' not in perms, 'INTERNET granted in the empty build'
 sh('am', 'start', '-W', '-n', PKG + '/.MainActivity'); time.sleep(3)
-wait(lambda: any('لا توجد معاجم' in t for t in texts()), 180, 'the empty build says it holds no dictionaries')
+wait(lambda: any('لتثبيت معجم' in t or 'لا توجد معاجم' in t for t in texts()), 180, 'the empty build says it holds no dictionaries')
 shot('60-empty-build-no-dictionaries')
 print('the empty build installs as a fresh app and says it holds no dictionaries: %s' % empty[0])

@@ -422,8 +422,8 @@ assert _cover, ('the cover carries the dictionary name', [n.get('content-desc') 
 _cb = [int(x) for x in re.findall(r'\d+', _cover[0].get('bounds') or '')]
 assert _cb[3] - _cb[1] >= 250, ('the cover is as tall as the four lines of text', _cb)
 print('02-search-ortho: headword on the name row, cover height', _cb[3] - _cb[1])
-# suggestions ride the keyboard: hidden while it is down, shown while it is up, gone when it hides
-assert not by_id('suggestions'), 'suggestions hidden while the keyboard is down'
+# الاقتراحات تبقى بعد أن تُخفى لوحة المفاتيح حتى تُفتح نتيجة، فلا تختفي مع اللوحة
+assert by_id('suggestions'), ('the suggestions stay after the keyboard hides', texts()[:8])
 def suggestions_up():
     # the field loses the IME between steps on a cold emulator, so tap it again on every poll
     if by_id('suggestions'):
