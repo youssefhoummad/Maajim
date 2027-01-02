@@ -104,6 +104,9 @@ fun HomeScreen(vm: MainViewModel, onInstall: () -> Unit) {
                 .onSizeChanged {
                     Log.d("MaajimBox", "page ${it.width}x${it.height} padTop=${pad.calculateTopPadding().value} padBottom=${pad.calculateBottomPadding().value} shift=$bShift tab=${vm.tab} screen=${cfg.screenHeightDp}dp dens=${dens.density}")
                 }) {
+                // على الشاشة العريضة يُحدّ عرض عمود القراءة ويُوسّط: السطر العربي الممتد على لوح متعب
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                Box(Modifier.fillMaxHeight().widthIn(max = 760.dp).fillMaxWidth()) {
                 when (vm.tab) {
                     Tab.HOME -> HomeTab(vm)
                     Tab.SEARCH -> SearchTab(vm, onInstall)
@@ -115,6 +118,8 @@ fun HomeScreen(vm: MainViewModel, onInstall: () -> Unit) {
                     Tab.ABOUT -> AboutScreen(vm)
                     Tab.PRIVACY -> PrivacyScreen(vm)
                     Tab.BROWSE -> BrowseScreen(vm)
+                }
+                }
                 }
             }
             if (vm.tab != Tab.SEARCH && bShift < 1f) SlidingBar(bShift, fromTop = false) { Row(Modifier.fillMaxWidth().navigationBarsPadding()
@@ -261,6 +266,8 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
     val fam = entryFontOf(vm.entryFont, vm.customFont)
     val hl = MaterialTheme.colorScheme.secondary.copy(alpha = 0.35f)
     val full = cite(e) + "\n\n" + e.body
+    var aaSheet by remember { mutableStateOf(false) }
+    if (aaSheet) AaSheet(vm) { aaSheet = false }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -271,8 +278,7 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
                     if (!showCompare) Text(e.packTitle, style = MaterialTheme.typography.titleLarge, color = Ivory, textAlign = TextAlign.Center, modifier = Modifier.weight(1f), maxLines = 1)
                     else Spacer(Modifier.weight(1f))
                     if (vm.compareHits.isNotEmpty()) TextButton(onClick = { showCompare = !showCompare }, modifier = Modifier.testTag("compare_tab")) { Text("مقارنة", color = if (showCompare) Gold else Ivory, fontWeight = FontWeight.Bold) }
-                    IconButton(onClick = { val sz = listOf(18, 22, 26, 30, 34); vm.setPref(size = sz.firstOrNull { it > vm.entrySize } ?: 18) }, modifier = Modifier.testTag("aa")) { Text("Aa", color = Ivory, fontWeight = FontWeight.Bold) }
-                    IconButton(onClick = { vm.setPref(tashkeel = !vm.showTashkeel) }, modifier = Modifier.testTag("tashkeel_toggle")) { Text("أَ", color = if (vm.showTashkeel) Ivory else Ivory.copy(alpha = 0.45f), fontWeight = FontWeight.Bold, fontSize = 20.sp) }
+                    IconButton(onClick = { aaSheet = true }, modifier = Modifier.testTag("aa")) { Text("Aa", color = Ivory, fontWeight = FontWeight.Bold) }
                     Box {
                         var menu by remember { mutableStateOf(false) }
                         IconButton(onClick = { menu = true }, modifier = Modifier.testTag("entry_more")) { Icon(Icons.Default.MoreVert, "خيارات", tint = Ivory) }
@@ -380,6 +386,35 @@ private fun EntryLoading(vm: MainViewModel) {
     }
 }
 
+/** ورقة واحدة لحجم الخط وتباعده والتشكيل والخط، تُفتح من Aa؛ الشريط يبقى للرجوع والمقارنة و⋮ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AaSheet(vm: MainViewModel, onClose: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onClose) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("حجم الخط", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                TextButton(onClick = { vm.setPref(size = (vm.entrySize - 4).coerceAtLeast(14)) }, modifier = Modifier.testTag("size_down")) { Text("أ−") }
+                Text("${vm.entrySize}", style = MaterialTheme.typography.titleSmall, modifier = Modifier.testTag("size_value"))
+                TextButton(onClick = { vm.setPref(size = (vm.entrySize + 4).coerceAtMost(40)) }, modifier = Modifier.testTag("size_up")) { Text("أ+") }
+            }
+            SimpleSlider(vm.entrySize.toFloat(), 14f, 40f, Modifier.fillMaxWidth().testTag("entry_size_slider")) { vm.setPref(size = it.toInt()) }
+            Text("تباعد الأسطر: \u2066${(vm.lineSpacing * 100).toInt()}%\u2069", style = MaterialTheme.typography.titleSmall)
+            SimpleSlider(vm.lineSpacing, 1.3f, 2.6f, Modifier.fillMaxWidth().testTag("entry_spacing_slider")) { vm.setPref(spacing = (it * 20).toInt() / 20f) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("إظهار التشكيل", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                Switch(checked = vm.showTashkeel, onCheckedChange = { vm.setPref(tashkeel = it) }, modifier = Modifier.testTag("tashkeel_toggle"))
+            }
+            Text("الخط", style = MaterialTheme.typography.titleSmall)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = vm.entryFont == "amiri", onClick = { vm.setPref(font = "amiri") }, label = { Text("أميري") }, modifier = Modifier.testTag("sheet_font_amiri"))
+                FilterChip(selected = vm.entryFont == "system", onClick = { vm.setPref(font = "system") }, label = { Text("النظام") }, modifier = Modifier.testTag("sheet_font_system"))
+                if (vm.customFont != null) FilterChip(selected = vm.entryFont == "custom", onClick = { vm.setPref(font = "custom") }, label = { Text(vm.customFontName ?: "خط من الجهاز", maxLines = 1, overflow = TextOverflow.Ellipsis) }, modifier = Modifier.testTag("sheet_font_custom"))
+            }
+        }
+    }
+}
+
 /** Almaared-style bottom tab: active shows icon + label on a light pill, inactive is label only. */
 @Composable
 private fun NavTab(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
@@ -439,6 +474,14 @@ private fun ComparePage(vm: MainViewModel, modifier: Modifier) {
     ) {
         Spacer(Modifier.weight(1f))
         CompareStack(vm, order, fingerDown, dragAcc, open) { i -> open = if (open == i) null else i }
+        // موضع البطاقة الظاهرة من المجموعة: يُقرأ بنظرة بدل عدّ البطاقات بالسحب
+        val cur = open ?: order.firstOrNull()
+        val curHit = cur?.let { vm.compareHits.getOrNull(it) }
+        if (curHit != null) Text(
+            "${curHit.packTitle} · ${(order.indexOf(cur) + 1).coerceAtLeast(1)} من ${order.size}",
+            style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary,
+            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().testTag("deck_pos"),
+        )
         Spacer(Modifier.weight(1f))
         Text(
             "اسحب لأعلى أو لأسفل من أي موضع هنا لتغيير الترتيب، واضغط البطاقة لتقرأها كاملة",
@@ -462,7 +505,7 @@ fun CompareStack(vm: MainViewModel, order: List<Int>, fingerDown: Boolean, dragA
     val move = tween<Float>(800, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f))
     val moveDp = tween<androidx.compose.ui.unit.Dp>(800, easing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f))
     val dim = tween<Float>(600)
-    val stageH by animateDpAsState(if (open == null) 238.dp else 500.dp, moveDp, label = "stage")
+    val stageH by animateDpAsState(if (open == null) 238.dp else 560.dp, moveDp, label = "stage")
     BoxWithConstraints(Modifier.fillMaxWidth().height(stageH)) {
         // الفتحة تتسع للبطاقات على شاشة الهاتف: أقصى انزياح للطرفين يبقيها داخل العرض
         val fanOuterScale = 0.62f
@@ -486,7 +529,7 @@ fun CompareStack(vm: MainViewModel, order: List<Int>, fingerDown: Boolean, dragA
                 val fanY = deckValue(-14f, 8f, 8f, -14f, t)
                 val fanRot = deckValue(-10f, -3f, 3f, 10f, t)
                 // بطاقة مفتوحة: الباقي يتراجع تحتها ويبقى ظاهرًا في شريط أسفلها
-                val openTop = stageH.value - 214f
+                val openTop = stageH.value - 104f
                 val targetScale = when {
                     expanded -> 1f
                     open != null -> 0.50f
@@ -519,7 +562,7 @@ fun CompareStack(vm: MainViewModel, order: List<Int>, fingerDown: Boolean, dragA
                     elevation = CardDefaults.cardElevation(defaultElevation = if (lifted || expanded) 16.dp else 8.dp),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
                     modifier = Modifier.fillMaxWidth()
-                        .height(if (expanded) stageH - 220.dp else cardHeight)
+                        .height(if (expanded) stageH - 96.dp else cardHeight)
                         .graphicsLayer {
                             translationX = tx.dp.toPx()
                             translationY = ty.dp.toPx()
@@ -550,6 +593,7 @@ fun CompareStack(vm: MainViewModel, order: List<Int>, fingerDown: Boolean, dragA
                                         maxLines = if (expanded) Int.MAX_VALUE else 4, overflow = TextOverflow.Ellipsis,
                                         color = MaterialTheme.colorScheme.onSurface,
                                     )
+                                    if (expanded) TextButton(onClick = { vm.open(h.packId, h.entryId) }, modifier = Modifier.testTag("open_entry_from_card")) { Text("افتح المادة") }
                                 }
                             }
                         }
