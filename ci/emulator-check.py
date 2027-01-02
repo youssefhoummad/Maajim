@@ -447,7 +447,7 @@ shot('04-search-text')
 # open the first entry
 go(tab='search', q='كتب', level='ortho', text='0'); wait(lambda: by_id('hit'), 30, 'hits')
 tap(by_id('hit')[0]); wait(lambda: by_id('entry_body'), 20, 'entry'); shot('05-entry')
-assert by_id('act_prev') or by_id('act_next'), ('the entry carries previous and next, as in the book', texts()[:8])
+wait(lambda: by_id('act_prev') or by_id('act_next'), 25, 'the entry carries previous and next, as in the book')
 assert not by_id('entry_title'), 'big root pill removed'
 assert not by_id('fav_toggle'), 'favorite icon removed from top bar'
 # the ⋮ menu, photographed on this entry (popups are invisible to uiautomator, so no item tap)
@@ -973,13 +973,13 @@ ts2 = [t for t in texts() if t]
 assert any(plain_ar('اصطفي') in plain_ar(t) for t in seen_ayah_text), ('the two-ayah paragraph was on screen during the walk', seen_ayah_text[:6])
 assert not by_id('cite_quran'), 'no ayah card in the two-ayah paragraph either'
 # آية تمتدّ سطرين: يُكبَّر المتن خطوتين حتى تنكسر الآية، فالشريط يفتح ويغلق على كل سطر من سطريها
-tap(by_id('aa')[0]); time.sleep(2.0)
+tap(by_id('aa')[0]); wait(lambda: by_id('size_up'), 20, 'the Aa sheet opens')
 tap(by_id('size_up')[0]); time.sleep(0.8); tap(by_id('size_up')[0]); time.sleep(1.2)
 sh('input', 'keyevent', '4'); time.sleep(1.5)
 for i in range(8):
     shot('42q-wrapped-%02d' % i)
     sh('input', 'swipe', '540', '1700', '540', '1250', '300'); time.sleep(0.8)
-tap(by_id('aa')[0]); time.sleep(2.0)
+tap(by_id('aa')[0]); wait(lambda: by_id('size_up'), 20, 'the Aa sheet opens again')
 for _ in range(3):
     tap(by_id('size_up')[0]); time.sleep(0.8)
 sh('input', 'keyevent', '4'); time.sleep(1.5)
