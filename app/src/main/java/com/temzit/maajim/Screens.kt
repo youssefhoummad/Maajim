@@ -315,11 +315,6 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
         },
     ) { pad ->
         Box(Modifier.fillMaxSize()) {
-        if (aaSheet) {
-            // غطاء خفيف يغلق اللوحة، ثم اللوحة فوقه: كلتاهما في نافذة الصفحة
-            Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.32f)).clickable { aaSheet = false })
-            Box(Modifier.align(Alignment.BottomCenter)) { AaPanel(vm) { aaSheet = false } }
-        }
         if (showCompare) {
             // صفحة المقارنة: لا عنوان معجم ولا سنة، والبطاقات في وسط الشاشة، والتلميح في أسفلها،
             // والصفحة كلها من تحت الشريط إلى شريط الأسفل سطح سحب واحد
@@ -387,6 +382,11 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
                 }
         }
         }
+        }
+        // اللوحة تُرسم آخراً فوق الصفحة: ما يُرسم بعدها يغطيها، فلا تُرى ولا تُلمس
+        if (aaSheet) {
+            Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.32f)).clickable { aaSheet = false })
+            Box(Modifier.align(Alignment.BottomCenter)) { AaPanel(vm) { aaSheet = false } }
         }
         }
     }

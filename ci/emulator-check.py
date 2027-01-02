@@ -150,6 +150,9 @@ def open_aa_sheet(label='the Aa sheet opens'):
             if by_id('size_up'): return True
             time.sleep(1)
         sh('input', 'keyevent', '4'); time.sleep(1.2)   # close whatever is open, then try again
+    shot('aa-sheet-missing')
+    print('after tapping Aa:', [t for t in texts() if t][:14])
+    print('Aa ids:', [n.get('resource-id') for n in nodes() if n.get('resource-id')][:24])
     return bool(by_id('size_up'))
 
 def dump_diag(name):
