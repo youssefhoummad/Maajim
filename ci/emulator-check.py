@@ -447,7 +447,12 @@ shot('04-search-text')
 # open the first entry
 go(tab='search', q='كتب', level='ortho', text='0'); wait(lambda: by_id('hit'), 30, 'hits')
 tap(by_id('hit')[0]); wait(lambda: by_id('entry_body'), 20, 'entry'); shot('05-entry')
-wait(lambda: by_id('act_prev') or by_id('act_next'), 25, 'the entry carries previous and next, as in the book')
+# السابقة والتالية أسفل المادة، فتُمرَّر الصفحة إلى آخرها قبل الحكم
+for _ in range(12):
+    if by_id('act_prev') or by_id('act_next'): break
+    sh('input', 'swipe', '540', '1700', '540', '500', '300'); time.sleep(0.7)
+assert by_id('act_prev') or by_id('act_next'), ('the entry carries previous and next at its end', texts()[:8])
+shot('05c-entry-step')
 assert not by_id('entry_title'), 'big root pill removed'
 assert not by_id('fav_toggle'), 'favorite icon removed from top bar'
 # the ⋮ menu, photographed on this entry (popups are invisible to uiautomator, so no item tap)
