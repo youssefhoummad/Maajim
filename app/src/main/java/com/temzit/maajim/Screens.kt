@@ -107,7 +107,7 @@ fun HomeScreen(vm: MainViewModel, onInstall: () -> Unit) {
                 when (vm.tab) {
                     Tab.HOME -> HomeTab(vm)
                     Tab.SEARCH -> SearchTab(vm, onInstall)
-                    Tab.FAVORITES -> SavedList("المفضلة", "لا توجد مواد في المفضلة بعد. احفظ أي مادة من قائمة الخيارات ⋮ داخل صفحتها.", vm.favorites, vm, null)
+                    Tab.FAVORITES -> SavedList(if (vm.favorites.isEmpty()) "المفضلة" else "المفضلة · ${vm.favorites.size}", "لا توجد مواد في المفضلة بعد. احفظ أي مادة من قائمة الخيارات ⋮ داخل صفحتها.", vm.favorites, vm, null)
                     Tab.HISTORY -> HistoryScreen(vm)
                     Tab.MEANINGS -> MeaningsTab(vm, onInstall)
                     Tab.MORE -> SettingsTab(vm)
@@ -184,7 +184,7 @@ fun SavedList(title: String, empty: String, items: List<Saved>, vm: MainViewMode
     Column(Modifier.fillMaxSize()) {
         ScreenTitle(title) { if (onClear != null && items.isNotEmpty()) TextButton(onClick = onClear, colors = ButtonDefaults.textButtonColors(contentColor = Gold)) { Text("مسح الكل") } }
         if (items.isEmpty()) Centered { Text(empty, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        else LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        else LazyColumn(contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(items, key = { it.packId + ":" + it.entryId }) { s ->
                 Card(onClick = { vm.open(s.packId, s.entryId) }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))) {
                     Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -224,7 +224,7 @@ fun PacksTab(vm: MainViewModel, onInstall: () -> Unit, header: Boolean = true) {
             if (vm.packs.isEmpty() && !vm.installing) Text("لا توجد حزم مثبّتة.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             Button(onClick = onInstall, modifier = Modifier.fillMaxWidth().testTag("install_pack")) { Icon(Icons.Default.Add, null); Spacer(Modifier.width(8.dp)); Text("تثبيت حزمة من ملف") }
             Text("الحزم ملفات بصيغة ‎.maj‎ تُنسخ إلى جهازك. لا يطلب التطبيق إذن الإنترنت ولا يرسل أي بيانات.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(96.dp))
         }
     }
     confirm?.let { p ->
@@ -273,7 +273,7 @@ fun EntryScreen(vm: MainViewModel, onShare: (String) -> Unit) {
                         var menu by remember { mutableStateOf(false) }
                         IconButton(onClick = { menu = true }, modifier = Modifier.testTag("entry_more")) { Icon(Icons.Default.MoreVert, "خيارات", tint = Ivory) }
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(text = { Text("نسخ") }, leadingIcon = { Icon(CopyIcon, null) }, onClick = { menu = false; clip.setText(AnnotatedString(full)) }, modifier = Modifier.testTag("act_copy"))
+                            DropdownMenuItem(text = { Text("نسخ") }, leadingIcon = { Icon(CopyIcon, null) }, onClick = { menu = false; clip.setText(AnnotatedString(full)); vm.message = "تم النسخ" }, modifier = Modifier.testTag("act_copy"))
                             DropdownMenuItem(text = { Text(if (vm.entryFav) "إزالة من المفضلة" else "مفضلة") }, leadingIcon = { Icon(if (vm.entryFav) Icons.Default.Favorite else Icons.Default.FavoriteBorder, null) }, onClick = { menu = false; vm.toggleFavorite() }, modifier = Modifier.testTag("act_fav_menu"))
                             DropdownMenuItem(text = { Text("مشاركة") }, leadingIcon = { Icon(Icons.Default.Share, null) }, onClick = { menu = false; onShare(full) }, modifier = Modifier.testTag("act_share"))
                         }

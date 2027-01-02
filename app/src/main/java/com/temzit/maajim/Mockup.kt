@@ -438,9 +438,11 @@ fun SearchTab(vm: MainViewModel, onInstall: () -> Unit) {
                             Column(Modifier.fillMaxWidth()) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text("${shown.size} نتيجة", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("result_count"))
-                                    Spacer(Modifier.width(4.dp))
-                                    IconButton(onClick = { picker = !picker }, modifier = Modifier.testTag("result_filter")) {
-                                        Icon(Icons.Default.List, "تصفية بالمعجم", tint = if (picked != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                                    if (base.isNotEmpty()) {
+                                        Spacer(Modifier.width(4.dp))
+                                        IconButton(onClick = { picker = !picker }, modifier = Modifier.testTag("result_filter")) {
+                                            Icon(Icons.Default.List, "تصفية بالمعجم", tint = if (picked != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
                                     }
                                 }
                                 if (picker) Card(
@@ -479,8 +481,8 @@ fun SearchTab(vm: MainViewModel, onInstall: () -> Unit) {
                 }
             }
         }
-        // suggestions ride with the keyboard: visible while it is up, gone when it hides
-        if (WindowInsets.isImeVisible) SuggestionsCard(vm)
+        // الاقتراحات تبقى بعد أن تُخفى لوحة المفاتيح حتى تُفتح نتيجة: كانت تختفي مع اللوحة ولو بقي على الشاشة متسع
+        SuggestionsCard(vm)
         Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.primary, shadowElevation = 4.dp,
             modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 4.dp)) {
             Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -558,7 +560,7 @@ fun SubScreen(title: String, back: Tab, vm: MainViewModel, trailing: @Composable
                 if (trailing != null) trailing() else Spacer(Modifier.width(48.dp))
             }
         }
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(14.dp), content = content)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, top = 14.dp, end = 20.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(14.dp), content = content)
     }
 }
 
@@ -633,7 +635,7 @@ fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
 @Composable
 fun ThemeRow(kind: String, label: String, selected: Boolean, onClick: () -> Unit) {
     val tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 8.dp).testTag("theme_$kind"), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent).clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 8.dp).testTag("theme_$kind"), verticalAlignment = Alignment.CenterVertically) {
         ThemeIcon(kind, tint)
         Spacer(Modifier.width(12.dp))
         Text(label, style = MaterialTheme.typography.bodyMedium, color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))

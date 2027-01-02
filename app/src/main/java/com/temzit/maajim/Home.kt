@@ -35,19 +35,22 @@ fun HomeTab(vm: MainViewModel) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("معاجم", fontFamily = NaskhFamily, fontWeight = FontWeight.Bold, fontSize = 28.sp, color = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.weight(1f))
-            Text("${vm.packs.sumOf { it.entries }} مادة في ${vm.packs.size} معاجم، كلها على جهازك.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+            if (vm.packs.isNotEmpty()) Text("${vm.packs.sumOf { it.entries }} مادة في ${vm.packs.size} معاجم، كلها على جهازك.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
         }
         Spacer(Modifier.height(18.dp))
-        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        // لا معجم بعد: لا بطاقتا تصنيف تفتحان بحثاً فارغاً؛ جملة واحدة في مكانهما تدل على الطريق
+        if (vm.packs.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             BigCard("معاجم الألفاظ", "ابحث عن الكلمة في المعاجم الأصلية", Modifier.weight(1f).testTag("card_words"), { CoverIcon(R.drawable.ic_cat_words, it) }) { vm.tab = Tab.SEARCH }
             BigCard("معاجم المعاني", "تصفّح الألفاظ بحسب المعنى والموضوع", Modifier.weight(1f).testTag("card_meanings"), { CoverIcon(R.drawable.ic_cat_meanings, it) }) { vm.tab = Tab.MEANINGS }
         }
         Spacer(Modifier.height(28.dp))
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-            Text("أشهر المعاجم", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-            Spacer(Modifier.height(12.dp))
-            if (vm.packs.isEmpty()) Text(if (vm.installing) "جارٍ تجهيز المعاجم…" else "لا توجد معاجم مثبّتة. افتح «المزيد» لتثبيت حزمة.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            else {
+            if (vm.packs.isEmpty()) Text(
+                if (vm.installing) "جارٍ تجهيز المعاجم…" else "لتثبيت معجم: «المزيد» ← «إدارة المعاجم»، ثم «تثبيت حزمة من ملف».",
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
+            ) else {
+                Text("أشهر المعاجم", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                Spacer(Modifier.height(12.dp))
                 // two rows: word dictionaries on one, thematic dictionaries on the other
                 val words = vm.packs.filter { it.kind != "thematic" }
                 val themes = vm.packs.filter { it.kind == "thematic" }
@@ -61,7 +64,7 @@ fun HomeTab(vm: MainViewModel) {
                 }
             }
         }
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(96.dp))
     }
 }
 

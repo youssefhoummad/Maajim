@@ -339,6 +339,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             entry = d; compareHits = emptyList(); sameRoot = emptyList()
             withContext(Dispatchers.IO) {
                 userDb.addHistory(Saved(packId, id, d.headword, d.packTitle, System.currentTimeMillis()))
+                // الكلمة تُسجَّل حين تُفتح نتيجة منها لا حين يُضغط مفتاح البحث وحده: من كتب الكلمة
+                // ورأى نتائجها ثم فتح واحدة كانت كلمته تضيع، فيبقى سجل البحث شبه فارغ
+                if (query.isNotBlank()) userDb.addQuery(query.trim())
                 val fav = userDb.isFavorite(packId, id)
                 val cmp = SearchEngine.compare(store, packs, d.rootNorm, d.headword).filter { !(it.packId == packId && it.entryId == id) }
                 val sr = SearchEngine.sameRoot(store, packId, d.rootNorm, id)
